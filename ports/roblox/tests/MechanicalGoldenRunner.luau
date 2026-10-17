@@ -6,8 +6,8 @@ return function(traces)
 	for _,trace in ipairs(traces) do
 		local level=table.clone(Levels[trace.level])
 		level.stars=table.clone(level.stars)
-		-- Star.CreateAnimations seeds a random +/-3-unit idle bob BEFORE
-		-- binding (WillBind stops it). Match that recorded randomized input.
+
+
 		for i,d in ipairs(trace.items) do if d[1]=="star" then
 			local s=trace.samples[1][4][i]
 			level.stars[d[2]]=Vector2.new(s[1],s[2])

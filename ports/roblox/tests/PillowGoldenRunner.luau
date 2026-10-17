@@ -38,8 +38,8 @@ return function(traces)
 						if not r.firstState then r.firstState={tick,i,p:hasBubble(actual)==true,present,hidden,b[5],b[6],b[7]} end
 					end
 				end
-				-- Collected stars are removed from the source lighting pass; position
-				-- routes compare remaining illumination only in the focused checks.
+
+
 				sampleIndex+=1
 			end
 		end

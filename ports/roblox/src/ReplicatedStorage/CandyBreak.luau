@@ -8,7 +8,7 @@ function effect.image(parent,name,quad,point)
 	image.Name,image.BackgroundTransparency,image.AnchorPoint=name,1,Vector2.new(.5,.5)
 	image.Image,image.ImageRectOffset=Frames.pages[quad[1]],Vector2.new(quad[2],quad[3])
 	image.ImageRectSize=Vector2.new(quad[4],quad[5])
-	-- Spikes and particle quads use trimmed bounds, not restored atlas canvases.
+
 	image.Size=UDim2.fromScale(quad[4]/2560,quad[5]/1440)
 	image.Position,image.ZIndex,image.Parent=UDim2.fromScale(point.X/2560,point.Y/1440),Layers.Effect,parent
 	return image

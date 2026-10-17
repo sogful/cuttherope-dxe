@@ -1,4 +1,4 @@
---!native
+
 local data=require(script.Parent.PillowLightData)
 local function decode(hex)
 	return buffer.fromstring((hex:gsub("..",function(pair) return string.char(tonumber(pair,16)) end)))

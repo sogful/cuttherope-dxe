@@ -1,4 +1,4 @@
--- Spikes quads 0..7, Grab.SetBee 1..4, PollenDrawer 5, supports 8..9.
+
 return {
 pages = {
 "rbxassetid://128334938575039",

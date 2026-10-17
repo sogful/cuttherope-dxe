@@ -1,10 +1,10 @@
--- Source mappings: LoadPumps, Grab, LoadSocks, Spikes, PackConfig.
+
 return {
 pages = {
 "rbxassetid://107778366319926",
 "rbxassetid://87019851026437",
 "rbxassetid://127523857756185",
-"rbxassetid://78280721300167", -- lossless constant-bounds electrodes / extruded rail tiles
+"rbxassetid://78280721300167",
 },
 pump = {
 {1,2,2,222,241,270,261,761,761},

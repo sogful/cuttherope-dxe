@@ -90,8 +90,8 @@ function drawing.samples(points)
 	local count = (#points - 1) * 4
 	local samples = record.samples
 	trim(samples, count + 1)
-	-- The same degree-N Bezier and sample positions, with reusable Bernstein weights.
-	-- This replaces the cubic-cost nested de Casteljau evaluation, not the curve.
+
+
 	if not record.weights or #record.weights~=count+1 then record.weights=coefficients(#points) end
 	for index,weights in ipairs(record.weights) do
 		local x,y=0,0

@@ -1,4 +1,4 @@
--- GameScene.Init HUD quad 1..11; GameScene.Show's level-label timeline.
+
 local Atlas = require(script.Parent.AtlasSprite)
 local Frames = require(script.Parent.HudFrames)
 local Font = require(script.Parent.BitmapFont)

@@ -1,7 +1,7 @@
---!native
--- Approximate SRC_ALPHA,ONE against the sampled Pillow background. Roblox GUI
--- has no additive blending. Bound straight-alpha coverage to retain foreground
--- ropes/Om Nom instead of replacing them with an opaque, backdrop-colored disc.
+
+
+
+
 local AssetService=game:GetService("AssetService")
 local Data=require(script.Parent.PillowLightData)
 local function decode(hex)

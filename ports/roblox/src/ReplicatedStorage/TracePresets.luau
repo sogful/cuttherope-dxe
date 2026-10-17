@@ -1,4 +1,4 @@
--- Generated from NamedTracePresets.cs.
+
 return {
 {
 FirstQuad = 5,

@@ -58,8 +58,8 @@ function sprite:prepare(group, index)
 	label.ImageRectOffset, label.ImageRectSize = Vector2.new(quad[2], quad[3]), Vector2.new(quad[4], quad[5])
 	label.Position = UDim2.fromScale(quad[6] / quad[8], quad[7] / quad[9])
 	label.Size = UDim2.fromScale(quad[4] / quad[8], quad[5] / quad[9])
-	-- A fetched atlas is not proof that a newly created GUI crop has drawn.
-	-- Stage every immutable pose during screen loading, before any handoff.
+
+
 	label.ImageTransparency = .999
 	label.ZIndex, label.Visible, label.Parent = self.parent.ZIndex, true, self.parent
 	self.fixedFrames[key], self.warming[label] = label, 0
@@ -102,7 +102,7 @@ function sprite:show(group, index)
 		return true
 	end
 	local label = assert(self.labels[quad[1]])
-	-- Keep the previous drawable frame while a page is still arriving.
+
 	if self.current and self.current ~= label and not label.IsLoaded and ContentProvider:GetAssetFetchStatus(label.Image) ~= Enum.AssetFetchStatus.Success then return end
 	if self.current and self.current ~= label then self.current.Visible = false end
 	label.ImageRectOffset = Vector2.new(quad[2], quad[3])

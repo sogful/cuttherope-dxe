@@ -1,5 +1,5 @@
 local data={}
--- content/ctroriginal_packs.json; CTRPreferences and UnlockNextLevel.
+
 data.thresholds={0,30,80,170,240,300,350,400,450,500,550,600,650,700,750,800,850}
 data.defaults={sound=true,music=true,drag=true,locale="en",candy=0,rope=0,trace=0,omnom=0}
 local locales={en=true,de=true,fr=true,es=true,it=true,nl=true,pt_br=true,ru=true,ko=true,ja=true,zh=true,zh_tw=true}

@@ -1,5 +1,5 @@
--- Source event calls live in the corresponding mechanics; this binds only the
--- active runtime, never hidden/prepared levels or standalone physics tests.
+
+
 local levelaudio={}
 local voices={opening="monster_open",closing="monster_close",chewing="monster_chewing",sad="monster_sad"}
 

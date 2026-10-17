@@ -69,7 +69,7 @@ function audio:preload()
 		while self.alive do
 			cursor+=1 local name=names[cursor] if not name then break end
 			local sound=self.resident[name]
-			-- A bare audio ID takes Roblox's generic fetch path and can report Failure.
+
 			local ok,message=pcall(function() ContentProvider:PreloadAsync({sound},function(_,status)
 				if status==Enum.AssetFetchStatus.Success then self.loaded[name]=true self.failed[name]=nil
 				else self.failed[name]=tostring(status) end
@@ -97,7 +97,7 @@ function audio:play(name,scope)
 		voice={sound=sound} table.insert(pool,voice) table.insert(self.voices,voice)
 	end
 	local sound=voice.sound
-	-- Do not play a missed effect seconds later when Roblox finishes fetching it.
+
 	if not sound.IsLoaded then return nil end
 	voice.scope,voice.paused=scope or "scene",false
 	sound.TimePosition=0 sound:Play()
@@ -134,7 +134,7 @@ end
 
 function audio:setSound(enabled)
 	self.preferences.sound=enabled
-	-- SoundMgr.SuspendSoundEffects pauses loops; existing one-shots ring out.
+
 	for _,voice in pairs(self.loops) do
 		if not enabled and voice.sound.IsPlaying then voice.sound:Pause() voice.paused=true
 		elseif enabled and not self.paused and self.focused and voice.paused then voice.sound:Resume() voice.paused=false end
@@ -181,7 +181,7 @@ end
 
 function audio:setMusic(enabled)
 	self.preferences.music=enabled self:stopMusic()
-	-- DX explicitly permits enabling music while its pause menu is open.
+
 	self.musicWhilePaused=self.paused and enabled
 	if enabled then self.track=self:chooseMusic(self.context) self:refreshMusic() end
 	self:status()
@@ -190,7 +190,7 @@ end
 function audio:setPaused(paused)
 	if self.paused==paused then return end
 	self.paused=paused
-	-- Source Pause() owns only activeLoopedSounds and the current music ticket.
+
 	for _,voice in pairs(self.loops) do
 		if paused and voice.sound.IsPlaying then voice.sound:Pause() voice.paused=true
 		elseif not paused and self.focused and voice.paused and self.preferences.sound then voice.sound:Resume() voice.paused=false end

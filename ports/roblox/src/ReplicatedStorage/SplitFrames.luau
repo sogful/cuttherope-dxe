@@ -1,4 +1,4 @@
--- GameScene.CreateSplitHalfBody quads 8/9; Bouncer 0..9; merge FX 11..15.
+
 return {
 pages = {
 "rbxassetid://95877434438259",

@@ -1,4 +1,4 @@
--- SteamTube.cs ObjPipe registrations and PackConfig CharSupports 12.
+
 return {
 pages = {"rbxassetid://108277111105301"},
 pipe = {{1,2,2,143,168,0,0,143,168},{1,149,2,108,107,0,0,108,107}},

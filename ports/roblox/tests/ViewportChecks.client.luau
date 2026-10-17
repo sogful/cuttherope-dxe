@@ -95,9 +95,9 @@ check("ResponsivePackSlotsAndScreenLockedMonster",function()
 	local container=host(sizes[1]) container:SetAttribute("PageReady",true)
 	local pack=Packs.new(container,8,function() end,function() end,function() return false end)
 	local function settleLayout()
-		-- Roblox defers AbsoluteSize signals and GUI layout independently. Await
-		-- both phases before comparing screen coordinates across a resize. Hidden
-		-- ScreenGuis also evaluate AbsoluteSize lazily, so explicitly resolve it.
+
+
+
 		for _=1,4 do
 			local resolved=container.AbsoluteSize+pack.root.AbsoluteSize+pack.strip.AbsoluteSize
 			assert(resolved.X>0)

@@ -1,4 +1,4 @@
--- CTRMathHelper uses a 1024-entry float table, not continuous trig.
+
 local dx={}
 local function float(x) return Vector2.new(x,0).X end
 local pi=float(math.pi)

@@ -1,4 +1,4 @@
--- LightProximity, LightBulbDefinition and GameScene.CandyCollision.
+
 local Math=require(script.Parent.DxMath)
 local f=Math.float
 local night={}
@@ -31,7 +31,7 @@ function night:collide()
 		if not (a.isLight or b.isLight) or p.lanterns.inLantern then continue end
 		local d=a.pos-b.pos
 		local ds=f(f(d.X*d.X)+f(d.Y*d.Y))
-		local radius=94.5 -- 2.25 * STAR_RADIUS (42)
+		local radius=94.5
 		if ds>=radius*radius then continue end
 		local distance=f(math.sqrt(ds))
 		local penetration=f(radius-distance)

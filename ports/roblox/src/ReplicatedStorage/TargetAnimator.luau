@@ -8,7 +8,7 @@ local function range(first, last)
 	for index = first, last do table.insert(result, index) end
 	return result
 end
--- OriginalTargetAnimationBackend.ConfigureTargetTimelines/Transitions, 20 fps.
+
 local complex = {68}
 for _ = 1, 2 do
 	for index = 69, 83 do table.insert(complex, index) end
@@ -74,7 +74,7 @@ end
 function animator:update(delta)
 	if self.blinktime then
 		self.blinktime += delta
-		-- The source hides the overlay at keyframe 2 (41, 41, 42, 42).
+
 		if self.blinktime >= .1 then self.blink.Visible, self.blinktime = false, nil end
 	end
 	self.time += delta
@@ -90,7 +90,7 @@ function animator:update(delta)
 				timeline = timelines[self.state]
 			else self.frame = #timeline[2] self.time = 0 end
 		end
-		-- The source idle delegate fires only at keyframe 1 of each idle loop.
+
 		if self.state == "idle" and self.frame == 2 then
 			self.idlecount -= 1
 			self.blinkcount -= 1

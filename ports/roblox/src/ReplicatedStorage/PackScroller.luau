@@ -1,5 +1,5 @@
--- Horizontal specialization of Framework/Visual/ScrollableContainer.cs.
--- Coordinates, speeds and the five-frame release window are DX design units.
+
+
 local Scroller = {}
 Scroller.__index = Scroller
 local function approach(value, target, speed, dt)
@@ -8,7 +8,7 @@ end
 function Scroller.new(count, selected)
 	selected = math.clamp(selected or 1, 1, count)
 	return setmetatable({count=count, selected=selected, x=-(selected-1)*640,
-		-- HBox: leading spacer 680, -20 spacing, 660-wide boxes, 1000 trailing padding.
+
 		minimum=-(680+count*640+1000-1980), samples={}, cursor=1, pending=0,
 		moving=false, down=false, total=0}, Scroller)
 end
@@ -27,7 +27,7 @@ function Scroller:drag(x)
 	if not self.down then return end
 	local delta=x-self.last
 	self.last=x
-	-- DX drops a discontinuous pointer jump whole; it does not cap a swipe.
+
 	if math.abs(delta)>640 then return end
 	self.total+=delta
 	self.dragged=self.dragged or math.abs(self.total)>5

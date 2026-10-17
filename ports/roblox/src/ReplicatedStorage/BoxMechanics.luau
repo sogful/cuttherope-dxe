@@ -191,7 +191,7 @@ function mechanics:spider(index,spider,delta)
 		return
 	end
 	spider.age+=delta
-	-- SetDelay(5, .4) delays arrival at frame 5, holding frame 4.
+
 	if spider.age<.6 then
 		spider.quad=math.min(4,math.floor(spider.age/.05))
 	elseif spider.age<.65 then spider.quad=5
@@ -199,7 +199,7 @@ function mechanics:spider(index,spider,delta)
 	else
 		spider.walkAge=spider.walkAge and spider.walkAge+delta or 0
 		local phase=spider.walkAge%.4
-		-- Timeline wraps after evaluating its last key, retaining quad 10 that tick.
+
 		if phase<1e-6 and spider.walkAge>0 then phase=.4 end
 		spider.quad=7+math.min(3,math.floor(phase/.1))
 		spider.distance+=117*delta
@@ -228,7 +228,7 @@ function mechanics:spider(index,spider,delta)
 end
 
 function mechanics:advanceTransport(delta)
-	-- DelayedDispatcher fires before this frame's integration in GameScene.Update.
+
 	local physics=self.physics
 	local bodies={physics.candy}
 	for _,b in ipairs(physics.bulbs) do table.insert(bodies,b) end

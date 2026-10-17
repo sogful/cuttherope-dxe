@@ -83,8 +83,8 @@ function visuals:update()
 		local tube=v.tube
 		if v.revision~=tube.revision then self:adjust(v) end
 		local scale=tube.beltScale or 1
-		-- SteamTube.SetTransporterScale scales the parent and the two sprites;
-		-- the puffs inherit only the parent transform.
+
+
 		place(v.body,tube,Vector2.new(.5,v.body.size.Y*.5)*scale,scale*scale)
 		place(v.valve,tube,Vector2.new(0,27*tube.scale+.5)*scale,scale*scale,tube.valveRotation)
 		v.valve.frame:SetAttribute("SteamState",tube.state)

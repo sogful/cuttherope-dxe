@@ -55,7 +55,7 @@ function animator:preview()
 	local config = self.data.config
 	local id = config.id == "OM_NOM_ORIGINAL_FLASH" and config.timelines.IdleVariationThree or config.timelines.Excited
 	self:timeline(id or config.timelines.IdleLoop)
-	-- CandySelectionView skips 14 source frames (30 Hz) for static XML previews.
+
 	local info = self.data.timelines[tostring(self.id)]
 	self.visual:show("t" .. self.id, math.min(info.frames - 1, math.floor(14 / 30 * 20)))
 end
@@ -80,9 +80,9 @@ end
 function animator:update(delta)
 	local config = self.data.config
 	local remaining = math.max(0, delta)
-	-- Advance to each event boundary so a variant starts at the cadence edge,
-	-- not a whole update early. A normal idle wrap does not rebind its driver;
-	-- explicit Play/followups do, and reset the cadence clock in timeline().
+
+
+
 	for _ = 1, 128 do
 		local id = self.id
 		local info = self.data.timelines[tostring(id)]

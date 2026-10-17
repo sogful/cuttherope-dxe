@@ -1,4 +1,4 @@
--- BoxOpenClose.Update: star bonus, time countdown, final score; .2/1 second phases.
+
 local Font = require(script.Parent.BitmapFont)
 local Small = require(script.Parent.SmallFont)
 local Locale = require(script.Parent.Localization)

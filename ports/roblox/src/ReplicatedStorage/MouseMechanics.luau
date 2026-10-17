@@ -1,5 +1,5 @@
--- Mouse.cs / MiceObject.cs. Shared animation ownership follows authored update
--- order; handoff to a later-authored hole updates that mouse in this same tick.
+
+
 local Math=require(script.Parent.DxMath)
 local f=Math.float
 local mice={}
@@ -38,9 +38,9 @@ end
 function mice:spawn(object,carry)
 	if self.physics.audio then self.physics.audio:play("mouse_rustle") end
 	self.active=object
-	-- Spawn changes Container.parent but does not remove it from the previous
-	-- group's child table. A fallback hole registered before index 1 therefore
-	-- advances the same animation twice until that shared reference is removed.
+
+
+
 	object.hasContainer=true
 	object.carry,object.active,object.retreating,object.elapsed=carry,false,false,0
 	object.grabbing,object.bounce,object.eyes=false,nil,nil
@@ -53,8 +53,8 @@ function mice:attach(object,body)
 	body.disableGravity,body.velocity=true,Vector2.zero
 	body.pos=object.point+object.entry[4]
 	body.previous=body.pos
-	-- A carried candy is parked. Stop the leftover rope-spin coast on capture
-	-- and handoff; retain its current facing instead of spinning for seconds.
+
+
 	body.residual=0
 	path(object,"entry")
 	object.grabbing=true

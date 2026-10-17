@@ -1,5 +1,5 @@
--- Lantern.cs / LoadLanterns / GameScene.Update. Keep scene and object
--- dispatchers separate: release happens after integration, reveal before it.
+
+
 local Math=require(script.Parent.DxMath)
 local Mover=require(script.Parent.PathMover)
 local f=Math.float
@@ -16,7 +16,7 @@ function lanterns.new(physics,definitions)
 	for _,d in ipairs(definitions or {}) do
 		local object={point=d.point,previous=d.point,angle=d.angle or 0,state=0,phase="idle",age=0,
 			mover=Mover.new(d.point,d.movement,d.angle or 0)}
-		-- InitWithPosition resets the shared point for every authored lantern.
+
 		self.shared=nil
 		table.insert(self.objects,object)
 		if d.captured then
@@ -61,7 +61,7 @@ function lanterns:advanceScene(delta)
 			if self.inLantern and not self.physics.retired then self:capture(ticket.object) end
 		end
 	end
-	-- A quick repeated touch queues more than one scene reveal in the source.
+
 	for index=#self.reveals,1,-1 do
 		self.reveals[index]=f(self.reveals[index]-delta)
 		if self.reveals[index]<=0 then
@@ -124,7 +124,7 @@ function lanterns:update(delta)
 				end
 			end
 		end
-		-- Authored order matters: the last updated lantern owns the shared position.
+
 		if self.shared then
 			self.shared.pos,self.shared.previous=object.point,object.point
 			object.state=1

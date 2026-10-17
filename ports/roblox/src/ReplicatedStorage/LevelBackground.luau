@@ -82,7 +82,7 @@ function background:update(camera,physics)
 			image.ScaleType,image.ZIndex,image.Parent=Enum.ScaleType.Stretch,self.holder.ZIndex+1,self.holder
 			self.seams[used]=image
 		end
-		-- PackConfig bgr_01_p2 at1120, repeated at the1440 P1 cadence.
+
 		local point=(origin+Vector2.new(column*sourcewidth,definition.seamY+seam*sourceheight)-view)*factor
 		image.Position=UDim2.fromScale(point.X/v.X,point.Y/v.Y)
 		image.Size=UDim2.fromScale(definition.seamWidth*factor/v.X,definition.seamHeight*factor/v.Y)

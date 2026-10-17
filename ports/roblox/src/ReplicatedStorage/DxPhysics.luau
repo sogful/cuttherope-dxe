@@ -13,16 +13,16 @@ local SimulationClock = require(script.Parent.SimulationClock)
 local Math = require(script.Parent.DxMath)
 local float = Math.float
 physics.__index = physics
--- GameScene.Update deliberately overrides its supplied delta with 0.016.
+
 local sceneDelta = float(.016)
 local gravity = Vector2.new(0, 784)
--- GameScene.LoadMetadata: authored ropePhysicsSpeed * desktop multiplier.
+
 
 local function point(position, mass, pinned)
 	return { pos = position, previous = nil, mass=float(mass), inverse = float(1 / float(mass)), pin = pinned and position or nil, constraints = {}, velocity = Vector2.zero }
 end
 local function integrate(body, acceleration, timestep)
-	-- DX initializes prevPos at the first integration, AFTER earlier rope constraints.
+
 	local delta = body.pos - (body.previous or body.pos) + acceleration
 	body.previous = body.pos
 	body.pos += delta
@@ -52,8 +52,8 @@ function physics:attach(rope, length, tail)
 		local offset = (tail.pos - rope.anchor) / math.floor(length / 105 + 2)
 		for index = 1, count do
 			local previous = rope.bodies[#rope.bodies]
-			-- RollplacingWithOffset adds to the previous point each time. A
-			-- multiplied offset rounds differently and perturbs long near-vertical ropes.
+
+
 			local body = point(previous.pos + offset, .02)
 			body.constraints = {{ other = previous, length = 105 }}
 			table.insert(rope.bodies, body)
@@ -72,7 +72,7 @@ function physics.new(level)
 	local self = setmetatable({ candy = point(level.candyStart, 1), ropes = {}, accumulator = 0, bubble = false, speed = level.physicsSpeed or 1.4 }, physics)
 	self.baseGravity,self.gravity,self.gravityAge=gravity,gravity,.3
 	self.gravityInverted=false
-	-- LoadMetadata initializes the candy explicitly; rope points remain undefined.
+
 	self.candy.previous = level.candyStart
 	self.candy.isCandy = true
 	self.whole = {self.candy}
@@ -254,11 +254,11 @@ function physics:tick()
 			for _ = 1, 30 do
 				for _, body in ipairs(rope.bodies) do satisfy(body) end
 			end
-			-- Inert source ropes stop updating but retain their tail constraints
-			-- until disposal. Other ropes may still satisfy that shared endpoint.
+
+
 		end
-		-- GameScene updates the rope captured at the START of this hook's turn,
-		-- then checks its radius. A newly created rope waits until the next tick.
+
+
 		if radius >= 0 and not rope.captured and not self.disableCapture then
 			for _,body in ipairs(self:activeBodies()) do
 				if (body.pos-rope.anchor).Magnitude<=radius+42 then self:attach(rope,radius+42,body) break end
@@ -296,7 +296,7 @@ function physics:tick()
 		mover:update(sceneDelta)
 		self.starPositions[index]=mover.pos
 	end
-	-- GameScene.Update captures after integration and BEFORE applying that frame's lift.
+
 	self.ghosts:advance(2,sceneDelta)
 	if not self.disableCapture then
 		local captured=false
@@ -318,8 +318,8 @@ function physics:tick()
 		end
 	end
 	self.ghosts:update(sceneDelta)
-	-- DX processes pumps and hats before barriers, so transported candy is
-	-- already absent and pump-displaced candy uses its new position for collision.
+
+
 	self:refresh()
 	self.mechanics:tick(sceneDelta)
 	self.hazards:update(sceneDelta)
@@ -332,8 +332,8 @@ function physics:tick()
 	end
 	self.ghosts:advance(8,sceneDelta)
 	self.bouncers:update(sceneDelta,self.disableCapture and {} or self:activeBodies())
-	-- GameScene applies buoyancy AFTER barriers/bouncers, using this tick's
-	-- integrated velocity. Changing this order changes repeated rebound impulses.
+
+
 	for _,body in ipairs(self:activeBodies()) do
 		if self:hasBubble(body) then body.pos+=Vector2.new(-body.velocity.X/14,float(-body.velocity.Y/14)+(self.gravityInverted and 40 or -40))*sceneDelta end
 	end
@@ -356,8 +356,8 @@ end
 
 function physics:releaseRopes(body,deferred)
 	body=body or self.candy
-	-- Lantern capture retains the source cut fade and its 1.95s detachment
-	-- threshold. Clearing constraints here erases the last two incoming ticks.
+
+
 	if not deferred then table.clear(body.constraints) end
 	for _, rope in ipairs(self.ropes) do
 		if rope.active and rope.bodies[#rope.bodies] == body then
@@ -396,7 +396,7 @@ function physics:detach(rope)
 	for i = #nextbody.constraints, 1, -1 do
 		if nextbody.constraints[i].other == previous then
 			table.remove(nextbody.constraints, i)
-			-- Bungee.RemovePart preserves a lightweight endpoint on the head fragment.
+
 			local tip = point(nextbody.pos, .00001)
 			tip.previous = nextbody.previous
 			tip.constraints = {{other = previous, length = 105}}
@@ -416,7 +416,7 @@ function physics:cut(a, b, radius)
 	local cut = false
 	for _, rope in ipairs(self.ropes) do
 		if rope.active and not rope.cut then
-			-- Grab.CutExclusionZone protects the entire stroke crossing the wheel.
+
 			if rope.wheel and (radius and rope.wheel:inside(a) or not radius and Hazards.linebox(a,b,rope.anchor,110)) then continue end
 			for index = 1, #rope.points - 1 do
 				local p, q = rope.points[index], rope.points[index + 1]

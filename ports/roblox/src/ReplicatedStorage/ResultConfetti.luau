@@ -6,7 +6,7 @@ confetti.__index = confetti
 function confetti.new(parent, random)
 	local self = setmetatable({ parent = parent, particles = {}, elapsed = 0 }, confetti)
 	random = random or Random.new()
-	-- BoxOpenClose.CreateConfettiParticleNear and ShowConfetti, retina design units.
+
 	for index = 1, 70 do
 		local object = Instance.new("Frame")
 		object.Name, object.BackgroundTransparency = "Confetti" .. index, 1

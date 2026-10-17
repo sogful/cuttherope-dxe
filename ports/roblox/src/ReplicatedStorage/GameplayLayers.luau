@@ -1,5 +1,5 @@
--- GameScene.Draw.cs draw passes, not arbitrary per-object priorities.
--- ScreenGui uses Sibling: assign these to the world-root holders, not just art.
+
+
 return table.freeze({
 	Pollen=4, GravitySwitch=5, MouseHole=6, Support=10, Target=11, Disc=15, Conveyor=18,
 	Mouse=47,

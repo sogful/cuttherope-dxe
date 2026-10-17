@@ -1,4 +1,4 @@
---!native
+
 local AssetService=game:GetService("AssetService")
 local Drawing=require(script.Parent.RopeDrawing)
 local Raster=require(script.Parent.RopeRasterizer)
@@ -37,7 +37,7 @@ function renderer:resize(camera)
 	local pixels=1024/math.max(v.X,v.Y)
 	local w,h=math.ceil(v.X*pixels-1e-5),math.ceil(v.Y*pixels-1e-5)
 	if w~=self.width or h~=self.height then
-		-- Allocate first and replace atomically; never display an unloaded asset.
+
 		local replacement=assert(AssetService:CreateEditableImage({Size=Vector2.new(w,h)}),"rope surface allocation")
 		local previous=self.texture
 		self.texture,self.width,self.height=replacement,w,h
@@ -133,7 +133,7 @@ function renderer:draw(ropes,camera)
 	if pixels then self.texture:WritePixelsBuffer(offset,size,pixels) end
 	self.uploadBytes=pixels and buffer.len(pixels) or 0
 	self.uploadMilliseconds=(os.clock()-upload)*1000
-	-- Counteract GameLayer's camera transform; only pixels inside this surface move.
+
 	self.image.Position=UDim2.fromScale(camera.render.X/2560,camera.render.Y/1440)
 	self.image.Size=UDim2.fromScale(self.width/self.pixels/2560/camera.scale,self.height/self.pixels/1440/camera.scale)
 	self.image:SetAttribute("RasterSize",Vector2.new(self.width,self.height))

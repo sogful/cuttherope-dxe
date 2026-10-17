@@ -53,7 +53,7 @@ for slot=1,15 do
 	close(a.time,b.time)
 	a.parent:Destroy() b.parent:Destroy()
 end
--- Retain the backend's one-second fallback for XML without a root driver.
+
 local a=make(2)
 a.data=table.clone(a.data)
 a.data.idleCadence={mode="synthetic",first=1,period=1}

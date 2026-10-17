@@ -22,8 +22,8 @@ function cache:preload(values, progress)
 			if not image then
 				image = Instance.new("ImageLabel")
 				image.Name, image.Image, image.BackgroundTransparency = "ResidentTexture", value, 1
-				-- Hidden images do not acquire drawable textures even after PreloadAsync.
-				-- Keep one-pixel instances behind the opaque game/menu backdrops.
+
+
 				image.Visible, image.Size, image.Parent = true, UDim2.fromOffset(1, 1), self.root
 				self.images[value] = image
 			end
@@ -69,7 +69,7 @@ function cache:surface(root)
 		end
 	end
 	local ok = self:preload(values)
-	-- Warm actual drawing instances as well as retaining the shared content.
+
 	local success = pcall(function() ContentProvider:PreloadAsync(images) end)
 	RunService.RenderStepped:Wait()
 	RunService.RenderStepped:Wait()

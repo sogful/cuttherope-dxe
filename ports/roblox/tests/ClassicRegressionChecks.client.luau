@@ -1,4 +1,4 @@
--- Sequential runner: do not saturate the Studio client with concurrent suites.
+
 if not game:GetService("RunService"):IsStudio() then return end
 local p=game.Players.LocalPlayer
 local gui=p.PlayerGui:WaitForChild("CutTheRopeGui")

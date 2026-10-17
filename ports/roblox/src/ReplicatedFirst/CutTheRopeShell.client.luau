@@ -30,7 +30,7 @@ task.spawn(function()
 	gui:SetAttribute("CharacterControlsDisabled",true)
 end)
 task.spawn(function()
-	-- SetCore is only available once Roblox's own GUI scripts have registered it.
+
 	for _=1,30 do
 		if pcall(function() starter:SetCore("ResetButtonCallback",false) end) then
 			gui:SetAttribute("AvatarResetDisabled",true)

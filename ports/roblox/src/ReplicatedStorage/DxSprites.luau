@@ -1,26 +1,26 @@
--- Generated from DX TexturePacker JSON. Keys retain DX resource/quad intent.
+
 local Sprites = {}
 
 Sprites.Candy01 = {
-	bottom = "rbxassetid://122106216812847", -- ObjCandy01New quad 0: frame_00_bottom
-	main = "rbxassetid://119130262113963",   -- ObjCandy01New quad 1: frame_01_main
-	top = "rbxassetid://92625700664533",     -- ObjCandy01New quad 2: frame_02_top
+	bottom = "rbxassetid://122106216812847",
+	main = "rbxassetid://119130262113963",
+	top = "rbxassetid://92625700664533",
 }
 
 Sprites.Hook = {
-	autoBack = "rbxassetid://70913083897607", -- ObjHook quad 4, Grab.HookAutoBackQuad
-	autoFront = "rbxassetid://110244231096514", -- ObjHook quad 5, Grab.HookAutoFrontQuad
-	static = "rbxassetid://74960839505008", -- ObjHook quad 0: hook 01 back
-	staticFront = "rbxassetid://122354901116841", -- ObjHook quad 1: hook 01 front
+	autoBack = "rbxassetid://70913083897607",
+	autoFront = "rbxassetid://110244231096514",
+	static = "rbxassetid://74960839505008",
+	staticFront = "rbxassetid://122354901116841",
 }
 
 Sprites.Bouncer = {
-	"rbxassetid://108975382385451", -- ObjBouncer quad 0: bouncer_size_01_frame_0000
+	"rbxassetid://108975382385451",
 	"rbxassetid://108640616911181",
 	"rbxassetid://73012199900970",
 	"rbxassetid://118203578936084",
 	"rbxassetid://123391019409546",
-	"rbxassetid://116297367497019", -- ObjBouncer quad 5: bouncer_size_02_frame_0000
+	"rbxassetid://116297367497019",
 	"rbxassetid://117374719937499",
 	"rbxassetid://72371487111081",
 	"rbxassetid://87866769072937",
@@ -28,7 +28,7 @@ Sprites.Bouncer = {
 }
 
 Sprites.Spikes = {
-	static4 = "rbxassetid://140251927112574", -- ObjSpikes, quad 11: obj_spikes_04_frame_0000
+	static4 = "rbxassetid://140251927112574",
 }
 
 Sprites.Hud = {
@@ -39,32 +39,32 @@ Sprites.Hud = {
 }
 
 Sprites.Menu = {
-	creditsLogo = "rbxassetid://74852854661204", -- AboutView uses CutTheRopeDXLogo, not MenuLogoNew quad 52.
+	creditsLogo = "rbxassetid://74852854661204",
 	background = "rbxassetid://132392388834752",
 	fabric = "rbxassetid://139103042633950",
-	shadow = "rbxassetid://126479126920532", -- MenuBgrShadow quad 0
-	logo = "rbxassetid://136616082571352", -- MenuLogoNew quad 52
-	candy = "rbxassetid://136909548709372", -- MenuLogoNew quad 0
-	hand = "rbxassetid://104470094680758", -- CandySelectionFx quad 1
-	button = "rbxassetid://139055225718691", -- MenuButtons quad 0
-	boxCardboard = "rbxassetid://75695712885872", -- MenuPackSelection quad 0, Box1
-	boxFabric = "rbxassetid://77413144625889", -- MenuPackSelection quad 1, Box2
-	boxMonster = "rbxassetid://89098918603884", -- MenuPackUi quad 1
-	star = "rbxassetid://137793415705263", -- MenuPackUi quad 3
-	arrow = "rbxassetid://77310270795828", -- MenuPackUi quad 6
-	back = "rbxassetid://131383156455142", -- MenuExtraButtons quad 0
-	levelOpen = "rbxassetid://72906973479498", -- MenuLevelUi quad 0
-	levelLocked = "rbxassetid://103141203931415", -- MenuLevelUi quad 1
-	levelStars = "rbxassetid://119819484205681", -- MenuLevelUi quad 2
+	shadow = "rbxassetid://126479126920532",
+	logo = "rbxassetid://136616082571352",
+	candy = "rbxassetid://136909548709372",
+	hand = "rbxassetid://104470094680758",
+	button = "rbxassetid://139055225718691",
+	boxCardboard = "rbxassetid://75695712885872",
+	boxFabric = "rbxassetid://77413144625889",
+	boxMonster = "rbxassetid://89098918603884",
+	star = "rbxassetid://137793415705263",
+	arrow = "rbxassetid://77310270795828",
+	back = "rbxassetid://131383156455142",
+	levelOpen = "rbxassetid://72906973479498",
+	levelLocked = "rbxassetid://103141203931415",
+	levelStars = "rbxassetid://119819484205681",
 	levelBadges = {
-		"rbxassetid://119819484205681", -- quad 2: no stars
-		"rbxassetid://123491297939503", -- quad 3: one star
-		"rbxassetid://80414269906618", -- quad 4: two stars
-		"rbxassetid://84238294118579", -- quad 5: three stars
+		"rbxassetid://119819484205681",
+		"rbxassetid://123491297939503",
+		"rbxassetid://80414269906618",
+		"rbxassetid://84238294118579",
 	},
-	coverLeft = "rbxassetid://108944014246582", -- Bgr01Cover quad 0
-	coverRight = "rbxassetid://102510661298037", -- Bgr01Cover quad 1
-	zeptolab = "rbxassetid://71665133014587", -- ZeptolabLogoAnim quad 6
+	coverLeft = "rbxassetid://108944014246582",
+	coverRight = "rbxassetid://102510661298037",
+	zeptolab = "rbxassetid://71665133014587",
 	shortButton = "rbxassetid://94614616978793",
 	optionsButton = "rbxassetid://109252715237024",
 	sound = "rbxassetid://89227671010185",
@@ -73,65 +73,65 @@ Sprites.Menu = {
 	drag = "rbxassetid://119249175293530",
 	click = "rbxassetid://114838822436841",
 	check = "rbxassetid://91409826105283",
-	unchecked = "rbxassetid://91245668524025", -- MenuOptionsPacked quad 10
-	lock = "rbxassetid://97041310355859", -- MenuPackUi quad 2, cropped exact art
+	unchecked = "rbxassetid://91245668524025",
+	lock = "rbxassetid://97041310355859",
 	starArt = "rbxassetid://116080270316402",
 	pauseTop = "rbxassetid://86459658881310",
 	resultStar = "rbxassetid://112050483571927",
 	resultShadow = "rbxassetid://93814733839807",
 	resultDots = "rbxassetid://78822267104125",
-	resultStamp = "rbxassetid://105993615830797", -- CTRResourceMgr.GetResultStampQuad: MenuResults 17 (English).
+	resultStamp = "rbxassetid://105993615830797",
 	confettiGreen = "rbxassetid://123944327181205",
 	confettiOrange = "rbxassetid://97704644939119",
 	confettiBlue = "rbxassetid://115019393123274",
 }
 
 Sprites.Menu.boxes = {
-	"rbxassetid://75695712885872", -- PackConfig pack 0: box 1 quad 0
-	"rbxassetid://77413144625889", -- PackConfig pack 1: box 2 quad 1
-	"rbxassetid://73374013470469", -- PackConfig pack 2: box 3 quad 2
-	"rbxassetid://79902392072969", -- PackConfig pack 3: box 4 quad 3
-	"rbxassetid://91636498958084", -- PackConfig pack 4: box 5 quad 4
-	"rbxassetid://93873975527941", -- PackConfig pack 5: box 6 quad 5
-	"rbxassetid://125858364165817", -- PackConfig pack 6: box 7 quad 6
-	"rbxassetid://120443743073231", -- PackConfig pack 7: box 8 quad 7
-	"rbxassetid://106169327588243", -- PackConfig pack 8: box 9 quad 8
-	"rbxassetid://109487549848194", -- PackConfig pack 9: box 10 quad 0
-	"rbxassetid://85793895443600", -- PackConfig pack 10: box 11 quad 1
-	"rbxassetid://91504091663646", -- PackConfig pack 11: box 12 quad 2
-	"rbxassetid://122208004048015", -- PackConfig pack 12: box 13 quad 3
-	"rbxassetid://77601355257048", -- PackConfig pack 13: box 14 quad 4
-	"rbxassetid://80795809275184", -- PackConfig pack 14: box 15 quad 5
-	"rbxassetid://75705857940814", -- PackConfig pack 15: box 16 quad 6
-	"rbxassetid://97069579333073", -- PackConfig pack 16: box 17 quad 7
+	"rbxassetid://75695712885872",
+	"rbxassetid://77413144625889",
+	"rbxassetid://73374013470469",
+	"rbxassetid://79902392072969",
+	"rbxassetid://91636498958084",
+	"rbxassetid://93873975527941",
+	"rbxassetid://125858364165817",
+	"rbxassetid://120443743073231",
+	"rbxassetid://106169327588243",
+	"rbxassetid://109487549848194",
+	"rbxassetid://85793895443600",
+	"rbxassetid://91504091663646",
+	"rbxassetid://122208004048015",
+	"rbxassetid://77601355257048",
+	"rbxassetid://80795809275184",
+	"rbxassetid://75705857940814",
+	"rbxassetid://97069579333073",
 }
 Sprites.Menu.covers = {
-	"rbxassetid://115130388772389", -- PackConfig bgr_01_cover quad 0 visible half
-	"rbxassetid://126159802397684", -- PackConfig bgr_02_cover quad 0 visible half
-	"rbxassetid://94224211536876", -- PackConfig bgr_03_cover quad 0 visible half
-	"rbxassetid://76272090157762", -- PackConfig bgr_04_cover quad 0 visible half
-	"rbxassetid://119671908659639", -- PackConfig bgr_05_cover quad 0 visible half
-	"rbxassetid://135726896362386", -- PackConfig bgr_06_cover quad 0 visible half
-	"rbxassetid://133477655103539", -- PackConfig bgr_07_cover quad 0 visible half
-	"rbxassetid://91544328422914", -- PackConfig bgr_08_cover quad 0 visible half
-	"rbxassetid://101210866142730", -- PackConfig bgr_09_cover quad 0 visible half
-	"rbxassetid://71595257821720", -- PackConfig bgr_10_cover quad 0 visible half
-	"rbxassetid://131322623408985", -- PackConfig bgr_11_cover quad 0 visible half
-	"rbxassetid://140601780772876", -- PackConfig bgr_12_cover quad 0 visible half
-	"rbxassetid://91072518073327", -- PackConfig bgr_13_cover quad 0 visible half
-	"rbxassetid://134470976209947", -- PackConfig bgr_14_cover quad 0 visible half
-	"rbxassetid://137187986636764", -- PackConfig bgr_15_cover quad 0 visible half
-	"rbxassetid://131069449169272", -- PackConfig bgr_16_cover quad 0 visible half
-	"rbxassetid://140091489985662", -- PackConfig bgr_17_cover quad 0 visible half
+	"rbxassetid://115130388772389",
+	"rbxassetid://126159802397684",
+	"rbxassetid://94224211536876",
+	"rbxassetid://76272090157762",
+	"rbxassetid://119671908659639",
+	"rbxassetid://135726896362386",
+	"rbxassetid://133477655103539",
+	"rbxassetid://91544328422914",
+	"rbxassetid://101210866142730",
+	"rbxassetid://71595257821720",
+	"rbxassetid://131322623408985",
+	"rbxassetid://140601780772876",
+	"rbxassetid://91072518073327",
+	"rbxassetid://134470976209947",
+	"rbxassetid://137187986636764",
+	"rbxassetid://131069449169272",
+	"rbxassetid://140091489985662",
 }
 Sprites.Menu.loading = {
-	"rbxassetid://112606832798527", -- MenuLevelUi spine quad 6
-	"rbxassetid://117986006623325", -- MenuLevelUi spine quad 7
-	"rbxassetid://86868565213271", -- MenuLevelUi bar quad 8
-	"rbxassetid://80756683781147", -- MenuLevelUi rocket quad 9
+	"rbxassetid://112606832798527",
+	"rbxassetid://117986006623325",
+	"rbxassetid://86868565213271",
+	"rbxassetid://80756683781147",
 }
 
--- BigFont TexturePacker atlas: original 156 px high glyph canvases.
+
 Sprites.BigFont = {
 	["0"] = { "rbxassetid://119652003053358", 54 },
 	["1"] = { "rbxassetid://95661117496588", 23 },
@@ -203,10 +203,10 @@ Sprites.StarIdle = {
 	"rbxassetid://85961968412573",
 }
 
-Sprites.OmNomSupport = "rbxassetid://124630426952917" -- CharSupports quad 0; Box 1 sittingPlatform=0
+Sprites.OmNomSupport = "rbxassetid://124630426952917"
 
 Sprites.OmNomIdle = {
-	"rbxassetid://128380598174513", -- char_animations quad 0, classic idle frame 0
+	"rbxassetid://128380598174513",
 	"rbxassetid://73210854628763",
 	"rbxassetid://89370478749209",
 	"rbxassetid://114855804289259",
@@ -229,7 +229,7 @@ Sprites.OmNomIdle = {
 
 Sprites.Bubble = {
 	attached = {
-		"rbxassetid://116156084828498", -- ObjBubble quad 0
+		"rbxassetid://116156084828498",
 		"rbxassetid://125160355424402",
 		"rbxassetid://77810552446817",
 		"rbxassetid://127990300828565",

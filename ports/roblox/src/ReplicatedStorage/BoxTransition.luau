@@ -1,4 +1,4 @@
--- BoxOpenClose.ShowOpenCloseAnim and LoadingView.Draw, in 2560x1440 design units.
+
 local RunService = game:GetService("RunService")
 local Sprites = require(script.Parent.DxSprites)
 local Layout = require(script.Parent.ViewportLayout)
@@ -22,7 +22,7 @@ function box.new(parent, pack, seams, initial)
 	self.left = image(root, "CoverLeft", Sprites.Menu.covers[pack], 72)
 	self.right = image(root, "CoverRight", Sprites.Menu.covers[pack], 72)
 	self.right.Rotation = 180
-	-- The side resource is a restored 2560x1440 canvas, with art at x=1284,w=72.
+
 	self.sideLeft = image(root, "SideLeft", Sprites.Menu.coverRight, 71)
 	self.sideRight = image(root, "SideRight", Sprites.Menu.coverRight, 71)
 	if seams then

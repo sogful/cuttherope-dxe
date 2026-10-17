@@ -8,8 +8,8 @@ end
 
 function clock:advance(delta, tick)
 	if delta ~= delta or delta <= 0 or delta == math.huge then return 0 end
-	-- A stalled client cannot run Lua. Bound catch-up work, never enlarge a
-	-- physics step or fast-forward collision/timer state across the omitted time.
+
+
 	local accepted = math.min(delta, .25)
 	self.dropped += delta - accepted
 	self.remainder += accepted

@@ -1,5 +1,5 @@
--- ConveyorBelt.BuildVisuals and ConveyorBeltVisual.Draw: raw (not restored)
--- source quads, native 63-unit moving tiles, mirrored corner/rail pieces.
+
+
 local Frames=require(script.Parent.MechanicalFrames)
 local Layers=require(script.Parent.GameplayLayers)
 local visuals={}

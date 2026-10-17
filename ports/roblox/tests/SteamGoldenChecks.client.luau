@@ -42,7 +42,7 @@ for _,trace in ipairs(require(shared.SteamGoldenData)) do
 			sampleIndex+=1
 		end
 	end
-	-- Half a 1440-high world pixel; long automatic-rope traces amplify float rounding.
+
 	r.passed=r.candy<.5 and r.height<.001 and r.valve<.001 and r.states==0 and r.topology==0 and r.ownership==0 and r.input==0
 	if not r.passed then warn("DX STEAM DIFFERENTIAL",game.HttpService:JSONEncode(r)) end
 	table.insert(results,r)

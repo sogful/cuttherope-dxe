@@ -3,11 +3,12 @@ local RunService=game:GetService("RunService")
 local shared=game.ReplicatedStorage:WaitForChild("CutTheRope"):WaitForChild("Shared")
 local Data=require(shared.ProgressData)
 local Store=require(shared.ProgressStore)
+local badges=require(script.Parent:WaitForChild("badgeawards"))
 local persistent=not RunService:IsStudio()
 local adapter
 if persistent then adapter=game:GetService("DataStoreService"):GetDataStore("CutTheRopeDxProfilesV1")
 else
-	-- Studio diagnostics never write or reset the published experience's save.
+
 	local records={}
 	adapter={UpdateAsync=function(_,key,transform)
 		local next=transform(Data.copy(records[key]))
@@ -41,6 +42,7 @@ local function open(player)
 end
 load.OnServerInvoke=function(player)
 	local session,message=open(player)
+	if session then badges.award(player,session.profile) end
 	return session and {profile=Data.copy(session.profile),persistent=persistent,status=persistent and "Saved" or "StudioSession"} or {status=message or "Unavailable"}
 end
 command.OnServerEvent:Connect(function(player,value)
@@ -49,7 +51,9 @@ command.OnServerEvent:Connect(function(player,value)
 	local now=os.clock() local limit=limits[player] or {time=now,tokens=24} limits[player]=limit
 	limit.tokens=math.min(24,limit.tokens+(now-limit.time)*12) limit.time=now
 	if limit.tokens<1 then return end limit.tokens-=1
-	if store:command(session,value) and session.saved~=session.revision then
+	local accepted=store:command(session,value)
+if accepted and value.kind=="complete" then badges.award(player,session.profile) end
+if accepted and session.saved~=session.revision then
 		if persistent then status:FireClient(player,"Pending") end
 		if not session.queued then
 			session.queued=true

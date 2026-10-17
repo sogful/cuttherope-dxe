@@ -2,7 +2,7 @@ local data = require(script.Parent.LocaleData)
 local session = require(script.Parent.SessionState)
 local Localization = {}
 Localization.codes = { "en", "ru", "de", "fr", "es", "it", "nl", "pt_br", "ko", "ja", "zh", "zh_tw" }
--- LanguageHelper.GetLanguageDisplayName intentionally uses English names.
+
 Localization.names = { "English", "Russian", "German", "French", "Spanish", "Italian", "Dutch", "Portuguese", "Korean", "Japanese", "Chinese", "Tr. Chinese" }
 function Localization.set(code)
 	assert(data[code], "Unsupported DX locale")

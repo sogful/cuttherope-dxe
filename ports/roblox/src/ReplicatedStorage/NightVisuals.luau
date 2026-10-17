@@ -1,4 +1,4 @@
--- LightBulb.DrawLight/DrawBottleAndFirefly, Star night layers, original ZZZ states.
+
 local Frames=require(script.Parent.PillowFrames)
 local Box=require(script.Parent.BoxVisuals)
 local Atlas=require(script.Parent.AtlasSprite)
@@ -36,7 +36,7 @@ function night.new(runtime)
 			local glow=visual(s.container,"NightGlow","nightstar",0,1,5)
 			local dim=visual(s.container,"UnlitStar","nightstar",1,1,7)
 			local effect=visual(s.container,"LightChange","nightstar",25,1,8)
-			-- Night sheet is 300-square; the normal sheet is 552-square.
+
 			for _,v in ipairs({glow,dim,effect}) do v.frame.Position=UDim2.fromScale(.5,.5) v.frame.Size=UDim2.fromScale(300/552,300/552) end
 			effect.frame.Visible=false
 			self.stars[i]={glow=glow,dim=dim,effect=effect,alpha=0}

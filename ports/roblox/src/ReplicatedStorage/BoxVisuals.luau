@@ -54,8 +54,8 @@ function visuals.new(layer,physics,pack)
 		local pivot=holder(layer,"HatPivot"..index,Vector2.new(431,431)*.7,Layers.Hat)
 		local visual=sprite(pivot,"HatArt","hat",math.max(0,hat.group)%2,1,10)
 		visual.frame.Size=UDim2.fromScale(1,1)
-		-- Integer half-extents give pivot y=84.5; GameScene.Draw shifts the
-		-- hat up 85 before drawing it, so its final world pivot is y-.5.
+
+
 		visual.frame.Position=UDim2.fromScale(.5+.5/431,.5+131/431)
 		local flash=sprite(pivot,"HatFlash","hat",2,1,11)
 		flash.frame.Size,flash.frame.Position=UDim2.fromScale(1,1),UDim2.fromScale(.5+.5/431,.5-30/431)
@@ -82,9 +82,9 @@ function visuals.new(layer,physics,pack)
 			track.Rotation=rail.vertical and 90 or 0
 			local left,right=Frames.rail[1][4],Frames.rail[2][4]
 			crop(track,"LeftCap",Frames.rail[1],0,left/length)
-			-- HorizontallyTiledImage.Draw tiles quad 8 at its native width. The
-			-- atlas edge extrusion prevents transparent filtering seams; a one
-			-- source-pixel overlap also covers fractional GUI raster boundaries.
+
+
+
 			local middle=length-left-right
 			local tile=Frames.rail[3]
 			local cursor=0
@@ -129,8 +129,8 @@ function visuals:update(delta)
 			at(visual.frame,wheel.rope.anchor)
 			visual.frame.Rotation=quad==1 and 0 or wheel.angle
 		end
-		-- Arm.passTransformationsToChilds=false: dial/highlight do NOT shrink
-		-- or inherit a second rotation when the inner arm scales with rope length.
+
+
 		local scale=wheel:armScale()
 		parts[2].frame.Size=UDim2.fromScale(107*scale/2560,102*scale/1440)
 		parts[3].frame.Visible=wheel.operating

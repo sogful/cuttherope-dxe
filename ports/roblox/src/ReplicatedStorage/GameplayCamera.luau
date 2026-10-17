@@ -20,7 +20,7 @@ function camera:resize(visible)
 	self.visible = visible or viewport
 	self.scale = math.min(self.visible.X/self.window.X,self.visible.Y/self.window.Y)
 	self.slack = self.visible/self.scale-self.window
-	-- Fit reads tracking state; it never mutates the physics/camera timeline.
+
 	self:fit()
 end
 
@@ -89,7 +89,7 @@ function camera:screen(point)
 end
 
 function camera:outside(point)
-	-- GameScene.PointOutOfScreen, desktop margins and its horizontal safety net.
+
 	return point.Y>self.size.Y+400 or point.Y< -400 or point.X< -viewport.X or point.X>self.size.X+viewport.X
 end
 

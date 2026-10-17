@@ -30,7 +30,7 @@ function state.unlockNext(pack,level)
 end
 state.thresholds=Data.thresholds
 
--- Session-scoped tutorial state, deliberately not cleared by progress reset.
+
 function state.claimTitleHint()
 	if state.titleHintShown or state.candyChanged then return false end
 	state.titleHintShown = true

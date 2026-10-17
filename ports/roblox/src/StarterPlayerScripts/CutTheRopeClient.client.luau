@@ -156,8 +156,8 @@ local function point(input)
 	return (Vector2.new(p.X,p.Y)-origin)/Layout.compute(size).pixels
 end
 board:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-	-- A held gesture has points in the old projection. End it without cutting or
-	-- teleporting a dragged object; the next press uses the new inverse transform.
+
+
 	if activeLevel then
 		if objectHeld then activeLevel:release() end
 		held,lastPoint,objectHeld=false,nil,false
@@ -313,7 +313,7 @@ local function clearPage(name)
 	pageCover = Layout.group(nextPage,"MenuCover","cover",nil,nil,2)
 	pageBack = Layout.group(nextPage,"BottomLeftChrome","content",nil,Vector2.new(0,1),15)
 	pageTop = Layout.group(nextPage,"TopRightChrome","content",nil,Vector2.new(1,0),15)
-	-- Build synchronously, reveal the complete warmed page on a later render frame.
+
 	task.defer(function()
 		local ready = textures:surface(nextPage)
 		if pageLayer == nextPage and nextPage.Parent then
@@ -332,14 +332,14 @@ local function menuBackground(withFabric)
 	if withFabric then
 		menuImage("MenuBgrQuad1", Sprites.Menu.fabric, .5, .5, 1, 1, 2,false,backdropGroup).ScaleType = Enum.ScaleType.Stretch
 	end
-	-- MenuController uses MenuBgrShadow quad 0 at scale 2 and 45 degrees.
+
 	local rotatingShadow = menuImage("MenuBgrShadowQuad0", Sprites.Menu.shadow, .5, .5, 2, 2, 3,false,backdropGroup)
 	rotatingShadow.Rotation = 45
 	TweenService:Create(rotatingShadow, TweenInfo.new(75, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 405 }):Play()
 end
 local transitioning = false
--- Input transitions and simulation readiness are separate. The opening panels and
--- the white fade reveal a running level, not a half-second frozen snapshot.
+
+
 local surfacePending = false
 local function transitionTo(callback, color, duration)
 	if transitioning then return end
@@ -389,8 +389,8 @@ local function closeForResults(stars)
 	transitioning, held, lastPoint = true, false, nil
 	task.spawn(function()
 		local overlay, panels = boxOverlay(false, 1, -1)
-		-- Acquire the actual panel drawing instances before stretching them.
-		-- Keep the level underneath until the replacement page has drawn.
+
+
 		textures:surface(overlay)
 		panels:set(0)
 		RunService.RenderStepped:Wait()
@@ -578,8 +578,8 @@ showPacks = function()
 end
 showLevels = function()
 	clearPage("Pack" .. selectedPack .. "LevelSelection")
-	-- MenuController.CreateLevelSelect draws the same cover quad 0 twice,
-	-- with the second copy rotated 180 degrees around the right half.
+
+
 	local cover = Sprites.Menu.covers[selectedPack]
 	local left = menuImage("BoxCoverQuad0Left", cover, .2525, .5, .505, 1, 2,false,pageCover)
 	left.ScaleType, left.ImageColor3 = Enum.ScaleType.Stretch, Color3.fromRGB(217, 217, 217)
@@ -765,8 +765,8 @@ end
 
 showResults = function(collected)
 	local result = activeResult or Session.result(elapsedTime, collected)
-	-- Never enable the stale MainMenu/LevelLoading page during this handoff.
-	-- closeForResults switches surfaces only after PageReady under closed panels.
+
+
 	pageLayer.Visible, paused = false, false
 	clearPage("LevelResults")
 	menuBackground(false)
@@ -781,7 +781,7 @@ showResults = function(collected)
 		local x = .414 + (i - 1) * .081
 		menuImage("ResultStarShadow" .. i, Sprites.Menu.resultShadow, x, .343, .085, .15, 8)
 		if i <= collected then
-			-- Quad 13 is 230x220 at (815,349); slot 14 is 212x205 at (824,357).
+
 			local pixels = .085 * 2560 / 212
 			menuImage("ResultStar" .. i, Sprites.Menu.resultStar, x, .343 - .5 * pixels / 1440, 230 * pixels / 2560, 220 * pixels / 1440, 9)
 		end
@@ -821,15 +821,15 @@ local function skipLevel()
 	if transitioning then return end
 	transitioning = true
 	task.spawn(function()
-		-- Stage the next level behind the current pause screen, then swap it
-		-- atomically. No fade, cutter, box panels, or half-loaded first frame.
+
+
 		local stage
 		local ok, message = xpcall(function()
 			Session.unlockNext(selectedPack,levelIndex)
 			if LevelData.supported(selectedPack, levelIndex + 1) then
 				stage = Instance.new("Frame")
-				-- Visible-but-occluded crops acquire Roblox drawable textures;
-				-- Visible=false crops can remain unloaded after PreloadAsync.
+
+
 				stage.Name, stage.BackgroundTransparency, stage.ZIndex = "PreparedGameLayer", 1, 0
 				stage.Size, stage.Parent = UDim2.fromScale(1, 1), board
 				local prepared = LevelRuntime.new(stage, LevelData.get(levelIndex + 1, selectedPack),Layout.compute(board.AbsoluteSize).visible)
@@ -917,8 +917,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		togglePause()
 	elseif input.KeyCode == Enum.KeyCode.Space and gui.Enabled and activeLevel and not paused and not transitioning and not GuiService.MenuIsOpen then activeLevel:gravityShortcut() end
 end)
--- Escape belongs to Roblox. Pause underneath its menu rather than attempting
--- to intercept a reserved key; closing it leaves our Continue/P controls ready.
+
+
 GuiService.MenuOpened:Connect(function()
 	if gui.Enabled and not paused and not transitioning then showPause() end
 end)
@@ -995,7 +995,7 @@ if RunService:IsStudio() then
 		selectedPack, levelIndex = pack, index
 		goGame(false)
 	end)
-	-- Studio's capability-isolated bridge cannot fire a game's BindableEvent.
+
 	gui:GetAttributeChangedSignal("DxStudioLevel"):Connect(function()
 		local value = gui:GetAttribute("DxStudioLevel")
 		local pack, index = tostring(value):match("^(%d+)_(%d+)")

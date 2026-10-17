@@ -1,4 +1,4 @@
--- RotatedCircle.Draw: face/highlights stay upright; sticker/handles rotate.
+
 local Frames=require(script.Parent.DiscFrames)
 local Atlas=require(script.Parent.AtlasSprite)
 local Layers=require(script.Parent.GameplayLayers)
@@ -52,7 +52,7 @@ local function arc(parent,name,center,radius,start,finish,width,alpha,z,fade)
 end
 function visuals.new(layer,mechanics)
 	local self=setmetatable({root=frame(layer,"RotatingDiscs",Layers.Disc),mechanics=mechanics,items={},spares={}},visuals)
-	-- Stage duplicate art during level loading, not when overlapping discs reorder.
+
 	for _,d in ipairs(mechanics.objects) do
 		local placeholder=table.clone(d)
 		placeholder.copy=true

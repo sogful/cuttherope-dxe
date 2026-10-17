@@ -66,7 +66,7 @@ for _=1,60 do runtime:update(1/60) end
 local star=runtime.stars[1]
 assert(star.point.Y>Levels.get(24).stars[1].Y+100,"Authored moving star stayed still")
 assert(math.abs(star.container.Position.Y.Scale*1440-star.point.Y)<.001)
--- Isolate collection at the mover's current point, outside the original static box.
+
 runtime.physics:retireCandy()
 runtime.physics.candy.pos=star.point
 runtime:update(1/60)

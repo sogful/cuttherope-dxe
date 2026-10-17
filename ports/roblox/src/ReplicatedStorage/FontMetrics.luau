@@ -1,4 +1,4 @@
--- gooddog_new-webfont.ttf hmtx advances, at the atlas raster sizes.
+
 return {
 big = {
 [" "] = 27.490234,

@@ -25,8 +25,8 @@ function bouncers:update(delta,bodies)
 		local d=Math.around(point+Vector2.new(half,5),angle,point)
 		for _,body in ipairs(bodies) do
 			if Hazards.hits(a,b,c,d,body.pos,body.previous,40) then
-				-- GameScene.HandleBouncePtDelta resets only normal Verlet motion,
-				-- then applies the original min-840, speed-times-40 impulse.
+
+
 				local old=Math.around(body.previous,-angle,point)
 				local now=Math.around(body.pos,-angle,point)
 				local sign=old.Y>=point.Y and 1 or -1

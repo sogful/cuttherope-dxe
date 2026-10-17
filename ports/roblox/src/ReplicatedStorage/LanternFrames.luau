@@ -1,4 +1,4 @@
--- Lantern.cs 0..2; inner candy 3..5 or CandySkinHelper resource quad 10; support 13.
+
 return {
 pages = {"rbxassetid://137980257645531","rbxassetid://128816359948786"},
 lantern = {{1,2,2,187,284,183,54,556,452},{1,193,2,184,249,187,93,556,452},{1,381,2,209,209,169,132,556,452}},

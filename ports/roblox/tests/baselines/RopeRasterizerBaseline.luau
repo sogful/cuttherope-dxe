@@ -1,4 +1,4 @@
---!native
+
 local raster = {}
 raster.__index = raster
 local tile = 16
@@ -46,7 +46,7 @@ function raster:triangle(a: Vector2,b: Vector2,c: Vector2,ca: Color3,cb: Color3,
 	for y=miny,maxy do
 		local py=y+.5
 		local low,high=math.huge,-math.huge
-		-- Scan only the thin triangle's span, not its potentially enormous box.
+
 		if py>=abmin and py<abmax then local x=a.X+(py-a.Y)*abslope low,high=math.min(low,x),math.max(high,x) end
 		if py>=bcmin and py<bcmax then local x=b.X+(py-b.Y)*bcslope low,high=math.min(low,x),math.max(high,x) end
 		if py>=camin and py<camax then local x=c.X+(py-c.Y)*caslope low,high=math.min(low,x),math.max(high,x) end

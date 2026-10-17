@@ -1,4 +1,4 @@
--- Exact WheelControl 11..14 / gravity 21..22 / Earth 23 / supports 6..7.
+
 return {
 pages = {
 "rbxassetid://119013937510193",

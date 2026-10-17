@@ -1,0 +1,46 @@
+{
+  "placeid": 89236161053799,
+  "universeid": 6982172202,
+  "badges": [
+    {
+      "sourceawardid": "677900534",
+      "badgeid": "3290140827680822",
+      "title": "Bronze Scissors",
+      "description": "Collect 50 stars",
+      "icon": "assets/scoreloop_badges/bronze_scissors.png",
+      "trigger": "profile total stars reaches 50"
+    },
+    {
+      "sourceawardid": "681486798",
+      "badgeid": "3892968110522588",
+      "title": "Cardboard Box Completed",
+      "description": "Complete the Cardboard Box",
+      "icon": "assets/scoreloop_badges/cardboard_box_completed.png",
+      "trigger": "all 25 levels in pack 1 have a saved result"
+    },
+    {
+      "sourceawardid": "1058364368",
+      "badgeid": "159847930295192",
+      "title": "Cardboard Box Perfect",
+      "description": "Get three stars in all levels of Cardboard Box",
+      "icon": "assets/scoreloop_badges/cardboard_box_perfect.png",
+      "trigger": "all 25 levels in pack 1 have three stars"
+    },
+    {
+      "sourceawardid": "681462993",
+      "badgeid": "109472371184158",
+      "title": "Fabric Box Completed",
+      "description": "Complete the Fabric Box",
+      "icon": "assets/scoreloop_badges/fabric_box_completed.png",
+      "trigger": "all 25 levels in pack 2 have a saved result"
+    },
+    {
+      "sourceawardid": "1058328727",
+      "badgeid": "287325360325760",
+      "title": "Fabric Box Perfect",
+      "description": "Get three stars in all levels of Fabric Box",
+      "icon": "assets/scoreloop_badges/fabric_box_perfect.png",
+      "trigger": "all 25 levels in pack 2 have three stars"
+    }
+  ]
+}

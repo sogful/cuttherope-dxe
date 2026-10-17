@@ -1,4 +1,4 @@
--- Studio-only regression checks for source draw passes and sprite joins.
+
 if not game:GetService("RunService"):IsStudio() then return end
 local shared=game.ReplicatedStorage.CutTheRope.Shared
 local Runtime=require(shared.LevelRuntime)

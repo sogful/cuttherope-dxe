@@ -23,7 +23,7 @@ local function linebox(a,b,point,radius)
 end
 
 local function lineline(a,b,c,d)
-	-- CTRMathHelper.LineInLine, including its original collinear behavior.
+
 	local dp,qa,qb=c-a+d-b,b-a,d-c
 	local determinant=qa.Y*qb.X-qb.Y*qa.X
 	return math.abs(qb.X*dp.Y-qb.Y*dp.X)<=math.abs(determinant)
@@ -66,7 +66,7 @@ function hazards:buttonContains(index,point,padding)
 	if not point or not object.group or object.group<=0 then return false end
 	local d=point-object.point
 	padding=padding or 0
-	-- Button.IsInTouchZone uses unrotated draw bounds and integer half-extents.
+
 	return d.X>=-99.5-padding and d.X<106.5+padding and d.Y>=-104-padding and d.Y<104+padding
 end
 

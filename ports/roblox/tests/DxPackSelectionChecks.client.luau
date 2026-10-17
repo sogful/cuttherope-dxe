@@ -52,7 +52,7 @@ check("hint claim is one shot across progress resets",function()
 	local shown,changed=Session.titleHintShown,Session.candyChanged
 	Session.titleHintShown,Session.candyChanged=nil,nil
 	assert(Session.claimTitleHint()) assert(not Session.claimTitleHint())
-	-- Do not clear player records during a diagnostic check.
+
 	assert(Session.titleHintShown)
 	Session.titleHintShown,Session.candyChanged=shown,changed
 end)

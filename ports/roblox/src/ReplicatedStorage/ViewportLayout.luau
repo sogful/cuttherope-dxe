@@ -1,5 +1,5 @@
--- DX ViewportLayout, ContentFit, FittedContentFit and LayoutMath.
--- World coordinates remain 2560x1440. Only presentation responds to the surface.
+
+
 local layout = {design = Vector2.new(2560, 1440)}
 function layout.compute(size)
 	local pixels = math.max(1, math.min(size.X, size.Y)) / 1440
@@ -11,8 +11,8 @@ function layout.compute(size)
 	return {visible=visible, pixels=pixels, content=content, aspect=aspect}
 end
 
--- A centered design composition; bounds describe what it actually occupies, not
--- the empty margins of its authored canvas. Backgrounds instead cover every edge.
+
+
 function layout.scale(snapshot, mode, bounds)
 	local v = snapshot.visible
 	if mode == "cover" or mode == "coverBottom" then return math.max(v.X/2560,v.Y/1440) end
@@ -22,8 +22,8 @@ function layout.scale(snapshot, mode, bounds)
 		local reachX=math.max(math.abs(bounds[1]-1280),math.abs(bounds[3]-1280))
 		local reachY=math.max(math.abs(bounds[2]-720),math.abs(bounds[4]-720))
 		local allowed=math.min((v.X/2-48)/math.max(1,reachX),(v.Y/2-48)/math.max(1,reachY))
-		-- FittedContentFit does not shrink shipped content just to add its 48-unit
-		-- margin. Like LevelGridFit, an actually overflowing composition can shrink.
+
+
 		local safe=math.min(v.X/(2*math.max(1,reachX)),v.Y/(2*math.max(1,reachY)))
 		desired=math.min(desired,math.max(1,allowed),safe)
 	end

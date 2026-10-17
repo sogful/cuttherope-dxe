@@ -1,4 +1,4 @@
--- Generated from original DX XML timelines via its CPU renderer.
+
 return {
 [1]=require(script.Parent.OmNomSkin01),
 [2]=require(script.Parent.OmNomSkin02),

@@ -83,7 +83,7 @@ function conveyors.new(physics,definitions)
 	local self=setmetatable({physics=physics,objects={},order={},items={},byKind={},revision=0,wraps=0,handoffs=0},conveyors)
 	for i,d in ipairs(definitions or {}) do
 		local angle=Math.radians(d.angle)
-		-- ConveyorBelt uses Cosf/Sinf (MathF), not collision's Fm table.
+
 		local c,s=f(math.cos(angle)),f(math.sin(angle))
 		local perpendicular=f(-angle-f(f(math.pi)/2))
 		local pc,ps=f(math.cos(perpendicular)),f(math.sin(perpendicular))

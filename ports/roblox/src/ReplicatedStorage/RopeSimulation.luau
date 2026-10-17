@@ -1,4 +1,4 @@
--- Portable 2D Verlet rope simulation. No Roblox physics dependencies.
+
 local Rope = {}
 Rope.__index = Rope
 

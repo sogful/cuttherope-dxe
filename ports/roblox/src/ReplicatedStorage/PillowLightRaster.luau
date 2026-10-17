@@ -1,4 +1,4 @@
---!native
+
 local AssetService=game:GetService("AssetService")
 local Pixels=require(script.Parent.PillowLightPixels)
 local size=require(script.Parent.PillowLightData).lightSize

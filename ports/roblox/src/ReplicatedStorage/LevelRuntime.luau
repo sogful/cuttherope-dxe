@@ -221,7 +221,7 @@ function runtime:gravityShortcut()
 end
 
 function runtime:pop(point)
-	-- GameScene.Input.TryPopBodyBubble uses a 120x120 square, not the visible bubble radius.
+
 	if self.state ~= "playing" or self.camera.ignoreTouches then return false end
 	for _,body in ipairs(self.physics:activeBodies()) do
 	if not self.physics:hasBubble(body) then continue end
@@ -434,8 +434,8 @@ function runtime:step(delta)
 			if body.isLight then continue end
 			local d=(body==self.physics.candy and (#self.physics.lanterns.objects>0 or #self.physics.mice.objects>0) and body.drawPosition or body.pos)-star.point
 			if body.part then
-				-- GetSplitCandyBoundingBox against GetStarBoundingBox; the
-				-- latter uses the un-restored 236x223 glow quad's top-left.
+
+
 				if d.X>-94.5 and d.X<75.5 and d.Y>-90.5 and d.Y<67.5 then touching=true end
 			elseif math.abs(d.X)<97 and math.abs(d.Y)<93 then touching=true end
 		end
@@ -541,10 +541,10 @@ function runtime:present()
 			end
 			bubble.body=owner
 			if owner==self.physics.candy then self.attached=bubble end
-			-- Capture squash is a one-shot presentation, not a perpetual wobble.
+
 			local age=math.max(0,self.physics.mechanics.time-(owner.bubbleCaptureTime or 0))
-			-- Quad 7 is the circular neutral pose (157x157); quad 16 is still
-			-- stretched (143x171) and must not be held after the capture cycle.
+
+
 			bubble.sprite:show("bubble", age<.65 and math.min(12,math.floor(age*20))+4 or 7)
 			position(bubble.visual,owner.pos)
 		elseif bubble.state=="attached" or (bubble.state=="free" and self.physics.usedBubbles[bubbleindex]) then
@@ -587,8 +587,8 @@ function runtime:checkOutcome(point)
 	end
 	if self.physics.transport then return end
 	local distance = point - self.physics.target
-	-- Desktop GameScene.BoundingBoxes + LoadTarget, relative to sprite centers:
-	-- candy [-54.5,57.5] x [-52,52], mouth [-56,52] x [30,32].
+
+
 	if not self.physics.split and not self.physics.lanterns.inLantern and (not self.physics.night.enabled or self.physics.night.awake) and self.animator.mouth and distance.X > -113.5 and distance.X < 106.5 and distance.Y > -22 and distance.Y < 84 then
 		self.state = "won"
 		self.animator:play("chewing")

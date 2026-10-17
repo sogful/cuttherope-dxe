@@ -1,5 +1,5 @@
--- CTRMover.FromXml + Framework.Helpers.Mover. Definitions contain world-space
--- offsets (authored *3) and integer desktop speed (authored *3.3, truncated).
+
+
 local mover={}
 local Dx=require(script.Parent.DxMath)
 local f=Dx.float
@@ -15,7 +15,7 @@ function mover.new(origin,definition,angle)
 			local step=f(f(2*math.pi)/count)*(definition.clockwise and 1 or -1)
 			local angle=0
 			for _=1,count do
-				-- CTRMover uses Cosf/Sinf (MathF), unlike collision rotation's Fm table.
+
 				local c,s=f(math.cos(angle)),f(math.sin(angle))
 				table.insert(path,origin+Vector2.new(c,s)*definition.radius)
 				angle=f(angle+step)

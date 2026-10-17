@@ -1,4 +1,4 @@
--- GameScene.LoadRotatedCircles / Input / Update and RotatedCircle.SetSize.
+
 local Math=require(script.Parent.DxMath)
 local f=Math.float
 local pi,tau=f(math.pi),f(math.pi*2)
@@ -98,7 +98,7 @@ function discs:drag(point)
 	end
 	local target=self.physics.target
 	local offset=target-d.point
-	-- DX deliberately uses authored size here, NOT the rendered disc radius.
+
 	if offset.X>=-d.size and offset.X<d.size and offset.Y>=-d.size and offset.Y<d.size then
 		self.physics.target=Math.around(target,delta,d.point)
 	end
@@ -115,7 +115,7 @@ end
 function discs:blocksCut(point)
 	if self.held then return true end
 	for _,d in ipairs(self.objects) do
-		-- DX also protects the location of a hidden left handle in click-to-cut.
+
 		if Math.length(point-d.left)<=90 or Math.length(point-d.right)<=90 then return true end
 	end
 	return false

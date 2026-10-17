@@ -1,6 +1,6 @@
 local players = game:GetService("Players")
 
--- This experience runs in ScreenGuis; no 3D avatar is part of its game state.
+
 players.CharacterAutoLoads = false
 local function removeCharacter(character)
 	character:Destroy()

@@ -1,4 +1,4 @@
--- Verified exact-name original DX audio imports; tools/roblox/import_audio_receipts.py.
+
 return {
 	["Artist_chewing"]="rbxassetid://132216094794781",
 	["Artist_excited"]="rbxassetid://97573749272352",

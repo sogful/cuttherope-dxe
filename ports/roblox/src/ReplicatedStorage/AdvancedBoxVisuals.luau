@@ -1,4 +1,4 @@
--- Spikes.Init / Grab.SetBee / PollenDrawer registration and timelines.
+
 local Frames=require(script.Parent.AdvancedFrames)
 local Atlas=require(script.Parent.AtlasSprite)
 local Box=require(script.Parent.BoxVisuals)
@@ -48,7 +48,7 @@ function visuals.new(layer,physics)
 			end
 		end
 	end
-	-- The source deliberately submits pollenCount-1 quads.
+
 	if #self.pollen>0 then self.pollen[#self.pollen].visual.frame.Visible=false end
 	self:update()
 	return self
@@ -69,7 +69,7 @@ function visuals:update()
 	for index,bee in pairs(self.bees) do
 		local rope=self.physics.ropes[index]
 		local angle=math.rad(rope.beeAngle)
-		-- Source rotation/scale pivot is (143,196), exactly at the hook center.
+
 		local offset=Vector2.new(-5.5,-58.5)*.77
 		local center=rope.anchor+Vector2.new(offset.X*math.cos(angle)-offset.Y*math.sin(angle),offset.X*math.sin(angle)+offset.Y*math.cos(angle))
 		for _,visual in ipairs({bee.body,bee.wings}) do

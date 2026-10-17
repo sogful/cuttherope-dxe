@@ -22,7 +22,7 @@ for _,number in ipairs({7,15,22,23,25}) do
 		assert((r.image.AbsolutePosition-board.AbsolutePosition).Magnitude<1,"Scrolling detached rope surface")
 		assert((r.image.AbsoluteSize-board.AbsoluteSize).Magnitude<1,"Camera scaled surface twice")
 	end
-	-- Fresh canvas after every cut fragment expires: no stale rope pixels.
+
 	sim.disableCapture=true
 	for _,rope in ipairs(sim.ropes) do if rope.active then sim:sever(rope,1) end end
 	for _=1,150 do sim:update(1/60) end
@@ -40,7 +40,7 @@ gui:SetAttribute("MaxDrawMs",maximum)
 gui:SetAttribute("P95DrawMs",values[math.ceil(count*.95)])
 gui:SetAttribute("Passed",true)
 board:Destroy()
--- Observe the real gameplay surface too; this diagnostic is disabled for handoff.
+
 local original=Renderer.draw
 local live={}
 Renderer.draw=function(self,...)

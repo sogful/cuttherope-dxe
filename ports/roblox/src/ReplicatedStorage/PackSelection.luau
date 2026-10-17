@@ -1,5 +1,5 @@
--- MenuController.CreatePackSelect / MonsterSlot, with PackStripLayout at 2560x1440.
--- Box fronts translate. Om Nom does NOT: each moving hole reveals the same screen point.
+
+
 local RunService = game:GetService("RunService")
 local Input = game:GetService("UserInputService")
 local Sprites = require(script.Parent.DxSprites)
@@ -12,7 +12,7 @@ local PackSelection = {atlas="rbxassetid://95640655976550"}
 local colors={{70,37,0},{39,52,0},{44,45,54},{31,42,84},{69,31,50},{75,33,0},
 	{84,22,0},{0,51,78},{98,0,0},{66,40,0},{0,47,90},{0,58,0},{63,42,0},
 	{89,12,0},{56,45,0},{37,32,104},{55,38,62}}
--- Original TexturePacker rectangles, not restored-canvas guesses.
+
 local quads={
 	[2]={112,1,544,253}, [3]={345,367,60,60},
 	[1]={112,443,168,176}, [4]={1,1,97,620}, [5]={100,1,10,610},
@@ -51,7 +51,7 @@ function PackSelection.new(parent,selected,onSelected,onOpen,canInput)
 	local strip=frame(root,"PackStrip",290,0,1980,1440,5)
 	strip.ClipsDescendants=true
 	self.root,self.strip=root,strip
-	-- PlacePackEdge uses trimmed edges, anchored against the strip, not 660px images.
+
 	sprite(root,"SlotLeftBack",4,288,410,4)
 	sprite(root,"SlotRightBack",4,2175,410,4,180)
 	sprite(root,"SlotLeftFront",5,283,415,10)
@@ -171,12 +171,12 @@ function PackSelection.new(parent,selected,onSelected,onOpen,canInput)
 					end
 				end
 			end
-			-- A background tap while a snap was in flight must not strand boxes between slots.
+
 			self.model:moveTo(self.model.selected,.8)
 		else onSelected(self.model.selected) end
 	end)
 	connect(Input.InputBegan,function(input,processed)
-		-- Roblox's default controls can mark arrow keys processed even on a 2D menu.
+
 		if not enabled() or Input:GetFocusedTextBox() or game:GetService("GuiService").MenuIsOpen then return end
 		if input.KeyCode==Enum.KeyCode.Left then select(self.model.selected-1)
 		elseif input.KeyCode==Enum.KeyCode.Right then select(self.model.selected+1)
@@ -211,7 +211,7 @@ function PackSelection.new(parent,selected,onSelected,onOpen,canInput)
 			entry.card.Visible=left+660>0 and left<stripWidth
 			if not entry.card.Visible then continue end
 			local ax,ay=index==self.model.selected and sx or 1,index==self.model.selected and sy or 1
-			-- Squash around the box center. Keep the revealed character in screen space.
+
 			entry.card.Position=UDim2.fromOffset(left+330*(1-ax),390+330*(1-ay))
 			entry.card.Size=UDim2.fromOffset(660*ax,660*ay)
 			entry.hole.Position,entry.hole.Size=UDim2.fromScale(214/660,334/660),UDim2.fromScale(231/660,185/660)
@@ -241,7 +241,7 @@ function PackSelection.new(parent,selected,onSelected,onOpen,canInput)
 		root.PreviousPack.Position=UDim2.fromOffset(stripLeft-155,653)
 		root.NextPack.Position=UDim2.fromOffset(stripLeft+stripWidth+40,653)
 		root:SetAttribute("VisibleBoxes",count)
-		-- Resizing cancels only an in-flight pointer gesture, not the selected box.
+
 		if pointer then pointer=nil self.model:release() self.model:moveTo(self.model.selected,.8) end
 		draw(0,true)
 	end

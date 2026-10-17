@@ -1,5 +1,5 @@
--- WheelControl.cs / Bungee.Roll and RollBack. Length is added at the tail,
--- including DX's integer rest-length rounding and 105-unit segment rollover.
+
+
 local Math=require(script.Parent.DxMath)
 local float=Math.float
 local wheel={}
@@ -91,8 +91,8 @@ function wheel:dragPointer(point)
 	local start=math.atan2(first.Y,first.X)
 	local angle=(math.atan2(last.Y,last.X)-start+math.pi)%(2*math.pi)-math.pi
 	local steps=math.max(1,math.ceil(math.abs(math.deg(angle))/4.5))
-	-- Roblox coalesces pointer moves. Recover the swept arc before DX's
-	-- per-event clamp so a fast turn does not reel only one tiny increment.
+
+
 	for index=1,steps-1 do
 		local fraction=index/steps
 		local radius=first.Magnitude+(last.Magnitude-first.Magnitude)*fraction

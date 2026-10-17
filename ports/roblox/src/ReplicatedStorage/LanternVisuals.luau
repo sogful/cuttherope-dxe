@@ -1,4 +1,4 @@
--- Lantern.cs child order, restored sprite pivots, and activation timelines.
+
 local Atlas=require(script.Parent.AtlasSprite)
 local Frames=require(script.Parent.LanternFrames)
 local Layers=require(script.Parent.GameplayLayers)
@@ -38,8 +38,8 @@ function visuals.new(layer,mechanics,skin)
 		local group=Instance.new("Frame")
 		group.Name,group.BackgroundTransparency,group.Size="Lantern"..i,1,UDim2.fromScale(1,1)
 		group.ZIndex,group.Parent=i,root
-		-- Explicit child passes. Equal world-root Z values can batch the active
-		-- shell over its candy after independently animated scale changes.
+
+
 		v.fire=sprite(group,"LanternFire"..i,"lantern",0,1)
 		v.idle=sprite(group,"LanternIdle"..i,"lantern",2,2)
 		v.active=sprite(group,"LanternActive"..i,"lantern",1,3)

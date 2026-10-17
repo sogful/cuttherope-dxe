@@ -1,4 +1,4 @@
--- RotatedCircle constructor: ObjVinil 0..5; CharSupports 10.
+
 return {
 pages = {
 "rbxassetid://82194788258697",
