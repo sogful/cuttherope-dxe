@@ -173,6 +173,9 @@ def sources(sprite, entries, atlas, slot, layers, count, layerobjects, output):
 
 def export(level, output):
     info, colors, labels, moves, groups = readlevel(level)
+    root = output
+    version = info["revision"]
+    output = root / version
     labeliter, groupiter = iter(labels), iter(groups)
     (output / "stations").mkdir(parents=True, exist_ok=True)
     catalog = []
@@ -209,7 +212,11 @@ def export(level, output):
             slot += 1
     if next(labeliter, None) is not None or next(groupiter, None) is not None:
         raise ValueError("Gallery contains unassigned stations or object groups")
-    jsonfile(output / "index.json", {**info, "frames": catalog})
+    for frame in catalog:
+        frame["source"] = version + "/" + frame["source"]
+        frame["delta"] = version + "/" + frame["delta"]
+        frame["geometry"] = f"{version}/stations/{frame['station']}.json"
+    jsonfile(root / "index.json", {**info, "frames": catalog})
     print(f"Exported {len(catalog)} frames across {slot} stations to {output}")
 
 
