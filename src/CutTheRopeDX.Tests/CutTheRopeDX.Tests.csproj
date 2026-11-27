@@ -22,6 +22,7 @@
     reference, and a contract this easy to get subtly wrong should not go untested.
   -->
   <ItemGroup>
+    <Compile Include="../../ports/tiktok/experiments/level/viewport.cs" Link="TikTok/viewport.cs" />
     <Compile Include="../CutTheRopeDX.Browser/Browser/HostEventRing.cs"
              Link="Browser/HostEventRing.cs" />
     <Compile Include="../CutTheRopeDX.Browser/Browser/ContentCache.cs"

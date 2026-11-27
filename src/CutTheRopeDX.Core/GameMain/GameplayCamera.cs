@@ -1,4 +1,9 @@
+using System;
+
+using CutTheRopeDX.Framework;
+using CutTheRopeDX.Framework.Core;
 using CutTheRopeDX.Framework.Helpers;
+using CutTheRopeDX.Framework.Platform;
 
 namespace CutTheRopeDX.GameMain
 {
@@ -7,6 +12,28 @@ namespace CutTheRopeDX.GameMain
     /// </summary>
     internal static class GameplayCamera
     {
+        internal static CTRRectangle window(float mapwidth, float mapheight, float width = ViewportLayout.DesignWidth)
+        {
+            return new CTRRectangle(0f, 0f,
+                MathF.Min(mapwidth, width), MathF.Min(mapheight, ViewportLayout.DesignHeight));
+        }
+
+        internal static CTRRectangle range(CTRRectangle bounds, CTRRectangle window)
+        {
+            return new CTRRectangle(bounds.x, bounds.y,
+                MathF.Max(0f, bounds.w - window.w), MathF.Max(0f, bounds.h - window.h));
+        }
+
+        internal static Vector track(float x, float y, CTRRectangle bounds, CTRRectangle window)
+        {
+            CTRRectangle limits = range(bounds, window);
+            return new Vector(
+                Math.Clamp(x - (window.w / 2f), limits.x, limits.x + limits.w),
+                Math.Clamp(y - (window.h / 2f), limits.y, limits.y + limits.h));
+        }
+
+        /*//////////////////////////////////////////////////////////////////////*/
+
         /// <summary>
         /// Returns where along an axis's scrollable range the camera should sit, as a fraction.
         /// </summary>

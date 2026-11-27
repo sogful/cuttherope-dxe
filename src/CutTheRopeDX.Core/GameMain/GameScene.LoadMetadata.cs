@@ -5,6 +5,7 @@ using System.Xml.Linq;
 using CutTheRopeDX.Framework;
 using CutTheRopeDX.Framework.Core;
 using CutTheRopeDX.Framework.Physics;
+using CutTheRopeDX.Framework.Platform;
 
 using static CutTheRopeDX.Helpers.ParsingHelpers;
 
@@ -88,11 +89,8 @@ namespace CutTheRopeDX.GameMain
                             // the offset from the camera window rather than the design width is
                             // what lets a wider window reveal more of the level instead of adding
                             // bars beside it.
-                            cameraWindow = new CTRRectangle(
-                                0f,
-                                0f,
-                                MathF.Min(mapWidth, SCREEN_WIDTH),
-                                MathF.Min(mapHeight, SCREEN_HEIGHT));
+                            cameraWindow = GameplayCamera.window(mapWidth, mapHeight,
+                                PlatformServices.Host?.gameplaywidth ?? SCREEN_WIDTH);
                             offsetX = (SCREEN_WIDTH - mapWidth) / 2f;
                             cameraBounds = new CTRRectangle(offsetX, 0f, mapWidth, mapHeight);
                             levelName = item2.Attribute("levelName")?.Value ?? null;

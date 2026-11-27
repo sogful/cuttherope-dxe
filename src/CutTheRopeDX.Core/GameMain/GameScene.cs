@@ -405,7 +405,7 @@ namespace CutTheRopeDX.GameMain
         }
 
         /// <summary>
-        /// The range the tracking may drive the camera through: the positions of the design-box
+        /// The range the tracking may drive the camera through: the positions of the gameplay
         /// window's top-left corner that keep the window inside the level.
         /// </summary>
         /// <remarks>
@@ -419,23 +419,16 @@ namespace CutTheRopeDX.GameMain
         /// <returns>The origin of the range and its extent on each axis.</returns>
         private CTRRectangle CameraTrackingRange()
         {
-            return new CTRRectangle(
-                cameraBounds.x,
-                cameraBounds.y,
-                MathF.Max(0f, mapWidth - SCREEN_WIDTH),
-                MathF.Max(0f, mapHeight - SCREEN_HEIGHT));
+            return GameplayCamera.range(cameraBounds, cameraWindow);
         }
 
-        /// <summary>Clamps a desired camera position into <see cref="CameraTrackingRange"/>.</summary>
-        /// <param name="x">Desired camera X, in world units.</param>
-        /// <param name="y">Desired camera Y, in world units.</param>
+        /// <summary>Centers the gameplay window on the focus within <see cref="CameraTrackingRange"/>.</summary>
+        /// <param name="x">Focus X, in world units.</param>
+        /// <param name="y">Focus Y, in world units.</param>
         /// <returns>The clamped position.</returns>
         private Vector BoundedCameraPosition(float x, float y)
         {
-            CTRRectangle range = CameraTrackingRange();
-            return Vect(
-                FIT_TO_BOUNDARIES(x, range.x, range.x + range.w),
-                FIT_TO_BOUNDARIES(y, range.y, range.y + range.h));
+            return GameplayCamera.track(x, y, cameraBounds, cameraWindow);
         }
 
         /// <summary>

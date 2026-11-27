@@ -5,6 +5,9 @@ namespace CutTheRopeDX.Framework.Platform
     /// <summary>Host-application operations Core may request.</summary>
     internal interface IHostApp
     {
+        /// <summary>maximum gameplay camera width in source world units.</summary>
+        float gameplaywidth => ViewportLayout.DesignWidth;
+
         /// <summary>
         /// Whether <see cref="Exit"/> can actually close the game. A browser tab cannot close
         /// itself, so the menu offers no way to quit there.

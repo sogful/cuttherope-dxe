@@ -186,7 +186,7 @@ namespace CutTheRopeDX.GameMain
                 CTRRectangle range = CameraTrackingRange();
                 float cameraStartX;
                 float cameraStartY;
-                if (mapWidth > SCREEN_WIDTH)
+                if (mapWidth > cameraWindow.w)
                 {
                     cameraStartX = constraintedPoint.pos.X > range.x + (mapWidth / 2f)
                         ? range.x
@@ -204,8 +204,7 @@ namespace CutTheRopeDX.GameMain
                     cameraStartY = range.y + range.h;
                 }
                 Vector boundedCamera = BoundedCameraPosition(
-                    constraintedPoint.pos.X - (SCREEN_WIDTH / 2f),
-                    constraintedPoint.pos.Y - (SCREEN_HEIGHT / 2f));
+                    constraintedPoint.pos.X, constraintedPoint.pos.Y);
 
                 // Seat the tracked position at the authored start point and let the fit derive the
                 // rest from it, the way every later frame does.
@@ -222,8 +221,7 @@ namespace CutTheRopeDX.GameMain
             ignoreTouches = false;
             ConstraintedPoint restingFocus = CameraFocusPoint();
             Vector resting = BoundedCameraPosition(
-                restingFocus.pos.X - (SCREEN_WIDTH / 2f),
-                restingFocus.pos.Y - (SCREEN_HEIGHT / 2f));
+                restingFocus.pos.X, restingFocus.pos.Y);
             camera.MoveToXYImmediate(resting.X, resting.Y, true);
             ApplyCameraFit(snapshot);
         }
