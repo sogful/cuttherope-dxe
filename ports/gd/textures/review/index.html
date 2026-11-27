@@ -45,14 +45,19 @@
         </div>
         <button class="play gdbutton" hidden><gold class="gdgold">Play</gold></button>
         <div class="reviewpicker"><span class="optionlabel">zoom</span>
-          <select class="zoom gdinput"><option value="fit">fit</option><option value="1">1:1</option><option value="2">2:1</option><option value="4">4:1</option></select>
+          <select class="zoom gdinput"><option value="fit">fit</option><option value="1">1:1</option><option value="2">2:1</option><option value="4">4:1</option><option value="8">8:1</option><option value="16">16:1</option><option class="zoomcustom" value="manual" disabled hidden>1000%</option></select>
         </div>
       </div></div>
     <div class="comparison">
-      <figure><figcaption><strong><pusab>Source sprite</pusab></strong><span class="dimensions"></span></figcaption><div class="stage gdwell"><canvas class="source"></canvas></div></figure>
-      <figure><figcaption><strong><pusab class="outputcaption">GD objects</pusab></strong><span class="objectcount"></span></figcaption><div class="stage gdwell"><canvas class="output"></canvas></div></figure>
+      <figure><figcaption><strong><pusab>Source sprite</pusab></strong><span class="dimensions"></span></figcaption><div class="stage gdwell"><canvas class="source" tabindex="0" title="source sprite. scroll or pinch to zoom, drag to pan"></canvas></div></figure>
+      <figure><figcaption><strong><pusab class="outputcaption">GD objects</pusab></strong><span class="objectcount"></span></figcaption><div class="stage gdwell"><canvas class="output" tabindex="0" title="GD objects. scroll or pinch to zoom, drag to pan"></canvas></div></figure>
     </div>
     <div class="framedetails"></div>
+    <div class="assettools">
+      <button class="exportframe gdbutton"><gold class="gdgold">export frame</gold></button>
+      <button class="exportanimation gdbutton" hidden><gold class="gdgold">export animation</gold></button>
+      <span class="assetstatus" role="status"></span>
+    </div>
     <section class="variantpanel" hidden>
       <div class="varianttoolbar">
         <p class="variantstatus" role="status"></p>

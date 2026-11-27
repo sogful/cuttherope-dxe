@@ -12,6 +12,7 @@ import threading
 from urllib.parse import unquote, urlsplit
 
 from variants import atomic, conflict, encoded, variations
+from assetexport import assetlevel
 
 here = Path(__file__).resolve().parent
 textures = here.parent
@@ -148,7 +149,7 @@ class handler(BaseHTTPRequestHandler):
         if not self.local():
             return
         route = urlsplit(self.path).path
-        if route not in {"/api/variations", "/api/variations/select"}:
+        if route not in {"/api/variations", "/api/variations/select", "/api/export"}:
             return self.reply(404, {"error": "Unknown route"})
         if self.headers.get_content_type() != "application/json":
             return self.reply(415, {"error": "Send a JSON request"})
@@ -159,6 +160,19 @@ class handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if route == "/api/variations":
                 result = self.server.variants.generate(payload)
+            elif route == "/api/export":
+                filename, contents = assetlevel(self.server.variants, payload)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                self.send_header("Content-Length", str(len(contents)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                try:
+                    self.wfile.write(contents)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    pass
+                return
             else:
                 result = self.server.variants.select(payload, self.server.records)
         except conflict as error:
@@ -166,6 +180,8 @@ class handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError) as error:
             return self.reply(422, {"error": str(error)})
         except OSError:
+            if route == "/api/export":
+                return self.reply(500, {"error": "could not export the sprite"})
             return self.reply(500, {"error": "The variation could not be saved"})
         self.reply(200, result)
 

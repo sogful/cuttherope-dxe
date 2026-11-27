@@ -1,9 +1,9 @@
 import {createrenderer} from "./render.js"
 import {reviews} from "./issues.js"
 import {variationpanel} from "./variations.js"
+import {bindview} from "./view.js"
 
 const $ = name => document.querySelector("." + name)
-let panx = 0, pany = 0, drag
 const tags = ["Low detail","Corrupted","Redundant frame","Shadow","Other"]
 const names = {char_animations:"Om Nom",char_animations2:"Om Nom 2",char_animations3:"Om Nom 3",
   menu_extra_buttons:"Menu icons and flags",obj_star_idle:"Star",obj_bubble:"Bubble"}
@@ -14,7 +14,7 @@ const title = name => names[name] || name.split("/").pop().replaceAll("_"," ").r
 const pressed = (button,value) => button.setAttribute("aria-pressed",String(value))
 const cache = new Map()
 let frames = [], visible = [], selected, feedback, renderer, catalog, mode = false, scope = "untagged"
-let enginepromise, variations, syncnotice
+let enginepromise, variations, syncnotice, camera, exporting
 let generation = 0, playing = false, timer, lastdraw
 const button = (text, cls, fn) => {
   const element = document.createElement("button")
@@ -133,16 +133,9 @@ function paint() {
   const objectcount = ids.reduce((sum,id) => sum + geometry.layers[id].length,0)
   showcounts(frame,changes,objectcount)
   $("perfect").disabled = !!variation
-  const zoom = $("zoom").value
-  const bounds = $("source").getBoundingClientRect()
-  const limitx = Math.max(0,(Number(zoom) * frame.width - bounds.width) / 2)
-  const limity = Math.max(0,(Number(zoom) * frame.height - bounds.height) / 2)
-  panx = zoom === "fit" ? 0 : Math.max(-limitx,Math.min(limitx,panx))
-  pany = zoom === "fit" ? 0 : Math.max(-limity,Math.min(limity,pany))
-  const options = {zoom:zoom === "fit" ? zoom : Number(zoom),padding:12,panx,pany}
-  $("comparison").classList.toggle("pannable",zoom !== "fit" && (limitx>0 || limity>0))
-  renderer.drawsource($("source"),frame,image,options)
-  renderer.draw($("output"),frame,geometry,{...options,changed:changes})
+  const source = $("source"), output = $("output")
+  renderer.drawsource(source,frame,image,camera.options(source))
+  renderer.draw(output,frame,geometry,{...camera.options(output),changed:changes})
 }
 async function preview() {
   const tick = ++generation, frame = selected
@@ -166,7 +159,8 @@ async function preview() {
 }
 function select(frame,autoplay=false) {
   if (!autoplay) halt()
-  if (selected?.station !== frame?.station) {panx = 0; pany = 0}
+  if (selected?.station !== frame?.station) camera.resetpan()
+  if (selected !== frame) $("assetstatus").textContent = ""
   selected = frame
   variations.setframe(frame,catalog.revision)
   $("perfect").disabled = !!variations.active()
@@ -193,6 +187,7 @@ function framecontrols(frame) {
   const at = visible.indexOf(frame)
   $("prev").disabled = at <= 0; $("next").disabled = at < 0 || at === visible.length - 1
   $("play").hidden = same.filter(f => f.station === frame.station).length < 2 || !frame.animated
+  $("exportanimation").hidden = !frame.animated
   $("delta").disabled = !frame.previous
   pressed($("delta"),mode && !!frame.previous); pressed($("full"),!mode || !frame.previous)
 }
@@ -205,6 +200,38 @@ function step(direction) {
   const next = visible[visible.indexOf(selected)+direction]
   if (next) select(next)
 }
+async function downloadasset(mode) {
+  if (!selected || exporting || variations.busy()) return
+  halt()
+  const frame = selected
+  const status = $("assetstatus")
+  const controls = [$("exportframe"),$("exportanimation")]
+  exporting = true
+  for (const control of controls) control.disabled = true
+  status.textContent = "exporting " + mode + "..."
+  try {
+    const response = await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({id:frame.id,revision:catalog.revision,mode,...variations.selection()})})
+    if (!response.ok) {
+      const {error} = await response.json().catch(() => ({}))
+      throw new Error(error || "could not export the sprite")
+    }
+    const name = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1]
+    const url = URL.createObjectURL(await response.blob())
+    const link = document.createElement("a")
+    link.href = url
+    link.download = name || mode + ".gdlvl"
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url),1000)
+    if (frame === selected) status.textContent = mode + " exported"
+  } catch (error) {
+    if (frame === selected) status.textContent = error.message
+  } finally {
+    exporting = false
+    for (const control of controls) control.disabled = false
+  }
+}
+
 function bind() {
   $("search").querySelector("input").oninput = filter
   for (const [cls,value] of Object.entries(filters)) $(cls).onclick = () => {
@@ -217,22 +244,10 @@ function bind() {
   }
   $("prev").onclick = () => step(-1); $("next").onclick = () => step(1)
   $("framepick").onchange = e => select(visible.find(f => f.id === e.target.value))
-  $("zoom").onchange = () => {panx=0; pany=0; paint()}
-  for (const canvas of [$("source"),$("output")]) {
-    canvas.onpointerdown = event => {
-      if (!$("comparison").classList.contains("pannable") || event.button !== 0) return
-      halt()
-      drag = {x:event.clientX,y:event.clientY,panx,pany}
-      canvas.setPointerCapture(event.pointerId)
-    }
-    canvas.onpointermove = event => {
-      if (!drag || !canvas.hasPointerCapture(event.pointerId)) return
-      panx = drag.panx + event.clientX - drag.x
-      pany = drag.pany + event.clientY - drag.y
-      paint()
-    }
-    canvas.onlostpointercapture = () => {drag = null}
-  }
+  camera = bindview({comparison:$("comparison"),zoom:$("zoom"),canvases:[$("source"),$("output")],
+    frame:() => selected,paint,stop:halt})
+  $("exportframe").onclick = () => downloadasset("frame")
+  $("exportanimation").onclick = () => downloadasset("animation")
   for (const [cls,changed] of [["full",false],["delta",true]]) $(cls).onclick = () => {
     mode = changed; select(selected)
   }
@@ -262,7 +277,8 @@ function bind() {
     if (e.defaultPrevented || variations.busy() || e.altKey || e.metaKey || e.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
     if (["ArrowLeft","ArrowRight"].includes(e.key)) {e.preventDefault(); step(e.key === "ArrowRight" ? 1 : -1)}
   })
-  new ResizeObserver(paint).observe($("stage"))
+  const resize = new ResizeObserver(paint)
+  for (const stage of document.querySelectorAll(".stage")) resize.observe(stage)
 }
 async function start() {
   const [data,records] = await Promise.all([json("/data/index.json"),json("/api/issues")])

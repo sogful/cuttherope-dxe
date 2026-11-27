@@ -170,7 +170,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
     const id = frame.id
     const choice = active
     applying = true
-    const controls = [...document.querySelectorAll(".mast,.library,.titlebar,.toolstrip,.feedback,.varianttoolbar,.variantgrid")]
+    const controls = [...document.querySelectorAll(".mast,.library,.titlebar,.toolstrip,.assettools,.feedback,.varianttoolbar,.variantgrid")]
     for (const control of controls) control.inert = true
     update()
     status.textContent = "Saving the variation..."
@@ -186,6 +186,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
       if (panel.hidden) generate.focus({preventScroll:true})
     }
   }
-  return {setframe,active:() => panel.hidden ? undefined : active,busy:() => applying}
+  return {setframe,active:() => panel.hidden ? undefined : active,busy:() => applying,
+    selection:() => !panel.hidden && active ? {batch,variation:active.id} : undefined}
 }
 
