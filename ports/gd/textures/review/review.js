@@ -112,6 +112,14 @@ function report(error) {
   $("empty").hidden = false
   $("empty").textContent = error.message || String(error)
 }
+function showcounts(frame,changes,objects) {
+  $("objectcount").textContent = objects == null ? "" : format(objects) + " objects"
+  const details = changes ?
+    format(frame.changedpixels) + " changed source pixels · " + format(frame.removedpixels) + " removed · " +
+    format(frame.redundantpixels) + " unchanged pixels in newly enabled layers" :
+    frame.copies > 1 ? frame.copies + " copies · " + format(objects * frame.copies) + " objects total" : ""
+  $("framedetails").textContent = [details,frame.reusedfrom != null ? "Uses frame " + frame.reusedfrom : ""].filter(Boolean).join(" · ")
+}
 function paint() {
   if (!lastdraw || !renderer) return
   const {frame,station,image,changes} = lastdraw
@@ -120,7 +128,7 @@ function paint() {
   $("outputcaption").textContent = variation?.name || "GD objects"
   const ids = changes ? frame.added : frame.layers
   const objectcount = ids.reduce((sum,id) => sum + geometry.layers[id].length,0)
-  $("objectcount").textContent = format(objectcount) + " objects"
+  showcounts(frame,changes,objectcount)
   $("perfect").disabled = !!variation
   const zoom = $("zoom").value
   const bounds = $("source").getBoundingClientRect()
@@ -140,12 +148,7 @@ async function preview() {
   if (!frame) return
   const changes = mode && !!frame.previous
   $("dimensions").textContent = frame.width + " × " + frame.height + " px"
-  $("objectcount").textContent = changes ? "" : format(frame.objects) + " objects"
-  const details = changes ?
-    format(frame.changedpixels) + " changed source pixels · " + format(frame.removedpixels) + " removed · " +
-    format(frame.redundantpixels) + " unchanged pixels in newly enabled layers" :
-    frame.copies > 1 ? frame.copies + " copies · " + format(frame.objects * frame.copies) + " objects total" : ""
-  $("framedetails").textContent = [details,frame.reusedfrom != null ? "Uses frame " + frame.reusedfrom : ""].filter(Boolean).join(" · ")
+  showcounts(frame,changes,changes ? undefined : variations.active()?.objects ?? frame.objects)
   try {
     const [station,image,engine] = await Promise.all([stationfor(frame),
       picture("/data/" + (changes ? frame.delta : frame.source)),enginepromise])

@@ -3,6 +3,7 @@ from collections import OrderedDict, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import hashlib
+from itertools import islice, zip_longest
 import json
 import math
 import os
@@ -21,6 +22,7 @@ from animation import decompose, playbackstation
 from build import number, pack
 from layout import scale
 import detailfit
+import spikefit
 import tracing
 
 
@@ -88,7 +90,12 @@ def sourceplans(root, source, group):
     neighbors = [item for item in index["frames"] if item["station"] == frame["station"]]
     picture, x, y = sourcelayer(root, frame, group, neighbors)
     pixels = np.asarray(picture)
-    return tuple(traceplan(module, pixels, group, x, y) for module in (tracing, detailfit))
+    if frame["name"] == "obj_spikes" and frame["index"] in (8, 9, 10, 11):
+        return (traceplan(spikefit, pixels, group, x, y),)
+    contour = traceplan(tracing, pixels, group, x, y)
+    if contour.source.solid or not contour.source.visible:
+        return (contour,)
+    return contour, traceplan(detailfit, pixels, group, x, y)
 
 
 class traceplan:
@@ -120,22 +127,39 @@ class traceplan:
         return output
 
 
-def candidates(root, frame, group, count, limit, rng):
+def candidates(root, frame, group, count, limit, rng, capacity=None, exclude=()):
     plans = sourceplans(root, frame["source"], group)
+    seen = set(exclude)
+    found = 0
+    perplan = math.ceil(count/len(plans))
+    single = len(plans) == 1 and plans[0].module is tracing
+    attempts = 1 if single else perplan*5
+    streams = [iter(plan.module.presets(attempts, random.Random(rng.getrandbits(64)), plan.source)) for plan in plans]
+    reserve = min(capacity, max(limit*2, limit+64)) if capacity is not None else limit
     with ThreadPoolExecutor(max_workers=len(plans)) as pool:
-        jobs = []
-        for i, plan in enumerate(plans):
-            size = len(range(i, count, len(plans)))
-            presets = list(plan.module.presets(size, random.Random(rng.getrandbits(64)), plan.source))
-            jobs.append(pool.submit(plan.batch, presets, limit))
-        results = [job.result() for job in jobs]
-    seen = set()
-    for i in range(count):
-        label, snapshot = results[i % len(plans)][i // len(plans)]
-        if not snapshot or snapshot in seen:
-            continue
-        seen.add(snapshot)
-        yield str(i+1), label, json.loads(zlib.decompress(snapshot)), snapshot
+        tried = 0
+        while found < count and tried < attempts:
+            size = min(attempts-tried, max(4, math.ceil((count-found)/len(plans))))
+            settings = [list(islice(stream, size)) for stream in streams]
+            used = max(map(len, settings))
+            if not used:
+                break
+            jobs = [pool.submit(plan.batch, presets, limit) for plan, presets in zip(plans, settings)]
+            for pair in zip_longest(*(job.result() for job in jobs)):
+                for entry in pair:
+                    if entry is None:
+                        continue
+                    label, snapshot = entry
+                    if not snapshot or snapshot in seen:
+                        continue
+                    seen.add(snapshot)
+                    found += 1
+                    yield str(found), label, json.loads(zlib.decompress(snapshot)), snapshot
+                    if found == count:
+                        return
+            tried += used
+            if tried >= perplan:
+                limit = reserve
 
 
 # //////////////////////////////////////////////////////////////////////#
@@ -241,8 +265,17 @@ class variations:
     def generate(self, request):
         index, frame = self.frame(request)
         count = request.get("count", 24)
-        if type(count) is not int or not 12 <= count <= 48:
+        token = request.get("batch")
+        prior = None
+        if token is not None:
+            with self.lock:
+                prior = self.batches.get(token)
+            if not prior or prior[:2] != (index["revision"], frame["id"]):
+                raise conflict("Generate a new batch for this sprite")
+        if type(count) is not int or not (1 if prior else 12) <= count <= 48:
             raise ValueError("Choose 12 to 48 variations")
+        if prior and (prior[5] >= 2 or count > prior[4]):
+            raise ValueError("This batch has finished searching")
         shared = {layer for other in index["frames"] if other["id"] != frame["id"] for layer in other["layers"]}
         layerids = tuple(layer for layer in frame["layers"] if layer not in shared)
         if not layerids:
@@ -259,19 +292,26 @@ class variations:
         capacity = original + (222000 - index["objectcount"]) // frame["copies"]
         limit = min(capacity, max(256, 2*original, round(2*math.sqrt(frame["visiblepixels"]))))
         results = []
-        snapshots = {}
-        for choice, label, layers, snapshot in candidates(self.root, frame, group, count, limit, random.Random(seed)):
+        snapshots = prior[2].copy() if prior else {}
+        excluded = tuple(snapshots.values())
+        for _, label, layers, snapshot in candidates(self.root, frame, group, count, limit, random.Random(seed),
+                                                      capacity, excluded):
+            choice = str(len(snapshots)+1)
             results.append({"id": choice, "label": label, "objects": fixed + len(layers[str(group)]), "layers": layers})
             snapshots[choice] = snapshot
-        batch = secrets.token_hex(12)
+        batch = token or secrets.token_hex(12)
         size = sum(map(len, snapshots.values()))
         with self.lock:
             self.frame(request)
-            self.batches[batch] = (index["revision"], frame["id"], snapshots, size)
+            if prior and self.batches.get(batch) is not prior:
+                raise conflict("The batch changed. Generate it again")
+            self.batches[batch] = (index["revision"], frame["id"], snapshots, size,
+                                   prior[4] if prior else count, prior[5]+1 if prior else 0)
+            self.batches.move_to_end(batch)
             while len(self.batches) > 1 and (len(self.batches) > 8 or
                                              sum(item[3] for item in self.batches.values()) > 32*1024**2):
                 self.batches.popitem(last=False)
-        return {"batch": batch, "variants": results, "seed": seed}
+        return {"batch": batch, "variants": results, "seed": seed, "exhausted": len(results) < count}
 
     def select(self, request, records):
         with self.lock, records.lock:

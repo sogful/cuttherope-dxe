@@ -19,7 +19,7 @@ async function post(path, body, signal) {
 
 export function variationpanel({engine,station,source,preview,stop,canapply,refresh}) {
   const panel = $("variantpanel")
-  const toggle = $("varianttoggle")
+  const close = $("variantclose")
   const grid = $("variantgrid")
   const status = $("variantstatus")
   const generate = $("variantgenerate")
@@ -29,75 +29,100 @@ export function variationpanel({engine,station,source,preview,stop,canapply,refr
   const commit = $("variantcommit")
   const tiles = new Map()
   let frame, revision, request, batch, active, applying = false
+  let shortfall = ""
 
   function update() {
-    const ready = !!batch && !request
+    const ready = !!batch && !!tiles.size
     generate.disabled = !frame || !!request || applying
     count.disabled = generate.disabled
+    const label = batch ? "Regenerate" : "Variations"
+    const face = generate.querySelector("gold")
+    if (face.dataset.text !== label) window.setgoldtext(face,label)
+    generate.title = batch ? "Generate another batch of variations" : "Generate variations"
+    grid.inert = !!request || applying
     original.hidden = !ready
-    original.disabled = !active || applying
+    original.disabled = !active || grid.inert
     commit.hidden = !ready
-    use.disabled = !active || applying
+    use.disabled = !active || grid.inert
+  }
+
+  function describe(message) {
+    status.textContent = shortfall ? shortfall + " " + message : message
   }
 
   function choose(entry) {
     active = entry
     for (const [tile,candidate] of tiles) tile.setAttribute("aria-pressed",String(entry === candidate))
-    if (entry) status.textContent = entry.name + " of " + tiles.size + " · " + entry.label
-    else status.textContent = tiles.size + " variations. Showing the original."
+    if (entry) describe(entry.name + " of " + tiles.size + " · " + entry.label)
+    else describe("Showing the original.")
     update()
     preview()
   }
 
   function clear() {
+    if (request) request.abort()
+    request = undefined
     tiles.clear()
     grid.replaceChildren()
     grid.hidden = true
     batch = active = undefined
+    shortfall = ""
+    panel.hidden = true
+    status.textContent = ""
   }
 
   function setframe(next, version) {
     if (frame?.id === next?.id && revision === version) return
-    if (request) request.abort()
-    request = undefined
     clear()
     frame = next
     revision = version
-    status.textContent = ""
-    panel.hidden = true
-    toggle.setAttribute("aria-expanded","false")
     update()
   }
 
-  toggle.onclick = () => {
-    stop()
-    panel.hidden = !panel.hidden
-    toggle.setAttribute("aria-expanded",String(!panel.hidden))
+  close.onclick = () => {
+    clear()
+    update()
     preview()
+    generate.focus({preventScroll:true})
   }
 
   generate.onclick = async () => {
     const selected = frame
+    const requested = Number(count.value)
     const current = new AbortController()
     request = current
-    clear()
+    panel.hidden = false
     stop()
     update()
     preview()
-    status.textContent = "Generating variations..."
+    status.textContent = "Generating " + requested + " variations..."
     try {
       const [result,base,image,view] = await Promise.all([
-        post("/api/variations",{id:selected.id,revision,count:Number(count.value)},current.signal),
+        post("/api/variations",{id:selected.id,revision,count:requested},current.signal),
         station(selected),source(selected),engine()
       ])
       if (request !== current) return
       status.textContent = "Comparing shapes and outlines..."
-      const entries = result.variants.map(variant => ({
+      const entries = variants => variants.map(variant => ({
         ...variant,geometry:{layers:{...base.layers,...variant.layers}}
       }))
-      const {ranked,improved} = await rankvariants(entries,selected,image,base,view,current.signal)
+      let exhausted = result.exhausted
+      const refill = async missing => {
+        if (exhausted) return []
+        current.signal.throwIfAborted()
+        status.textContent = "Finding more distinct variations..."
+        const extra = await post("/api/variations",{id:selected.id,revision,batch:result.batch,
+          count:Math.min(requested,Math.ceil(missing*1.5))},current.signal)
+        exhausted = extra.exhausted
+        return entries(extra.variants)
+      }
+      const {ranked,improved} = await rankvariants(entries(result.variants),selected,image,base,view,
+        current.signal,requested,refill)
       if (request !== current) return
       batch = result.batch
+      tiles.clear()
+      active = undefined
+      shortfall = ranked.length < requested ? ranked.length + " of " + requested + " distinct variations available." : ""
       const items = document.createDocumentFragment()
       ranked.forEach((entry,index) => {
         const name = "Variation " + (index + 1)
@@ -115,13 +140,16 @@ export function variationpanel({engine,station,source,preview,stop,canapply,refr
         tiles.set(tile,entry)
         items.append(tile)
       })
-      grid.append(items)
+      grid.replaceChildren(items)
       grid.hidden = !tiles.size
       const copies = selected.copies || 1
       $("variantcopies").textContent = copies > 1 ? "Applies to all " + copies + " copies of this sprite." : "Replaces this sprite in the gallery."
       if (improved) choose(ranked[0])
-      else if (ranked.length) status.textContent = "The current sprite scored closest. Select a variation to compare."
-      else status.textContent = "No distinct shapes fit the remaining object budget."
+      else {
+        if (ranked.length) describe("The current sprite scored closest. Select a variation to compare.")
+        else status.textContent = "No distinct shapes fit the remaining object budget."
+        preview()
+      }
     } catch (error) {
       if (request === current) status.textContent = error.message
     } finally {
