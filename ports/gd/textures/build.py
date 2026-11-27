@@ -11,6 +11,8 @@ from PIL import Image
 
 from art import artwork
 from animation import placement, playbackstation, stations, triggers
+from backdrop import apply as cleanbackdrop
+from edgecleanup import apply as cleanedges
 from layout import copies, retired, scale
 from overlaycleanup import apply as cleanoverlays
 
@@ -143,6 +145,7 @@ def build(output, base=None, selected=(), extra=0, multiplier=1):
     colors = {}
     instances = 0
     aliases = {}
+    edges = {}
 
     def allocate(count):
         nonlocal serial
@@ -187,6 +190,8 @@ def build(output, base=None, selected=(), extra=0, multiplier=1):
         for copy in range(count):
             groups = allocate(len(station.layers)) if count > 1 or not playback else playback
             slots.append((left + copy * stride, groups))
+            if station.name == "menu_pack_ui" and index == 4:
+                edges[groups[0]] = left + copy * stride, top, factor
         text = base64.urlsafe_b64encode(label.encode()).decode()
         row = fields(1, 914, 2, number(left + width / 2), 3, 28, 31, text, 32, 0.25, 24, 5)
         left += max(width + (count - 1) * stride, len(label) * 2.8) + 24
@@ -259,6 +264,8 @@ def build(output, base=None, selected=(), extra=0, multiplier=1):
     if base and changed != set(selected):
         raise ValueError(f"Unknown layer selections: {set(selected) - changed}")
     objects = list(cleanoverlays(objects))
+    objects = list(cleanedges(objects, edges))
+    objects = list(cleanbackdrop(objects))
     if len(objects) > 222000:
         raise ValueError(f"Object count exceeds the limit: {len(objects)}")
     channels = [channel(255, 0, 0, i, i) for i in range(1, 256)]
