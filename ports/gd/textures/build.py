@@ -11,7 +11,8 @@ from PIL import Image
 
 from art import artwork
 from animation import placement, playbackstation, stations, triggers
-from layout import copies, scale
+from layout import copies, retired, scale
+from overlaycleanup import apply as cleanoverlays
 
 here = Path(__file__).resolve().parent
 images = here.parents[2] / "content/images"
@@ -134,6 +135,8 @@ def build(output, base=None, selected=(), extra=0, multiplier=1):
     orders = []
     originalcontrols = []
     inactivegroups = set()
+    retiredgroups = set()
+    retiredlabels = set()
     objects = []
     left = 24
     serial = 0
@@ -174,6 +177,9 @@ def build(output, base=None, selected=(), extra=0, multiplier=1):
         steps = allocate(len(station.states)) if playback else []
         rendered = playbackstation(station)
         active_layers = {i for state in rendered.states for i in state}
+        remove = station.name in retired
+        if remove and playback:
+            raise ValueError(f"Retired animation cannot reserve a static slot: {station.name}")
         if playback:
             objects.extend(triggers(rendered, offsets, playback, steps))
             if base:
@@ -183,10 +189,14 @@ def build(output, base=None, selected=(), extra=0, multiplier=1):
             slots.append((left + copy * stride, groups))
         text = base64.urlsafe_b64encode(label.encode()).decode()
         row = fields(1, 914, 2, number(left + width / 2), 3, 28, 31, text, 32, 0.25, 24, 5)
+        left += max(width + (count - 1) * stride, len(label) * 2.8) + 24
+        if remove:
+            retiredlabels.add(row)
+            retiredgroups.update(g for _, groups in slots for g in groups)
+            continue
         objects.append(row)
         if base:
             originalcontrols.append(row)
-        left += max(width + (count - 1) * stride, len(label) * 2.8) + 24
         for i, layer in enumerate(station.layers):
             if i not in active_layers:
                 inactivegroups.update(groups[i] for _, groups in slots)
@@ -218,8 +228,10 @@ def build(output, base=None, selected=(), extra=0, multiplier=1):
             tokens = row.split(",")
             props = dict(zip(tokens[::2], tokens[1::2]))
             if "108" in props:
-                retained.setdefault(int(props["108"]), []).append(row + ";")
-            else:
+                group = int(props["108"])
+                if group not in retiredgroups:
+                    retained.setdefault(group, []).append(row + ";")
+            elif row + ";" not in retiredlabels:
                 controls.append(row + ";")
         activegroups = {group for _, _, _, origins, _ in orders for _, _, group, _ in origins}
         optimized = controls == objects and set(retained) == activegroups
@@ -246,6 +258,7 @@ def build(output, base=None, selected=(), extra=0, multiplier=1):
         remaining -= len(origins) * score
     if base and changed != set(selected):
         raise ValueError(f"Unknown layer selections: {set(selected) - changed}")
+    objects = list(cleanoverlays(objects))
     if len(objects) > 222000:
         raise ValueError(f"Object count exceeds the limit: {len(objects)}")
     channels = [channel(255, 0, 0, i, i) for i in range(1, 256)]
@@ -266,7 +279,8 @@ def build(output, base=None, selected=(), extra=0, multiplier=1):
         xml.SubElement(root, "k").text = key
         xml.SubElement(root, tag).text = val
     output.write_bytes(pack(xml.tostring(plist, encoding="utf-8", xml_declaration=True)))
-    print(f"{len(catalog)} stations, {instances} copies including originals, {len(objects)} objects")
+    stationcount = sum(station.name not in retired for station in catalog)
+    print(f"{stationcount} stations, {instances} copies including originals, {len(objects)} objects")
 
 
 if __name__ == "__main__":

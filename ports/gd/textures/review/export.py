@@ -18,7 +18,7 @@ sys.path.insert(0, str(textures))
 
 from animation import holds, playbackstation, stations
 from build import frames, images
-from layout import copies, scale
+from layout import copies, retired, scale
 
 
 def pairs(raw, separator):
@@ -177,8 +177,8 @@ def export(level, output):
     root = output
     version = info["revision"]
     output = root / version
-    labeliter, grouporder = iter(labels), list(groups)
-    cursor = 0
+    grouporder = list(groups)
+    cursor = labelpos = 0
     (output / "stations").mkdir(parents=True, exist_ok=True)
     catalog = []
     slot = 0
@@ -191,9 +191,14 @@ def export(level, output):
             if isinstance(atlas, dict):
                 atlas = sorted(atlas.values(), key=lambda f: f["index"])
         for sprite in stations(entries, images):
-            label, cx, cy = next(labeliter)
-            if not label.startswith(name.rsplit("/", 1)[-1].replace("_", " ")):
-                raise ValueError(f"Gallery layout differs at {label}")
+            prefix = name.rsplit("/", 1)[-1].replace("_", " ")
+            label = labels[labelpos] if labelpos < len(labels) else None
+            if label is None or not label[0].startswith(prefix):
+                if name in retired:
+                    continue
+                raise ValueError(f"Missing gallery label for {prefix}")
+            _, cx, cy = label
+            labelpos += 1
             factor = scale(name, sprite.indices[0])
             count = max(copies(name, i) for i in sprite.indices)
             left, top = cx - sprite.width * factor / 2, cy + 12 + sprite.height * factor
@@ -218,7 +223,7 @@ def export(level, output):
                     sprite = playback
                     reuses = holds[sprite.name]
                 elif present != expected:
-                    raise ValueError(f"Incomplete artwork groups for {label}")
+                    raise ValueError(f"Incomplete artwork groups for {label[0]}")
             used = {i for state in sprite.states for i in state}
             layerobjects = {}
             layergroups = {}
@@ -235,13 +240,13 @@ def export(level, output):
                     other = grouporder[cursor]
                     cursor += 1
                     if len(groups[other]) != len(groups[group]):
-                        raise ValueError(f"Unequal object count in copies of {label}")
+                        raise ValueError(f"Unequal object count in copies of {label[0]}")
             catalog.extend(
                 sources(sprite, originals, atlas, slot, layergroups, count, layerobjects, output, reuses)
             )
             jsonfile(output / "stations" / f"{slot}.json", {"layers": layerobjects})
             slot += 1
-    if next(labeliter, None) is not None or cursor != len(grouporder):
+    if labelpos != len(labels) or cursor != len(grouporder):
         raise ValueError("Gallery contains unassigned stations or object groups")
     for frame in catalog:
         frame["source"] = version + "/" + frame["source"]
