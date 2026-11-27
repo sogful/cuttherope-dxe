@@ -27,7 +27,6 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
   const use = $("variantuse")
   const count = $("variantcount")
   const commit = $("variantcommit")
-  const copies = $("variantcopies")
   const tiles = new Map()
   let frame, revision, request, batch, active, applying = false
   let shortfall = ""
@@ -36,6 +35,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
     const ready = !!batch && !!tiles.size
     generate.disabled = !frame || !!request || applying
     count.disabled = generate.disabled
+    window.updateoptions?.()
     const label = batch ? "Regenerate" : "Variations"
     const face = generate.querySelector("gold")
     if (face.dataset.text !== label) window.setgoldtext(face,label)
@@ -44,9 +44,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
     original.hidden = !ready
     original.disabled = !active || grid.inert
     commit.hidden = !ready
-    use.disabled = !active || grid.inert || !!active.overbudget
-    copies.textContent = active?.overbudget ?
-      "free " + active.overbudget.toLocaleString() + " level objects to apply." : ""
+    use.disabled = !active || grid.inert
   }
 
   function describe(message) {
@@ -134,7 +132,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
         tile.classList.toggle("variantgrowth",entry.objects > selected.objects)
         tile.setAttribute("aria-pressed","false")
         const text = document.createElement("span")
-        text.textContent = entry.objects.toLocaleString() + " objects" + (entry.overbudget ? " · over budget" : "")
+        text.textContent = entry.objects.toLocaleString() + " objects"
         const heading = document.createElement("strong")
         heading.textContent = index === 0 ? "Closest match" : name
         entry.name = name
@@ -149,7 +147,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
       if (improved) choose(ranked[0])
       else {
         if (ranked.length) describe("The current sprite scored closest. Select a variation to compare.")
-        else status.textContent = "No distinct shapes fit the remaining object budget."
+        else status.textContent = "no distinct variations found."
         preview()
       }
     } catch (error) {
@@ -164,7 +162,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
 
   original.onclick = () => choose(undefined)
   use.onclick = async () => {
-    if (!active || active.overbudget || applying) return
+    if (!active || applying) return
     if (!canapply()) {
       status.textContent = "Wait for your review edits to save before using a variation."
       return

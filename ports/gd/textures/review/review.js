@@ -259,7 +259,7 @@ function bind() {
     setTimeout(() => URL.revokeObjectURL(url),1000)
   }
   document.addEventListener("keydown",e => {
-    if (variations.busy() || e.altKey || e.metaKey || e.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
+    if (e.defaultPrevented || variations.busy() || e.altKey || e.metaKey || e.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
     if (["ArrowLeft","ArrowRight"].includes(e.key)) {e.preventDefault(); step(e.key === "ArrowRight" ? 1 : -1)}
   })
   new ResizeObserver(paint).observe($("stage"))

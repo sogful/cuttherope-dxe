@@ -9,7 +9,9 @@
 <link rel="stylesheet" href="/gd/src/theme.css">
 <link rel="stylesheet" href="/gd/src/controls.css">
 <link rel="stylesheet" href="/gd/src/lettering.css">
+<link rel="stylesheet" href="/gd/src/options.css">
 <script src="/gd/src/lettering.js" defer></script>
+<script src="/gd/src/options.js" defer></script>
 <link rel="stylesheet" href="/review.css">
 </head>
 <body class="gdtheme">
@@ -36,10 +38,15 @@
     <div class="toolstrip"><div class="modes"><button class="full" aria-pressed="true">Full frame</button><button class="delta" aria-pressed="false">Changed parts</button></div>
       <div class="displaytools">
         <div class="variantcontrols">
-          <label>Batch size <select class="variantcount gdinput"><option>12</option><option selected>24</option><option>36</option><option>48</option></select></label>
+          <div class="reviewpicker"><span class="optionlabel">batch size</span>
+            <select class="variantcount gdinput"><option>12</option><option selected>24</option><option>36</option><option>48</option></select>
+          </div>
           <button class="variantgenerate gdbutton" title="Generate variations"><gold class="gdgold">Variations</gold></button>
         </div>
-        <button class="play gdbutton" hidden><gold class="gdgold">Play</gold></button><label>Zoom <select class="zoom gdinput"><option value="fit">Fit</option><option value="1">1:1</option><option value="2">2:1</option><option value="4">4:1</option></select></label>
+        <button class="play gdbutton" hidden><gold class="gdgold">Play</gold></button>
+        <div class="reviewpicker"><span class="optionlabel">zoom</span>
+          <select class="zoom gdinput"><option value="fit">fit</option><option value="1">1:1</option><option value="2">2:1</option><option value="4">4:1</option></select>
+        </div>
       </div></div>
     <div class="comparison">
       <figure><figcaption><strong><pusab>Source sprite</pusab></strong><span class="dimensions"></span></figcaption><div class="stage gdwell"><canvas class="source"></canvas></div></figure>
@@ -53,7 +60,6 @@
         <button class="variantclose gdbutton"><gold class="gdgold">Close</gold></button>
       </div>
       <div class="variantcommit" hidden>
-        <span class="variantcopies"></span>
         <button class="variantuse gdbutton" disabled><gold class="gdgold">Use variation and mark Perfect</gold></button>
       </div>
       <div class="variantgrid" hidden></div>

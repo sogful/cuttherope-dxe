@@ -169,7 +169,23 @@ canvas {display:block; width:100%; height:100%}
   gap:6px; white-space:nowrap;
 }
 .variantcount {padding:5px 6px}
-.variantstatus,.variantcopies {
+.reviewpicker {
+  display:inline-flex; align-items:center;
+  gap:5px;
+}
+.reviewpicker .optionstepper {
+  --gdlabelsize:14px; min-block-size:30px;
+}
+.reviewpicker .optionvalue {
+  min-inline-size:25px; margin:2px 0;
+}
+.reviewpicker .optionarrow {
+  inline-size:24px; min-block-size:28px;
+}
+.reviewpicker .optionarrow::after {
+  inline-size:15px; block-size:19px;
+}
+.variantstatus {
   color:#ffe1b6; font-size:13px;
 }
 .variantstatus {flex:1 1 180px}

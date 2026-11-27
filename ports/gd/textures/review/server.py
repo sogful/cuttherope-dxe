@@ -27,7 +27,8 @@ scripts = {"atlas.js", "render/canvas.js", "render/webgl.js"}
 def themeasset(name):
     path = Path(name)
     folders = {"assets/fonts": ".woff2", "assets/svgs": ".svg", "assets/cursors": ".cur"}
-    return name in {"src/global.css", "src/theme.css", "src/controls.css", "src/lettering.css", "src/lettering.js"} or (
+    return name in {"src/global.css", "src/theme.css", "src/controls.css", "src/lettering.css", "src/lettering.js",
+                    "src/options.css", "src/options.js"} or (
         path.parent.as_posix() in folders and path.suffix == folders[path.parent.as_posix()]
     )
 
