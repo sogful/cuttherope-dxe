@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+    <PropertyGroup>
+        <TargetFramework>net10.0-browser</TargetFramework>
+        <AssemblyName>ctrdxtiktok</AssemblyName>
+        <OutputType>Exe</OutputType>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <RunAOTCompilation>true</RunAOTCompilation>
+        <WasmEnableThreads>false</WasmEnableThreads>
+        <WasmNativeDebugSymbols>false</WasmNativeDebugSymbols>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../../../src/CutTheRopeDX.Core/CutTheRopeDX.Core.csproj" />
+        <ProjectReference Include="../../../../src/CutTheRopeDX.Rendering.Skia/CutTheRopeDX.Rendering.Skia.csproj" />
+        <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" />
+        <EmccExportedRuntimeMethod Include="GL" />
+        <NativeFileReference Include="../graphics/graphicshost.cpp" />
+        <Compile Include="../../../../src/CutTheRopeDX.Browser/Browser/SkiaSurface.cs" Link="surface.cs" />
+        <Compile Include="../../../../src/CutTheRopeDX.Browser/Browser/BrowserAssetPlatform.cs" Link="assets.cs" />
+    </ItemGroup>
+</Project>

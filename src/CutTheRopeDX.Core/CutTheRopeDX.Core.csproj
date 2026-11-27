@@ -11,6 +11,7 @@
     <InternalsVisibleTo Include="CutTheRopeDX.Tests" />
     <InternalsVisibleTo Include="CutTheRopeDX.Desktop.Tests" />
     <InternalsVisibleTo Include="CutTheRopeDX.Browser" />
+    <InternalsVisibleTo Include="ctrdxtiktok" />
     <InternalsVisibleTo Include="CutTheRopeDX.Rendering.Skia" />
     <InternalsVisibleTo Include="CutTheRopeDX.Rendering.Skia.Tests" />
     <InternalsVisibleTo Include="CutTheRopeDX.Desktop.Platform" />
