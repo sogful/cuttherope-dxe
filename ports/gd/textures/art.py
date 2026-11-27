@@ -267,7 +267,7 @@ def artwork(source, budget, name, index):
         from followtext import followtext
 
         return followtext(source, budget), source.size
-    if name == "menu_buttons" or (name == "menu_options_packed" and index == 4):
+    if name == "menu_buttons":
         from buttons import button
 
         return button(source, budget)

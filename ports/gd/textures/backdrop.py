@@ -3,7 +3,10 @@ import hashlib
 from collections import defaultdict
 from dataclasses import dataclass
 
-baseline = "a6db4c312f2915b7d5d89e8fde9e601f652b8d041f145520b3522a240509bc33"
+baselines = {
+    "e81f5f47bee67d3baff18fbb9f580d6474c0e188f836093541555542c47610d8",
+    "a6db4c312f2915b7d5d89e8fde9e601f652b8d041f145520b3522a240509bc33",
+}
 squaresize = 38.4
 scale = 1.25 * 320 / 1440
 left = 308.444444 - 2048 * scale / 2
@@ -69,7 +72,7 @@ def apply(rows):
     rows = list(rows)
     candidates = [(i, row) for i, row in enumerate(rows) if ",108,1," in row]
     checked = ";".join(row.removesuffix(";") for _, row in candidates).encode()
-    if hashlib.sha256(checked).hexdigest() != baseline:
+    if hashlib.sha256(checked).hexdigest() not in baselines:
         yield from rows
         return
 
