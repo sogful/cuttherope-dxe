@@ -9,6 +9,10 @@ namespace CutTheRopeDX.GameMain
 {
     internal sealed partial class GameScene
     {
+        private TutorialVisualFactory hintvisuals;
+
+        /*//////////////////////////////////////////////////////////////////////*/
+
         /// <summary>Validates and loads all tutorial elements as one ordered batch.</summary>
         /// <param name="nodes">Tutorial elements in XML order.</param>
         /// <param name="scale">Map-to-world coordinate scale.</param>
@@ -25,9 +29,10 @@ namespace CutTheRopeDX.GameMain
             int mapOffsetY)
         {
             CTRRootController rootController = (CTRRootController)Application.SharedRootController();
+            hintvisuals = new TutorialVisualFactory(tutorialSignTints, offsetX + mapOffsetX + mapWidth);
             TutorialPromptLoader loader = new(
                 tutorialDirector,
-                new TutorialVisualFactory(tutorialSignTints),
+                hintvisuals,
                 rootController.GetMapName(),
                 LanguageHelper.CurrentCode,
                 levelAuthorsSplitCandy,

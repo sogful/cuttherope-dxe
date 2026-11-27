@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Xml.Linq;
 
 using CutTheRopeDX.Framework;
@@ -10,6 +13,14 @@ namespace CutTheRopeDX.GameMain.Tutorials
     /// <summary>Localized text visual for an XML-authored tutorial prompt.</summary>
     internal sealed class TutorialText : Text
     {
+        internal static float fitwidth(float width, float x, float right)
+        {
+            float available = right - x;
+            return width > 0f && available > 0f ? MathF.Min(width, available) : width;
+        }
+
+        /*//////////////////////////////////////////////////////////////////////*/
+
         /// <summary>Creates and lays out a localized tutorial text visual.</summary>
         /// <param name="node">Validated tutorial text XML.</param>
         /// <param name="x">World-space X position.</param>
@@ -92,12 +103,46 @@ namespace CutTheRopeDX.GameMain.Tutorials
 
     /// <summary>Creates the game's concrete tutorial visuals for the strict prompt loader.</summary>
     /// <param name="tints">Scene-owned cache of recolored sign frames.</param>
-    internal sealed class TutorialVisualFactory(TutorialSignTints tints) : ITutorialVisualFactory
+    /// <param name="right">World-space right edge of the authored map.</param>
+    internal sealed class TutorialVisualFactory(TutorialSignTints tints, float right) : ITutorialVisualFactory
     {
+        private readonly List<(XElement node, BaseElement visual)> visuals = [];
+        private List<hintlayout> hints;
+
+        /*//////////////////////////////////////////////////////////////////////*/
+
+        internal void arrange(float left, float width)
+        {
+            if (hints is null)
+            {
+                hints = [];
+                foreach (var bulb in visuals.Where(item => item.node.Name.LocalName == "tutorial09"))
+                {
+                    var text = visuals.Where(item => item.visual is TutorialText
+                            && item.node.Parent == bulb.node.Parent
+                            && item.node.Attribute("group")?.Value == bulb.node.Attribute("group")?.Value)
+                        .OrderBy(item => MathF.Abs(item.visual.x - bulb.visual.x)
+                            + MathF.Abs(item.visual.y - bulb.visual.y)).FirstOrDefault();
+                    if (text.visual is TutorialText prompt)
+                    {
+                        hints.Add(new hintlayout(prompt, bulb.visual));
+                    }
+                }
+            }
+            foreach (hintlayout hint in hints)
+            {
+                hint.arrange(left, width);
+            }
+        }
+
+        /*//////////////////////////////////////////////////////////////////////*/
+
         /// <inheritdoc />
         public BaseElement CreateText(XElement node, float x, float y, float width)
         {
-            return TutorialText.Create(node, x, y, width);
+            TutorialText text = TutorialText.Create(node, x, y, TutorialText.fitwidth(width, x, right));
+            visuals.Add((node, text));
+            return text;
         }
 
         /// <inheritdoc />
@@ -106,9 +151,11 @@ namespace CutTheRopeDX.GameMain.Tutorials
             CTRTexture2D atlas = Application.GetTexture(Resources.Img.TutorialSigns);
 
             // A recolored frame stands alone, so it is drawn as its own first and only quad.
-            return color is null
+            TutorialSign sign = color is null
                 ? TutorialSign.Create(atlas, quad, x, y)
                 : TutorialSign.Create(tints.Tinted(atlas, quad, color.Value), 0, x, y);
+            visuals.Add((node, sign));
+            return sign;
         }
     }
 }

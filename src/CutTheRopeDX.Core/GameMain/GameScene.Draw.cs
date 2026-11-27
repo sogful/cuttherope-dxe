@@ -135,6 +135,10 @@ namespace CutTheRopeDX.GameMain
                 t.targetObject?.Draw();
                 t.controller?.DrawSleepOverlays();
             }
+            if (PlatformServices.Host?.gameplaywidth < ViewportLayout.DesignWidth)
+            {
+                hintvisuals?.arrange(camera.RenderPos.X, VisibleBounds.w / camera.Scale);
+            }
             tutorialDirector.DrawTexts();
             tutorialDirector.DrawImages();
             if (antsPaths != null)
