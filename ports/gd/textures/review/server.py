@@ -1,4 +1,5 @@
 import argparse
+import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -9,6 +10,8 @@ import subprocess
 import sys
 import threading
 from urllib.parse import unquote, urlsplit
+
+from variants import atomic, conflict, encoded, variations
 
 here = Path(__file__).resolve().parent
 textures = here.parent
@@ -78,14 +81,12 @@ class store:
                 return 200, {"id": key, **current}
             record = {"revision": revision + 1, "tags": tags, "note": note}
             updates = {**self.issues, key: record}
-            temp = self.filename.with_suffix(".tmp")
-            with temp.open("w", encoding="utf-8") as file:
-                json.dump(updates, file, ensure_ascii=False, indent=2)
-                file.flush()
-                os.fsync(file.fileno())
-            os.replace(temp, self.filename)
-            self.issues = updates
+            self.write(updates)
             return 200, {"id": key, **record}
+
+    def write(self, issues):
+        atomic(self.filename, encoded(issues))
+        self.issues = issues
 
 
 # //////////////////////////////////////////////////////////////////////#
@@ -103,14 +104,25 @@ class handler(BaseHTTPRequestHandler):
         return True
 
     def reply(self, status, body):
-        encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        payload = encoded(body)
+        compress = len(payload) > 65536 and any(
+            entry.strip() == "gzip" for entry in self.headers.get("Accept-Encoding", "").split(",")
+        )
+        if compress:
+            payload = gzip.compress(payload, compresslevel=1, mtime=0)
         self.send_response(status)
+        self.send_header("Vary", "Accept-Encoding")
+        if compress:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(encoded)))
+        self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         if self.command != "HEAD":
-            self.wfile.write(encoded)
+            try:
+                self.wfile.write(payload)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
 
     def do_PUT(self):
         if not self.local():
@@ -130,6 +142,31 @@ class handler(BaseHTTPRequestHandler):
         except OSError:
             return self.reply(500, {"error": "Could not write the issue file"})
         self.reply(status, result)
+
+    def do_POST(self):
+        if not self.local():
+            return
+        route = urlsplit(self.path).path
+        if route not in {"/api/variations", "/api/variations/select"}:
+            return self.reply(404, {"error": "Unknown route"})
+        if self.headers.get_content_type() != "application/json":
+            return self.reply(415, {"error": "Send a JSON request"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 8192:
+                return self.reply(413, {"error": "Invalid request size"})
+            payload = json.loads(self.rfile.read(length))
+            if route == "/api/variations":
+                result = self.server.variants.generate(payload)
+            else:
+                result = self.server.variants.select(payload, self.server.records)
+        except conflict as error:
+            return self.reply(409, {"error": str(error)})
+        except (ValueError, KeyError, TypeError) as error:
+            return self.reply(422, {"error": str(error)})
+        except OSError:
+            return self.reply(500, {"error": "The variation could not be saved"})
+        self.reply(200, result)
 
     def do_HEAD(self):
         self.do_GET()
@@ -181,5 +218,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
         server.records = store(private / "issues.json", prepare())
+        server.variants = variations(data, textures / "cardboard.gdlvl")
         print(f"Texture review at http://127.0.0.1:{server.server_port}/", flush=True)
         server.serve_forever()

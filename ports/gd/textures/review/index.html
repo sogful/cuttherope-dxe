@@ -34,12 +34,25 @@
       <div class="navigation"><button class="prev gdbutton" title="Previous frame (left arrow)"><gold class="gdgold">Previous</gold></button><select class="framepick gdinput" title="Select frame"></select><button class="next gdbutton" title="Next frame (right arrow)"><gold class="gdgold">Next</gold></button></div>
     </div>
     <div class="toolstrip"><div class="modes"><button class="full" aria-pressed="true">Full frame</button><button class="delta" aria-pressed="false">Changed parts</button></div>
-      <div class="displaytools"><button class="play gdbutton" hidden><gold class="gdgold">Play</gold></button><label>Zoom <select class="zoom gdinput"><option value="fit">Fit</option><option value="1">1:1</option><option value="2">2:1</option><option value="4">4:1</option></select></label></div></div>
+      <div class="displaytools"><button class="varianttoggle gdbutton" aria-expanded="false"><gold class="gdgold">Variations</gold></button><button class="play gdbutton" hidden><gold class="gdgold">Play</gold></button><label>Zoom <select class="zoom gdinput"><option value="fit">Fit</option><option value="1">1:1</option><option value="2">2:1</option><option value="4">4:1</option></select></label></div></div>
     <div class="comparison">
       <figure><figcaption><strong><pusab>Source sprite</pusab></strong><span class="dimensions"></span></figcaption><div class="stage gdwell"><canvas class="source"></canvas></div></figure>
-      <figure><figcaption><strong><pusab>GD objects</pusab></strong><span class="objectcount"></span></figcaption><div class="stage gdwell"><canvas class="output"></canvas></div></figure>
+      <figure><figcaption><strong><pusab class="outputcaption">GD objects</pusab></strong><span class="objectcount"></span></figcaption><div class="stage gdwell"><canvas class="output"></canvas></div></figure>
     </div>
     <div class="framedetails"></div>
+    <section class="variantpanel" hidden>
+      <div class="varianttoolbar">
+        <label>Batch size <select class="variantcount gdinput"><option>12</option><option selected>24</option><option>36</option><option>48</option></select></label>
+        <button class="variantgenerate gdbutton"><gold class="gdgold">Generate variations</gold></button>
+        <button class="variantoriginal gdbutton" hidden><gold class="gdgold">Show original</gold></button>
+      </div>
+      <p class="variantstatus" role="status"></p>
+      <div class="variantcommit" hidden>
+        <span class="variantcopies"></span>
+        <button class="variantuse gdbutton" disabled><gold class="gdgold">Use variation and mark Perfect</gold></button>
+      </div>
+      <div class="variantgrid" hidden></div>
+    </section>
     <section class="feedback"><div class="feedbackhead"><div class="verdicts">
       <button class="perfect" aria-pressed="false">Perfect</button>
       <button class="recheck" aria-pressed="false">Needs rechecking</button>

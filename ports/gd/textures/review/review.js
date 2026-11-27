@@ -1,5 +1,6 @@
 import {createrenderer} from "./render.js"
 import {reviews} from "./issues.js"
+import {variationpanel} from "./variations.js"
 
 const $ = name => document.querySelector("." + name)
 let panx = 0, pany = 0, drag
@@ -13,7 +14,7 @@ const title = name => names[name] || name.split("/").pop().replaceAll("_"," ").r
 const pressed = (button,value) => button.setAttribute("aria-pressed",String(value))
 const cache = new Map()
 let frames = [], visible = [], selected, feedback, renderer, catalog, mode = false, scope = "untagged"
-let enginepromise
+let enginepromise, variations, syncnotice
 let generation = 0, playing = false, timer, lastdraw
 const button = (text, cls, fn) => {
   const element = document.createElement("button")
@@ -32,6 +33,9 @@ function cached(path, loader) {
     if (cache.size > 28) cache.delete(cache.keys().next().value)
   }
   return cache.get(path)
+}
+function stationfor(frame) {
+  return cached("/data/" + (frame.geometry || "stations/" + frame.station + ".json"),json)
 }
 function picture(path) {
   return cached(path,async url => {
@@ -97,7 +101,9 @@ function paintfeedback() {
   for (const el of $("tags").children) pressed(el,item.tags.includes(el.textContent))
   if ($("note").value !== item.note) $("note").value = item.note
   const status = feedback.status(selected.id)
-  $("savestate").textContent = status
+  const needssync = syncnotice === selected.id
+  $("savestate").textContent = needssync && (!status || status === "Saved") ?
+    "Saved to gallery. Isolated game save needs sync." : status
   $("retry").hidden = !/^(Save failed|Changed in another)/.test(status)
   $("remote").hidden = !status.startsWith("Changed in another")
   window.setgoldtext($("retry").querySelector("gold"),$("remote").hidden ? "Retry save" : "Keep my edits")
@@ -109,6 +115,13 @@ function report(error) {
 function paint() {
   if (!lastdraw || !renderer) return
   const {frame,station,image,changes} = lastdraw
+  const variation = variations.active()
+  const geometry = variation?.geometry || station
+  $("outputcaption").textContent = variation?.name || "GD objects"
+  const ids = changes ? frame.added : frame.layers
+  const objectcount = ids.reduce((sum,id) => sum + geometry.layers[id].length,0)
+  $("objectcount").textContent = format(objectcount) + " objects"
+  $("perfect").disabled = !!variation
   const zoom = $("zoom").value
   const bounds = $("source").getBoundingClientRect()
   const limitx = Math.max(0,(Number(zoom) * frame.width - bounds.width) / 2)
@@ -118,7 +131,7 @@ function paint() {
   const options = {zoom:zoom === "fit" ? zoom : Number(zoom),padding:20,panx,pany}
   $("comparison").classList.toggle("pannable",zoom !== "fit" && (limitx>0 || limity>0))
   renderer.drawsource($("source"),frame,image,options)
-  renderer.draw($("output"),frame,station,{...options,changed:changes})
+  renderer.draw($("output"),frame,geometry,{...options,changed:changes})
 }
 async function preview() {
   const tick = ++generation, frame = selected
@@ -134,14 +147,12 @@ async function preview() {
     frame.copies > 1 ? frame.copies + " copies · " + format(frame.objects * frame.copies) + " objects total" : ""
   $("framedetails").textContent = [details,frame.reusedfrom != null ? "Uses frame " + frame.reusedfrom : ""].filter(Boolean).join(" · ")
   try {
-    const [station,image,engine] = await Promise.all([cached("/data/" + (frame.geometry || "stations/" + frame.station + ".json"),json),
+    const [station,image,engine] = await Promise.all([stationfor(frame),
       picture("/data/" + (changes ? frame.delta : frame.source)),enginepromise])
     if (tick !== generation) return
     renderer = engine
     lastdraw = {frame,station,image,changes}
     paint()
-    const added = frame.added.reduce((sum,id) => sum + station.layers[id].length,0)
-    $("objectcount").textContent = format(changes ? added : frame.objects) + " objects"
     if (playing) {clearTimeout(timer); timer = setTimeout(advance,175)}
   } catch (error) {
     if (tick === generation) {halt(); $("framedetails").textContent = error.message}
@@ -151,6 +162,9 @@ function select(frame,autoplay=false) {
   if (!autoplay) halt()
   if (selected?.station !== frame?.station) {panx = 0; pany = 0}
   selected = frame
+  variations.setframe(frame,catalog.revision)
+  $("perfect").disabled = !!variations.active()
+  $("outputcaption").textContent = variations.active()?.name || "GD objects"
   $("inspector").hidden = !frame
   $("empty").hidden = !!frame
   if (!frame) {
@@ -236,7 +250,7 @@ function bind() {
     setTimeout(() => URL.revokeObjectURL(url),1000)
   }
   document.addEventListener("keydown",e => {
-    if (e.altKey || e.metaKey || e.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
+    if (variations.busy() || e.altKey || e.metaKey || e.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
     if (["ArrowLeft","ArrowRight"].includes(e.key)) {e.preventDefault(); step(e.key === "ArrowRight" ? 1 : -1)}
   })
   new ResizeObserver(paint).observe($("stage"))
@@ -244,7 +258,17 @@ function bind() {
 async function start() {
   const [data,records] = await Promise.all([json("/data/index.json"),json("/api/issues")])
   catalog = data
+  syncnotice = history.state?.gallery === catalog.revision ? history.state.frame : null
   enginepromise = createrenderer("/atlas/")
+  variations = variationpanel({
+    engine:() => enginepromise, station:stationfor, preview:paint, stop:halt,
+    canapply:() => !feedback.dirty(),
+    refresh:(id,result) => {
+      const state = result.installed === false ? {gallery:result.revision,frame:id} : null
+      history.replaceState(state,"","#" + encodeURIComponent(id))
+      location.reload()
+    }
+  })
   frames = catalog.frames
   const first = frames.find(f => f.name === "char_animations") || frames[0]
   frames = [...frames].sort((a,b) => Number(b.name === first.name)-Number(a.name === first.name))
