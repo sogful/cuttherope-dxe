@@ -21,6 +21,14 @@ img2gd = site / "img2gd/src"
 scripts = {"atlas.js", "render/canvas.js", "render/webgl.js"}
 
 
+def themeasset(name):
+    path = Path(name)
+    folders = {"assets/fonts": ".woff2", "assets/svgs": ".svg", "assets/cursors": ".cur"}
+    return name in {"src/global.css", "src/theme.css", "src/controls.css"} or (
+        path.parent.as_posix() in folders and path.suffix == folders[path.parent.as_posix()]
+    )
+
+
 def prepare():
     assets = textures / "assets.json"
     inputs = [here / "export.py", assets, textures / "cardboard.gdlvl", *textures.glob("*.py")]
@@ -139,6 +147,8 @@ class handler(BaseHTTPRequestHandler):
             base = data
         elif prefix == "atlas":
             base = atlas
+        elif prefix == "gd" and themeasset(name):
+            base = site
         elif prefix == "img2gd" and name in scripts:
             base = img2gd
         elif Path(path).suffix in {".html", ".js", ".css", ".svg", ".png", ".woff2", ".ico"}:
