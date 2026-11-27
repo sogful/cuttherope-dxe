@@ -20,8 +20,6 @@ h2 {font-size:23px; line-height:1.15}
   gap:clamp(10px,2vw,28px); padding:14px 4px;
 }
 .brand {font-size:clamp(27px,3.5vw,48px); line-height:1}
-.project {color:#fff; text-shadow:0 2px 0 #172d5b}
-.project span {padding:0 4px; color:#a9d8ff}
 .export {margin-left:auto}
 .gdtheme .gdbutton {
   --gdbuttonrim:10px; min-height:34px;
@@ -44,7 +42,7 @@ h2 {font-size:23px; line-height:1.15}
 }
 .railhead,.feedbackhead,.titlebar,.toolstrip,figcaption {justify-content:space-between; gap:10px}
 .railhead {margin:3px 0 13px}
-.collectioncount,.dimensions,.objectcount,.savestate,.framedetails,.assetpath,.sheetcount {
+.collectioncount,.dimensions,.objectcount,.savestate,.framedetails,.sheetcount {
   color:#ffe1b6; font-size:13px;
 }
 .library .search {
@@ -64,7 +62,11 @@ h2 {font-size:23px; line-height:1.15}
   background:#63361f; border:1px solid #4e2816;
   border-radius:6px; box-shadow:inset 0 1px 2px #422010,0 1px #ca8456;
 }
-.filters {margin-bottom:10px; flex-wrap:wrap}
+.filters {
+  display:flex; flex-wrap:wrap;
+  margin-bottom:10px; width:100%;
+}
+.filters button {flex:1 0 auto; white-space:nowrap}
 .filters button,.modes button,.sheet,.issue {background:transparent; border:0}
 .filters button,.modes button {
   font:700 14px/1.25 aller,Arial,sans-serif; padding:5px 8px;
@@ -74,7 +76,7 @@ h2 {font-size:23px; line-height:1.15}
   background:#a56137; color:#ffff96;
   box-shadow:inset 0 0 0 1px #daa06c;
 }
-.flagcount {font-size:12px; margin-left:1px}
+.filters span {font-size:12px; margin-left:1px}
 .sheets {
   max-height:calc(100vh - 255px); overflow:auto;
   scrollbar-width:thin; scrollbar-color:#c68a59 #512c1d;
@@ -97,7 +99,6 @@ h2 {font-size:23px; line-height:1.15}
 /*//////////////////////////////////////////////////////////////////////*/
 
 .titlebar {margin:0 0 16px; flex-wrap:wrap}
-.assetpath {font:12px/1.5 Consolas,monospace; overflow-wrap:anywhere}
 .navigation,.displaytools {gap:7px; flex-wrap:wrap}
 .framepick,.zoom {padding:5px 6px; max-width:165px}
 .toolstrip {margin-bottom:10px; flex-wrap:wrap}
@@ -116,6 +117,18 @@ canvas {display:block; width:100%; height:100%}
 .pannable canvas {cursor:grab; touch-action:none}
 .pannable canvas:active {cursor:grabbing}
 .framedetails {margin:6px 0 12px; min-height:18px}
+.framedetails:empty {min-height:0; margin:0 0 10px}
+.verdicts {display:flex; flex-wrap:wrap; gap:6px}
+.verdicts button {
+  border:1px solid #4e2816; border-radius:5px;
+  background:#63361f; padding:5px 10px;
+  font-weight:700;
+}
+.verdicts button:hover {background:#794427}
+.verdicts button[aria-pressed=true] {
+  background:#a56137; color:#ffff96;
+  box-shadow:inset 0 0 0 1px #daa06c;
+}
 .feedback {border-top:2px solid #794425; padding-top:12px}
 .tags {display:flex; flex-wrap:wrap; gap:6px 10px; margin:10px 0 12px}
 .issue {
@@ -145,12 +158,11 @@ canvas {display:block; width:100%; height:100%}
 
 @media(max-width:680px) {
   .mast {flex-wrap:wrap; gap:5px 12px; padding:9px 0}
-  .project {order:2; width:100%; font-size:13px}
   .workspace {grid-template-columns:minmax(0,1fr)}
-  .library {display:grid; grid-template-columns:1fr auto; gap:6px}
-  .railhead {grid-column:1/-1; margin:0}
+  .library {display:grid; grid-template-columns:minmax(0,1fr); gap:6px}
+  .railhead {margin:0}
   .library .search,.filters {margin:0; min-width:0}
-  .sheets {display:flex; grid-column:1/-1; overflow-x:auto}
+  .sheets {display:flex; overflow-x:auto}
   .sheet {width:auto; flex:none; border-bottom:0}
   .thumb {width:24px; height:24px}
   .titlebar {margin-bottom:10px}

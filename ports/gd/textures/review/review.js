@@ -12,7 +12,7 @@ const format = n => n.toLocaleString()
 const title = name => names[name] || name.split("/").pop().replaceAll("_"," ").replace(/^./,c => c.toUpperCase())
 const pressed = (button,value) => button.setAttribute("aria-pressed",String(value))
 const cache = new Map()
-let frames = [], visible = [], selected, feedback, renderer, catalog, mode = false, flagged = false
+let frames = [], visible = [], selected, feedback, renderer, catalog, mode = false, scope = "all"
 let enginepromise
 let generation = 0, playing = false, timer, lastdraw
 const button = (text, cls, fn) => {
@@ -45,13 +45,23 @@ function halt() {
   clearTimeout(timer)
   window.setgoldtext($("play").querySelector("gold"),"Play")
 }
-function activeflags() {
-  return frames.filter(frame => feedback.active(frame.id)).map(frame => frame.id)
+const filters = {all:"all",flagged:"flagged",onlyperfect:"perfect",onlyrecheck:"recheck"}
+const counts = {flagged:"flagcount",perfect:"perfectcount",recheck:"recheckcount"}
+function matches(id) {
+  return scope === "all" || feedback.verdict(id) === scope
+}
+function countreviews() {
+  const totals = {flagged:0,perfect:0,recheck:0}
+  for (const frame of frames) {
+    const value = feedback.verdict(frame.id)
+    if (value) totals[value]++
+  }
+  for (const [state,cls] of Object.entries(counts)) $(cls).textContent = format(totals[state])
 }
 
 function library() {
   const term = $("search").querySelector("input").value.trim().toLowerCase()
-  visible = frames.filter(f => (!flagged || feedback.active(f.id)) &&
+  visible = frames.filter(f => matches(f.id) &&
     (f.id + " " + title(f.name) + " " + country(f) + " " + (f.index ?? "")).toLowerCase().includes(term))
   const sheets = new Map()
   for (const f of visible) {
@@ -73,8 +83,8 @@ function library() {
     row.append(thumb,label,count); nav.append(row)
   }
   $("collectioncount").textContent = format(visible.length) + " frames"
-  $("flagcount").textContent = activeflags().length
-  pressed($("all"),!flagged); pressed($("flagged"),flagged)
+  countreviews()
+  for (const [cls,value] of Object.entries(filters)) pressed($(cls),scope === value)
 }
 function filter() {
   halt(); library()
@@ -83,6 +93,8 @@ function filter() {
 function paintfeedback() {
   if (!selected) return
   const item = feedback.get(selected.id)
+  pressed($("perfect"),feedback.verdict(selected.id) === "perfect")
+  pressed($("recheck"),feedback.verdict(selected.id) === "recheck")
   for (const el of $("tags").children) pressed(el,item.tags.includes(el.textContent))
   if ($("note").value !== item.note) $("note").value = item.note
   const status = feedback.status(selected.id)
@@ -130,8 +142,7 @@ async function preview() {
     $("framedetails").textContent = changes ?
       format(frame.changedpixels) + " changed source pixels · " + format(frame.removedpixels) + " removed · " +
       format(frame.redundantpixels) + " unchanged pixels in newly enabled layers" :
-      frame.copies + (frame.copies === 1 ? " copy" : " copies") + " in the level · " +
-      format(frame.objects * frame.copies) + " active art objects across copies"
+      frame.copies > 1 ? frame.copies + " copies · " + format(frame.objects * frame.copies) + " objects total" : ""
     if (playing) {clearTimeout(timer); timer = setTimeout(advance,175)}
   } catch (error) {
     if (tick === generation) {halt(); $("framedetails").textContent = error.message}
@@ -145,7 +156,7 @@ function select(frame,autoplay=false) {
   $("empty").hidden = !!frame
   if (!frame) {
     ++generation; lastdraw = null
-    $("empty").textContent = flagged ? "No flagged frames match this filter." : "No matching textures."
+    $("empty").textContent = "No matching frames."
     return
   }
   if (!autoplay) history.replaceState(null,"","#" + encodeURIComponent(frame.id))
@@ -154,7 +165,7 @@ function select(frame,autoplay=false) {
   const picker = $("framepick")
   picker.replaceChildren(...same.map(f => new Option(f.index == null ? "Single image" : "Frame " + f.index + (country(f) ? " · " + country(f) : ""),f.id)))
   picker.value = frame.id
-  $("assetpath").textContent = frame.name
+  document.querySelector("h1").title = frame.name
   document.querySelector("h1 pusab").textContent = title(frame.name)
   const at = visible.indexOf(frame)
   $("prev").disabled = at <= 0; $("next").disabled = at < 0 || at === visible.length - 1
@@ -174,8 +185,14 @@ function step(direction) {
 }
 function bind() {
   $("search").querySelector("input").oninput = filter
-  $("all").onclick = () => {flagged=false; filter()}
-  $("flagged").onclick = () => {flagged=true; filter()}
+  for (const [cls,value] of Object.entries(filters)) $(cls).onclick = () => {
+    scope = value
+    filter()
+  }
+  for (const value of ["perfect","recheck"]) $(value).onclick = () => {
+    halt()
+    feedback.setverdict(selected.id,value)
+  }
   $("prev").onclick = () => step(-1); $("next").onclick = () => step(1)
   $("framepick").onchange = e => select(visible.find(f => f.id === e.target.value))
   $("zoom").onchange = () => {panx=0; pany=0; paint()}
@@ -203,18 +220,14 @@ function bind() {
   }
   for (const tag of tags) $("tags").append(button(tag,"issue",() => {
     halt()
-    const existing = feedback.get(selected.id).tags
-    feedback.update(selected.id,{tags:existing.includes(tag) ? existing.filter(t => t !== tag) : [...existing,tag]})
+    feedback.toggleissue(selected.id,tag)
   }))
   $("note").onfocus = halt
   $("note").oninput = event => feedback.update(selected.id,{note:event.target.value},350)
   $("retry").onclick = () => feedback.resolve(selected.id,true)
   $("remote").onclick = () => feedback.resolve(selected.id,false)
   $("export").onclick = () => {
-    const issues = activeflags().map(id => {
-      const {tags,note} = feedback.get(id)
-      return {id,tags,note}
-    })
+    const issues = frames.filter(frame => feedback.active(frame.id)).map(frame => feedback.entry(frame.id))
     const url = URL.createObjectURL(new Blob([JSON.stringify({level:catalog.level,revision:catalog.revision,issues},null,2)],{type:"application/json"}))
     const link = document.createElement("a")
     link.href = url; link.download = "cardboard-issues.json"; link.click()
@@ -235,8 +248,8 @@ async function start() {
   frames = [...frames].sort((a,b) => Number(b.name === first.name)-Number(a.name === first.name))
   feedback = reviews(records.issues,() => {
     paintfeedback()
-    $("flagcount").textContent = activeflags().length
-    if (flagged && selected && !feedback.active(selected.id) && !feedback.dirty()) filter()
+    countreviews()
+    if (selected && !matches(selected.id) && !feedback.dirty()) filter()
   })
   bind(); library()
   select(frames.find(f => encodeURIComponent(f.id) === location.hash.slice(1)) || first)

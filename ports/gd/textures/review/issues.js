@@ -1,3 +1,9 @@
+export const verdicts = {perfect:"Perfect",recheck:"Needs rechecking"}
+
+function verdicttags(item) {
+  return item.tags.filter(tag => !Object.values(verdicts).includes(tag))
+}
+
 export function reviews(initial, changed) {
   const records = new Map(Object.entries(initial))
   const pending = new Map()
@@ -12,6 +18,26 @@ export function reviews(initial, changed) {
   function active(id) {
     const item = get(id)
     return item.tags.length > 0 || item.note.trim().length > 0
+  }
+  function verdict(id) {
+    const item = get(id)
+    if (item.tags.includes(verdicts.recheck)) return "recheck"
+    if (item.tags.includes(verdicts.perfect)) return "perfect"
+    return active(id) ? "flagged" : ""
+  }
+  function setverdict(id,state) {
+    const tags = verdicttags(get(id))
+    if (verdict(id) !== state) tags.push(verdicts[state])
+    update(id,{tags})
+  }
+  function toggleissue(id,tag) {
+    const existing = verdicttags(get(id))
+    const tags = existing.includes(tag) ? existing.filter(value => value !== tag) : [...existing,tag]
+    update(id,{tags})
+  }
+  function entry(id) {
+    const item = get(id)
+    return {id,tags:verdicttags(item),note:item.note,status:verdict(id)}
   }
   function status(id) {
     if (errors.has(id)) return errors.get(id)
@@ -59,6 +85,5 @@ export function reviews(initial, changed) {
   window.addEventListener("beforeunload",event => {
     if (pending.size) {event.preventDefault(); event.returnValue = ""}
   })
-  return {get,active,status,update,save,resolve,dirty:() => pending.size,
-    flagged:() => [...new Set([...records.keys(),...pending.keys()])].filter(active)}
+  return {get,active,status,verdict,setverdict,toggleissue,entry,update,resolve,dirty:() => pending.size}
 }
