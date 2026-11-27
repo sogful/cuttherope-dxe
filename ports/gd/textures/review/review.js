@@ -43,8 +43,12 @@ function picture(path) {
 function halt() {
   playing = false
   clearTimeout(timer)
-  $("play").textContent = "Play"
+  window.setgoldtext($("play").querySelector("gold"),"Play")
 }
+function activeflags() {
+  return frames.filter(frame => feedback.active(frame.id)).map(frame => frame.id)
+}
+
 function library() {
   const term = $("search").querySelector("input").value.trim().toLowerCase()
   visible = frames.filter(f => (!flagged || feedback.active(f.id)) &&
@@ -69,7 +73,7 @@ function library() {
     row.append(thumb,label,count); nav.append(row)
   }
   $("collectioncount").textContent = format(visible.length) + " frames"
-  $("flagcount").textContent = feedback.flagged().length
+  $("flagcount").textContent = activeflags().length
   pressed($("all"),!flagged); pressed($("flagged"),flagged)
 }
 function filter() {
@@ -85,7 +89,7 @@ function paintfeedback() {
   $("savestate").textContent = status
   $("retry").hidden = !/^(Save failed|Changed in another)/.test(status)
   $("remote").hidden = !status.startsWith("Changed in another")
-  $("retry").textContent = $("remote").hidden ? "Retry save" : "Keep my edits"
+  window.setgoldtext($("retry").querySelector("gold"),$("remote").hidden ? "Retry save" : "Keep my edits")
 }
 function report(error) {
   $("empty").hidden = false
@@ -115,7 +119,7 @@ async function preview() {
   $("objectcount").textContent = ""
   $("framedetails").textContent = "Loading preview..."
   try {
-    const [station,image,engine] = await Promise.all([cached("/data/stations/" + frame.station + ".json",json),
+    const [station,image,engine] = await Promise.all([cached("/data/" + (frame.geometry || "stations/" + frame.station + ".json"),json),
       picture("/data/" + (changes ? frame.delta : frame.source)),enginepromise])
     if (tick !== generation) return
     renderer = engine
@@ -151,7 +155,7 @@ function select(frame,autoplay=false) {
   picker.replaceChildren(...same.map(f => new Option(f.index == null ? "Single image" : "Frame " + f.index + (country(f) ? " · " + country(f) : ""),f.id)))
   picker.value = frame.id
   $("assetpath").textContent = frame.name
-  document.querySelector("h1").textContent = title(frame.name)
+  document.querySelector("h1 pusab").textContent = title(frame.name)
   const at = visible.indexOf(frame)
   $("prev").disabled = at <= 0; $("next").disabled = at < 0 || at === visible.length - 1
   $("play").hidden = same.filter(f => f.station === frame.station).length < 2 || !frame.animated
@@ -195,7 +199,7 @@ function bind() {
   }
   $("play").onclick = () => {
     if (playing) halt()
-    else {playing = true; $("play").textContent = "Pause"; advance()}
+    else {playing = true; window.setgoldtext($("play").querySelector("gold"),"Pause"); advance()}
   }
   for (const tag of tags) $("tags").append(button(tag,"issue",() => {
     halt()
@@ -207,7 +211,7 @@ function bind() {
   $("retry").onclick = () => feedback.resolve(selected.id,true)
   $("remote").onclick = () => feedback.resolve(selected.id,false)
   $("export").onclick = () => {
-    const issues = feedback.flagged().map(id => {
+    const issues = activeflags().map(id => {
       const {tags,note} = feedback.get(id)
       return {id,tags,note}
     })
@@ -228,11 +232,10 @@ async function start() {
   enginepromise = createrenderer("/atlas/")
   frames = catalog.frames
   const first = frames.find(f => f.name === "char_animations") || frames[0]
-  $("brandmark").src = "/data/" + first.source
   frames = [...frames].sort((a,b) => Number(b.name === first.name)-Number(a.name === first.name))
   feedback = reviews(records.issues,() => {
     paintfeedback()
-    $("flagcount").textContent = feedback.flagged().length
+    $("flagcount").textContent = activeflags().length
     if (flagged && selected && !feedback.active(selected.id) && !feedback.dirty()) filter()
   })
   bind(); library()

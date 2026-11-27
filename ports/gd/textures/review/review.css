@@ -11,11 +11,7 @@ button:enabled,select {cursor:var(--gdactioncursor)}
 button:disabled {opacity:.5}
 [hidden] {display:none!important}
 h1,h2,figure,p {margin:0}
-h1,h2,.project strong,figcaption strong {
-  font-family:pusab,Arial,sans-serif; font-weight:400;
-  -webkit-text-stroke:1.5px #30170c; paint-order:stroke fill;
-  text-shadow:0 2px 0 #35180e;
-}
+h1 pusab,h2 pusab,figcaption pusab {font-size:inherit}
 h1 {font-size:clamp(24px,3.2vw,40px); line-height:1.12}
 h2 {font-size:23px; line-height:1.15}
 .mast,.workspace {max-width:1460px; margin:auto}
@@ -23,22 +19,13 @@ h2 {font-size:23px; line-height:1.15}
   display:flex; align-items:center;
   gap:clamp(10px,2vw,28px); padding:14px 4px;
 }
-.brand {display:flex; align-items:center; gap:10px}
-.brand strong {
-  font:400 clamp(27px,3.5vw,48px)/1 oxygene,Arial,sans-serif; text-transform:uppercase;
-  letter-spacing:-.025em; color:#9bff16;
-  -webkit-text-stroke:4px #000; paint-order:stroke fill;
-  text-shadow:2px 4px 0 #081734;
-}
-.brandmark {width:44px; height:44px; object-fit:contain}
+.brand {font-size:clamp(27px,3.5vw,48px); line-height:1}
 .project {color:#fff; text-shadow:0 2px 0 #172d5b}
 .project span {padding:0 4px; color:#a9d8ff}
 .export {margin-left:auto}
 .gdtheme .gdbutton {
   --gdbuttonrim:10px; min-height:34px;
   padding:7px 12px; font-size:clamp(15px,1.3vw,19px);
-  -webkit-text-stroke:1.5px #2a170b; paint-order:stroke fill;
-  text-shadow:0 2px 0 #45280e;
 }
 .gdbutton:hover:enabled {filter:brightness(1.1)}
 :focus-visible {outline:2px solid #ffff96; outline-offset:2px}
@@ -158,8 +145,6 @@ canvas {display:block; width:100%; height:100%}
 
 @media(max-width:680px) {
   .mast {flex-wrap:wrap; gap:5px 12px; padding:9px 0}
-  .brand {gap:5px}
-  .brandmark {width:28px; height:30px}
   .project {order:2; width:100%; font-size:13px}
   .workspace {grid-template-columns:minmax(0,1fr)}
   .library {display:grid; grid-template-columns:1fr auto; gap:6px}
