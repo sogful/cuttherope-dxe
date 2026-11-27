@@ -85,5 +85,9 @@ export function reviews(initial, changed) {
   window.addEventListener("beforeunload",event => {
     if (pending.size) {event.preventDefault(); event.returnValue = ""}
   })
-  return {get,active,status,verdict,setverdict,toggleissue,entry,update,resolve,dirty:() => pending.size}
+  function accept(item) {
+    records.set(item.id,item)
+    errors.delete(item.id)
+  }
+  return {get,active,status,verdict,setverdict,toggleissue,entry,update,resolve,accept,dirty:() => pending.size}
 }

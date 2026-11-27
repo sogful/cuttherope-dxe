@@ -17,13 +17,13 @@ h2 {font-size:23px; line-height:1.15}
 .mast,.workspace {max-width:1460px; margin:auto}
 .mast {
   display:flex; align-items:center;
-  gap:clamp(10px,2vw,28px); padding:14px 4px;
+  gap:clamp(8px,1.5vw,22px); padding:9px 4px;
 }
 .brand {font-size:clamp(27px,3.5vw,48px); line-height:1}
 .export {margin-left:auto}
 .gdtheme .gdbutton {
-  --gdbuttonrim:10px; min-height:34px;
-  padding:7px 12px; font-size:clamp(15px,1.3vw,19px);
+  --gdbuttonrim:9px; min-height:30px;
+  padding:5px 9px; font-size:clamp(14px,1.15vw,17px);
 }
 .gdbutton:hover:enabled {filter:brightness(1.1)}
 :focus-visible {outline:2px solid #ffff96; outline-offset:2px}
@@ -35,13 +35,13 @@ h2 {font-size:23px; line-height:1.15}
   gap:clamp(8px,1.25vw,18px); align-items:start;
 }
 .library,.inspector {
-  min-width:0; padding:clamp(13px,1.6vw,24px);
+  min-width:0; padding:clamp(9px,1.15vw,17px);
 }
 .railhead,.titlebar,.navigation,.displaytools,.filters,.toolstrip,.feedbackhead,figcaption {
   display:flex; align-items:center;
 }
 .railhead,.feedbackhead,.titlebar,.toolstrip,figcaption {justify-content:space-between; gap:10px}
-.railhead {margin:3px 0 13px}
+.railhead {margin:2px 0 8px}
 .collectioncount,.dimensions,.objectcount,.savestate,.framedetails,.sheetcount {
   color:#ffe1b6; font-size:13px;
 }
@@ -56,7 +56,7 @@ h2 {font-size:23px; line-height:1.15}
   width:1px; height:1px;
   overflow:hidden;
 }
-.search input {width:100%; padding:8px 10px}
+.search input {width:100%; padding:5px 8px}
 .filters,.modes {display:inline-flex; gap:3px; padding:3px}
 .filters,.modes,.sheets {
   background:#63361f; border:1px solid #4e2816;
@@ -78,13 +78,13 @@ h2 {font-size:23px; line-height:1.15}
 }
 .filters span {font-size:12px; margin-left:1px}
 .sheets {
-  max-height:calc(100vh - 255px); overflow:auto;
+  max-height:calc(100vh - 205px); overflow:auto;
   scrollbar-width:thin; scrollbar-color:#c68a59 #512c1d;
 }
 .sheet {
   width:100%; display:flex;
-  align-items:center; gap:9px;
-  padding:6px 8px; text-align:left;
+  align-items:center; gap:7px;
+  padding:4px 6px; text-align:left;
   border-bottom:1px solid #502a1a; font-size:15px;
 }
 .sheet:hover,.issue:hover {background:#794427}
@@ -92,31 +92,32 @@ h2 {font-size:23px; line-height:1.15}
   background:#97582e; color:#ffff96;
   box-shadow:inset 3px 0 #ffe351;
 }
-.thumb {width:32px; height:32px; flex:none; object-fit:contain}
+.thumb {width:26px; height:26px; flex:none; object-fit:contain}
 .sheetname {flex:1; overflow-wrap:anywhere}
 .sheetcount {font-variant-numeric:tabular-nums}
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-.titlebar {margin:0 0 16px; flex-wrap:wrap}
+.titlebar {margin:0 0 8px; flex-wrap:wrap}
 .navigation,.displaytools {gap:7px; flex-wrap:wrap}
 .framepick,.zoom {padding:5px 6px; max-width:165px}
-.toolstrip {margin-bottom:10px; flex-wrap:wrap}
+.toolstrip {margin-bottom:6px; flex-wrap:wrap}
 .comparison {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
 figure {display:flex; flex-direction:column; min-width:0}
 figcaption {
-  order:1; padding:8px 2px 3px;
+  order:1; padding:4px 2px 2px;
   flex-wrap:wrap; gap:3px 6px;
 }
 figcaption strong {font-size:17px}
 .stage {
-  height:clamp(165px,28vw,355px); background:#707070;
+  height:clamp(150px,25vw,310px); background:#707070;
   overflow:hidden;
 }
 canvas {display:block; width:100%; height:100%}
 .pannable canvas {cursor:grab; touch-action:none}
 .pannable canvas:active {cursor:grabbing}
-.framedetails {margin:6px 0 12px; min-height:18px}
+.framedetails {margin:3px 0 6px}
+.framedetails:empty {display:none}
 
 .verdicts {display:flex; flex-wrap:wrap; gap:6px}
 .verdicts button {
@@ -129,8 +130,8 @@ canvas {display:block; width:100%; height:100%}
   background:#a56137; color:#ffff96;
   box-shadow:inset 0 0 0 1px #daa06c;
 }
-.feedback {border-top:2px solid #794425; padding-top:12px}
-.tags {display:flex; flex-wrap:wrap; gap:6px 10px; margin:10px 0 12px}
+.feedback {border-top:2px solid #794425; padding-top:7px}
+.tags {display:flex; flex-wrap:wrap; gap:3px 8px; margin:4px 0 6px}
 .issue {
   display:flex; align-items:center;
   gap:5px; border-radius:5px;
@@ -147,8 +148,8 @@ canvas {display:block; width:100%; height:100%}
 .notelabel {display:block; font-weight:700}
 .note {
   display:block; width:100%;
-  min-height:58px; resize:vertical;
-  padding:7px 10px; margin-top:5px;
+  min-height:42px; resize:vertical;
+  padding:4px 8px; margin-top:3px;
   font-weight:400;
 }
 .retry,.remote {margin:8px 5px 0 0}
@@ -157,11 +158,11 @@ canvas {display:block; width:100%; height:100%}
 /*//////////////////////////////////////////////////////////////////////*/
 
 .variantpanel {
-  border-top:2px solid #794425; padding:12px 0;
+  border-top:2px solid #794425; padding:6px 0;
 }
 .varianttoolbar,.variantcommit {
   display:flex; flex-wrap:wrap;
-  align-items:center; gap:8px;
+  align-items:center; gap:5px;
 }
 .variantcontrols {
   display:inline-flex; align-items:center;
@@ -173,14 +174,14 @@ canvas {display:block; width:100%; height:100%}
 }
 .variantstatus {flex:1 1 180px}
 .variantgrid {
-  display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr));
-  gap:6px; padding:4px 6px 4px 4px;
-  max-height:258px; overflow-y:auto;
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(89px,1fr));
+  gap:5px; padding:3px 5px 3px 3px;
+  max-height:220px; overflow-y:auto;
   scrollbar-width:thin; scrollbar-color:#c68a59 #512c1d;
 }
 .varianttile {
   display:grid; min-width:0;
-  gap:5px; padding:4px;
+  gap:2px; padding:3px;
   border:1px solid #4e2816; border-radius:5px;
   background:#63361f; text-align:left;
 }
@@ -190,13 +191,13 @@ canvas {display:block; width:100%; height:100%}
 }
 .varianttile:hover {background:#794427}
 .varianttile canvas {
-  height:72px; background:#707070;
+  height:55px; background:#707070;
   border-radius:3px; object-fit:contain;
 }
-.varianttile span {
+.varianttile span,.varianttile strong {
   color:inherit; font-size:13px;
 }
-.variantcommit {margin:8px 0}
+.variantcommit {margin:5px 0}
 
 @media(max-width:680px) {
   .mast {flex-wrap:wrap; gap:5px 12px; padding:9px 0}

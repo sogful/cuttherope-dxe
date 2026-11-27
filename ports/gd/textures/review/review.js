@@ -62,16 +62,17 @@ function countreviews() {
   for (const [state,cls] of Object.entries(counts)) $(cls).textContent = format(totals[state])
 }
 
-function library() {
+function library(keep) {
   const term = $("search").querySelector("input").value.trim().toLowerCase()
-  visible = frames.filter(f => matches(f.id) &&
-    (f.id + " " + title(f.name) + " " + country(f) + " " + (f.index ?? "")).toLowerCase().includes(term))
+  visible = frames.filter(f => f === keep || (matches(f.id) &&
+    (f.id + " " + title(f.name) + " " + country(f) + " " + (f.index ?? "")).toLowerCase().includes(term)))
   const sheets = new Map()
   for (const f of visible) {
     if (!sheets.has(f.name)) sheets.set(f.name,[])
     sheets.get(f.name).push(f)
   }
   const nav = $("sheets")
+  const {scrollLeft,scrollTop} = nav
   nav.replaceChildren()
   for (const [name,items] of sheets) {
     const row = button("","sheet",() => select(items[0]))
@@ -85,6 +86,8 @@ function library() {
     count.className = "sheetcount"; count.textContent = items.length
     row.append(thumb,label,count); nav.append(row)
   }
+  nav.scrollLeft = scrollLeft
+  nav.scrollTop = scrollTop
   $("collectioncount").textContent = format(visible.length) + " frames"
   countreviews()
   for (const [cls,value] of Object.entries(filters)) pressed($(cls),scope === value)
@@ -136,7 +139,7 @@ function paint() {
   const limity = Math.max(0,(Number(zoom) * frame.height - bounds.height) / 2)
   panx = zoom === "fit" ? 0 : Math.max(-limitx,Math.min(limitx,panx))
   pany = zoom === "fit" ? 0 : Math.max(-limity,Math.min(limity,pany))
-  const options = {zoom:zoom === "fit" ? zoom : Number(zoom),padding:20,panx,pany}
+  const options = {zoom:zoom === "fit" ? zoom : Number(zoom),padding:12,panx,pany}
   $("comparison").classList.toggle("pannable",zoom !== "fit" && (limitx>0 || limity>0))
   renderer.drawsource($("source"),frame,image,options)
   renderer.draw($("output"),frame,geometry,{...options,changed:changes})
@@ -176,6 +179,10 @@ function select(frame,autoplay=false) {
     return
   }
   if (!autoplay) history.replaceState(null,"","#" + encodeURIComponent(frame.id))
+  framecontrols(frame)
+  paintfeedback(); void preview()
+}
+function framecontrols(frame) {
   for (const row of $("sheets").children) row.setAttribute("aria-current",String(row.title === frame.name))
   const same = visible.filter(f => f.name === frame.name)
   const picker = $("framepick")
@@ -188,7 +195,6 @@ function select(frame,autoplay=false) {
   $("play").hidden = same.filter(f => f.station === frame.station).length < 2 || !frame.animated
   $("delta").disabled = !frame.previous
   pressed($("delta"),mode && !!frame.previous); pressed($("full"),!mode || !frame.previous)
-  paintfeedback(); void preview()
 }
 function advance() {
   const strip = visible.filter(f => f.station === selected.station)
@@ -266,10 +272,27 @@ async function start() {
   variations = variationpanel({
     engine:() => enginepromise, station:stationfor, source:frame => picture("/data/" + frame.source), preview:paint, stop:halt,
     canapply:() => !feedback.dirty(),
-    refresh:(id,result) => {
-      const state = result.installed === false ? {gallery:result.revision,frame:id} : null
-      history.replaceState(state,"","#" + encodeURIComponent(id))
-      location.reload()
+    accepted:(result,geometry) => {
+      const {issue,revision,station,objectcount,objects,installed} = result
+      feedback.accept(issue)
+      catalog.revision = revision
+      catalog.objectcount = objectcount
+      syncnotice = installed === false ? issue.id : null
+      const path = station || revision + "/stations/" + selected.station + ".json"
+      for (const frame of frames) {
+        if (frame.station === selected.station) frame.geometry = path
+      }
+      selected.objects = objects ?? selected.layers.reduce((sum,id) => sum + geometry.layers[id].length,0)
+      cache.set("/data/" + path,Promise.resolve(geometry))
+      variations.setframe(selected,revision)
+      history.replaceState(syncnotice ? {gallery:revision,frame:syncnotice} : null,"")
+      library(selected)
+      framecontrols(selected)
+      if (lastdraw?.frame === selected) {
+        lastdraw.station = geometry
+        paint()
+      } else void preview()
+      paintfeedback()
     }
   })
   frames = catalog.frames

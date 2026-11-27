@@ -17,7 +17,7 @@ async function post(path, body, signal) {
 
 /*//////////////////////////////////////////////////////////////////////*/
 
-export function variationpanel({engine,station,source,preview,stop,canapply,refresh}) {
+export function variationpanel({engine,station,source,preview,stop,canapply,accepted}) {
   const panel = $("variantpanel")
   const close = $("variantclose")
   const grid = $("variantgrid")
@@ -167,19 +167,22 @@ export function variationpanel({engine,station,source,preview,stop,canapply,refr
       return
     }
     const id = frame.id
+    const choice = active
     applying = true
     const controls = [...document.querySelectorAll(".mast,.library,.titlebar,.toolstrip,.feedback,.varianttoolbar,.variantgrid")]
     for (const control of controls) control.inert = true
     update()
     status.textContent = "Saving the variation..."
     try {
-      const result = await post("/api/variations/select",{id,revision,batch,variation:active.id})
-      refresh(id,result)
+      const result = await post("/api/variations/select",{id,revision,batch,variation:choice.id})
+      accepted(result,choice.geometry)
     } catch (error) {
+      status.textContent = error.message
+    } finally {
       applying = false
       for (const control of controls) control.inert = false
-      status.textContent = error.message
       update()
+      if (panel.hidden) generate.focus({preventScroll:true})
     }
   }
   return {setframe,active:() => panel.hidden ? undefined : active,busy:() => applying}

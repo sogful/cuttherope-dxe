@@ -1,7 +1,9 @@
+import base64
 import colorsys
 from collections import OrderedDict, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
+import gzip
 import hashlib
 from itertools import islice, zip_longest
 import json
@@ -19,11 +21,14 @@ from PIL import Image
 
 from export import pairs, unpack
 from animation import decompose, playbackstation
-from build import number, pack
+from build import number
 from layout import scale
 import detailfit
 import spikefit
 import tracing
+
+
+savecipher = bytes(value ^ 11 for value in range(256))
 
 
 class conflict(ValueError):
@@ -44,6 +49,10 @@ def encoded(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
 
 
+def pack(data, compression):
+    return base64.urlsafe_b64encode(gzip.compress(data, compresslevel=compression, mtime=0))
+
+
 def parselevel(contents):
     doc = xml.fromstring(unpack(contents))
     children = list(doc.find("dict"))
@@ -51,10 +60,13 @@ def parselevel(contents):
     header, *rows = unpack(data.text).decode().rstrip(";").split(";")
     groups = defaultdict(list)
     for i, row in enumerate(rows):
-        if ",108," in row:
-            group = pairs(row, ",").get("108")
-            if group is not None:
-                groups[int(group)].append(i)
+        if ",108," not in row:
+            continue
+        fields = row.split(",")
+        for field in range(0, len(fields), 2):
+            if fields[field] == "108":
+                groups[int(fields[field+1])].append(i)
+                break
     return doc, data, header, rows, groups
 
 
@@ -209,8 +221,8 @@ def replacelevel(old, frame, station, variant):
         output.extend(replacements.get(i, (row,)))
     if len(output)-1 > 222000:
         raise ValueError("This variation exceeds the 222,000 object limit")
-    data.text = pack((";".join(output)+";").encode()).decode()
-    return pack(xml.tostring(doc, encoding="utf-8", xml_declaration=True)), len(output)-1, doc.find("dict")
+    data.text = pack((";".join(output)+";").encode(), compression=3).decode()
+    return pack(xml.tostring(doc, encoding="utf-8", xml_declaration=True), compression=1), len(output)-1, doc.find("dict")
 
 
 def install(level):
@@ -224,7 +236,7 @@ def install(level):
                                 for p in psutil.process_iter(["name"])):
         return False
     contents = path.read_bytes()
-    saved = xml.fromstring(unpack(bytes(value ^ 11 for value in contents) + b"==="))
+    saved = xml.fromstring(unpack(contents.translate(savecipher) + b"==="))
     children = list(saved.find("dict"))
     levels = next(v for k, v in zip(children[::2], children[1::2], strict=True) if k.text == "LLM_01")
     for entry in levels:
@@ -235,10 +247,10 @@ def install(level):
                 nextvalue = next(value for key, value in zip(replacement[::2], replacement[1::2], strict=True) if key.text == "k4")
                 current = next(value for key, value in zip(children[::2], children[1::2], strict=True) if key.text == "k4")
                 current.text = nextvalue.text
-                updated = pack(xml.tostring(saved, encoding="utf-8", xml_declaration=True))
+                updated = pack(xml.tostring(saved, encoding="utf-8", xml_declaration=True), compression=1)
                 if path.read_bytes() != contents:
                     return False
-                atomic(path, bytes(value ^ 11 for value in updated))
+                atomic(path, updated.translate(savecipher))
                 return True
     return False
 
@@ -355,4 +367,5 @@ class variations:
                 installed = install(level)
             except (ImportError, OSError, ValueError, StopIteration, xml.ParseError):
                 installed = False
-            return {"revision": revision, "issue": {"id": frame["id"], **issue}, "installed": installed}
+            return {"revision": revision, "station": geometry, "objects": frame["objects"], "objectcount": count,
+                    "issue": {"id": frame["id"], **issue}, "installed": installed}
