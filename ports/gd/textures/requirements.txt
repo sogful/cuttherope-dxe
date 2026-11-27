@@ -1,0 +1,4 @@
+numpy
+opencv-python
+Pillow
+shapely>=2.1,<3

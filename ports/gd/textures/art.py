@@ -229,17 +229,45 @@ def flag(image, budget):
 
 
 def artwork(source, budget, name, index):
+    if name == "menu_bgr" and index == 0:
+        from cardboard import pieces
+
+        return list(pieces(source, min(budget, 8000))), source.size
+    if name == "menu_bgr" and index == 1 and budget >= 4144:
+        from fabric import fabric
+
+        return fabric(source, budget), source.size
+    if name == "hud_ui" and index in (1, 2, 3, 5, 6, 7, 8, 9, 10, 11):
+        from hudart import star
+
+        return star(source, budget), source.size
+
+    if name == "obj_bubble" and (index == 0 or 4 <= index <= 16) and budget >= 40:
+        from gradient import bubble
+
+        return bubble(source, budget)
+    if name == "menu_level_ui" and index == 0 and budget >= 40:
+        from gradient import tile
+
+        return tile(source, budget)
+
     if (name == "char_animations" and (index == 12 or 19 <= index <= 31 or 43 <= index <= 62)) or (
         name == "char_animations2" and index in (7, 8, 31, 50, 51)
     ):
         from character import character
 
-        return character(source, budget), source.size
+        strict = name == "char_animations" and (index == 31 or 53 <= index <= 61)
+        bounded = name == "char_animations" and (20 <= index <= 25 or 28 <= index <= 30)
+        return character(source, budget, strict, bounded), source.size
     if (name, index) in {("menu_bgr_shadow", 0), ("obj_hook", 1)}:
         from menuart import menuart
 
         return menuart(source, name), source.size
-    if name == "menu_buttons":
+    if name == "menu_extra_buttons_en" and index == 0:
+        from followtext import followtext
+
+        return followtext(source, budget), source.size
+    if name == "menu_buttons" or (name == "menu_options_packed" and index == 4):
         from buttons import button
 
         return button(source, budget)

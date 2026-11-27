@@ -6,48 +6,33 @@ def rectangle(x, y, w, h, color, opacity):
     return x + w / 2, y + h / 2, w, h, 0, 0, color, opacity, 0
 
 
-def ramp(x, y, w, h, angle, color, opacity):
-    width, height = (h, w) if angle % 180 else (w, h)
-    return x + w / 2, y + h / 2, width, height * 1.5, (angle, angle), -503, color, opacity, 1
-
-
-def aperture(line, opacity):
-    edges = []
-    for part in (line, line[::-1]):
-        marginstart = len(part) // 10
-        half = part[marginstart : len(part) // 2]
-        outer, inner = (marginstart + np.flatnonzero(half < opacity * cutoff)[0] for cutoff in (0.90, 0.10))
-        margin = (inner - outer) / 8
-        edges.append((outer - margin, inner + margin))
-    return *edges[0], len(line) - edges[1][1], len(line) - edges[1][0]
+def opening(line, threshold):
+    center = len(line) // 2
+    left = np.flatnonzero(line[:center] >= threshold)[-1] + 1
+    right = center + np.flatnonzero(line[center:] >= threshold)[0]
+    return int(left), int(right)
 
 
 def shadow(pixels):
-    h, w = pixels.shape[:2]
-    color = tuple(int(v) for v in np.median(pixels[h // 4, w // 10 : w // 4, :3], axis=0))
+    height, width = pixels.shape[:2]
+    sample = pixels[height // 4, width // 10 : width // 4]
+    color = tuple(map(int, np.median(sample[:, :3], axis=0)))
+    opacity = int(np.median(sample[:, 3]))
     alpha = pixels[:, :, 3]
-    opacity = int(np.median(alpha[h // 4, w // 10 : w // 4]))
-    l, li, ri, r = aperture(alpha[h // 2], opacity)
-    t, ti, bi, b = aperture(alpha[:, w // 2], opacity)
-    parts = [
-        rectangle(0, 0, w, t, color, opacity),
-        rectangle(0, b, w, h - b, color, opacity),
-        rectangle(0, t, l, b - t, color, opacity),
-        rectangle(r, t, w - r, b - t, color, opacity),
-    ]
-    parts.extend(
-        [
-            ramp(l, ti, li - l, bi - ti, 90, color, opacity),
-            ramp(ri, ti, r - ri, bi - ti, -90, color, opacity),
-            ramp(li, t, ri - li, ti - t, 180, color, opacity),
-            ramp(li, bi, ri - li, b - bi, 0, color, opacity),
-        ]
-    )
-    for x, width, side in ((l, li - l, 90), (ri, r - ri, -90)):
-        for y, height, end in ((t, ti - t, 180), (bi, b - bi, 0)):
-            parts.append(ramp(x, y, width, height, side, color, round(opacity * 0.68)))
-            parts.append(ramp(x, y, width, height, end, color, round(opacity * 0.68)))
-    return parts
+    outer = 0, 0, width, height
+    pieces = []
+    for i in range(5, 0, -1):
+        threshold = opacity * (i - 0.5) / 5
+        left, right = opening(alpha[height // 2], threshold)
+        top, bottom = opening(alpha[:, width // 2], threshold)
+        x, y, endx, endy = outer
+        bands = [(x, y, endx - x, top - y), (x, bottom, endx - x, endy - bottom),
+                 (x, top, left - x, bottom - top), (right, top, endx - right, bottom - top)]
+        for bx, by, w, h in bands:
+            if w > 0 and h > 0:
+                pieces.append(rectangle(bx, by, w, h, color, round(i * opacity / 5)))
+        outer = left, top, right, bottom
+    return pieces
 
 
 def hub(pixels):

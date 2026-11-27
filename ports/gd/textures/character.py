@@ -19,7 +19,7 @@ def swatches(pixels):
     return np.asarray(result or [colors[counts.argmax()].astype(int)])
 
 
-def shapes(mask, solid):
+def shapes(mask, solid, strict=False, bounded=False):
     binary = np.pad(mask.astype("uint8"), 1)
     scaled = cv2.resize(binary.astype("float32"), None, fx=2, fy=2, interpolation=cv2.INTER_LINEAR)
     paths, tree = cv2.findContours((scaled >= 0.45).astype("uint8"), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
@@ -38,13 +38,13 @@ def shapes(mask, solid):
                 x, y, w, h = cv2.boundingRect(ring.astype("float32"))
                 patch = np.zeros((h, w), "uint8")
                 cv2.fillPoly(patch, [np.rint(ring - [x, y]).astype("int32")], 1)
-                if np.count_nonzero(patch & ~solid[y : y + h, x : x + w]) > 2:
+                if strict or np.count_nonzero(patch & ~solid[y : y + h, x : x + w]) > 2:
                     holes.append(ring)
             child = tree[0, child, 0]
         poly = make_valid(Polygon(contour, holes))
         if poly.area > 2:
             brush = []
-            if not holes:
+            if not holes and (not (strict or bounded) or poly.area < 100):
                 x, y, w, h = cv2.boundingRect(path)
                 patch = np.zeros((h, w), "uint8")
                 cv2.drawContours(patch, [path], -1, 1, -1, offset=(-x, -y))
@@ -56,7 +56,7 @@ def shapes(mask, solid):
 # //////////////////////////////////////////////////////////////////////#
 
 
-def character(image, budget):
+def character(image, budget, strict=False, bounded=False):
     from art import triangles
 
     pixels = np.asarray(image)
@@ -69,11 +69,13 @@ def character(image, budget):
     colors = swatches(rgb[cores] if cores.sum() >= 4 else rgb[solid])
     closest = ((pixels[:, :, :3, None].astype(int) - colors.T) ** 2).sum(axis=2).argmin(axis=2)
     ink = (36, 45, 31)
-    pieces = [(poly, brush, ink, True) for poly, brush in shapes(solid, solid)]
+    pieces = [(poly, brush, ink, True) for poly, brush in shapes(solid, solid, strict, bounded)]
     totalarea = solid.sum()
     for i, color in enumerate(colors):
+        if strict and tuple(color) == ink:
+            continue
         mask = (closest == i) & solid
-        for poly, brush in shapes(mask, solid):
+        for poly, brush in shapes(mask, solid, strict, bounded and np.max(color) < 95):
             if tuple(color) == ink and poly.area > totalarea * 0.72:
                 continue
             pieces.append((poly, brush, tuple(color), False))
