@@ -75,6 +75,7 @@ content/**/*.webp
 src/CutTheRopeDX.Browser/wwwroot/content/
 dist/
 ports/roblox/generated/
+ports/gd/game/
 ports/android/assets/**
 !ports/android/assets/images/
 !ports/android/assets/images/CustomBoxGray.*
