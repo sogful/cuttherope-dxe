@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+    <PropertyGroup>
+        <TargetFramework>net10.0-browser</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <RunAOTCompilation>true</RunAOTCompilation>
+        <WasmEnableThreads>false</WasmEnableThreads>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="SkiaSharp" />
+        <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" />
+        <EmccExportedRuntimeMethod Include="GL" />
+        <NativeFileReference Include="graphicshost.cpp" />
+        <Compile Include="../../../../src/CutTheRopeDX.Rendering.Skia/ISkiaSurface.cs" Link="surfaceinterface.cs" />
+        <Compile Include="../../../../src/CutTheRopeDX.Browser/Browser/SkiaSurface.cs" Link="surface.cs" />
+        <EmbeddedResource Include="../../../../content/images/candies/obj_candy_01_new.png" LogicalName="sprite" />
+        <EmbeddedResource Include="../../../../content/images/candies/obj_candy_01_new.json" LogicalName="metadata" />
+        <EmbeddedResource Include="../../../../content/fonts/gooddog_new-webfont.ttf" LogicalName="font" />
+    </ItemGroup>
+</Project>
