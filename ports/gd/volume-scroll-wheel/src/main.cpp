@@ -4,6 +4,7 @@
 #include <Geode/binding/FMODAudioEngine.hpp>
 #include <Geode/binding/Slider.hpp>
 #include <Geode/utils/Keyboard.hpp>
+#include <windows.h>
 
 using namespace geode::prelude;
 
@@ -153,12 +154,14 @@ private:
 
 $execute {
 	ScrollWheelEvent().listen([](double, double vertical) {
-		auto keyboard = CCKeyboardDispatcher::get();
+		if (vertical == 0 || GetAsyncKeyState(VK_MENU) >= 0) {
+			return ListenerResult::Propagate;
+		}
 		auto scene = CCScene::get();
-		if (scene && vertical != 0 && keyboard->getAltKeyPressed()) {
+		if (scene) {
 			if (auto overlay = VolumeControlOverlay::get(scene)) {
 				const auto scroll = static_cast<float>(vertical * 12.0);
-				overlay->updatevalue(scroll, keyboard->getControlKeyPressed(), keyboard->getShiftKeyPressed());
+				overlay->updatevalue(scroll, GetAsyncKeyState(VK_CONTROL) < 0, GetAsyncKeyState(VK_SHIFT) < 0);
 				return ListenerResult::Stop;
 			}
 		}
