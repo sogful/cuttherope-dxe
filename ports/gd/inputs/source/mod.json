@@ -1,0 +1,40 @@
+{
+	"geode": "6.0.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "iandyhd3.infinite_inputs",
+	"name": "Infinite Inputs",
+	"version": "v2.1.0",
+	"developer": "iAndyHD3",
+	"description": "Keyboard, Mouse and Touch support to levels!",
+	"resources": {
+		"sprites": [
+			"resources/*.png"
+		]
+	},
+	"links": {
+		"source": "https://github.com/iAndyHD3/InfiniteInputs",
+		"community": "https://discord.gg/7kyvwJVcqJ"
+	},
+	"settings": {
+		"trigger-ui": {
+			"type": "bool",
+			"default": true,
+			"name": "Custom Trigger UI",
+			"description": "Disables the custom trigger UI. This provides access to edit the text labels directly. <cr>Disable this if you encounter any crashes while entering the editor</c>"
+		},
+		"enable-logs": {
+			"type": "bool",
+			"default": false,
+			"name": "Enable Logs",
+			"description": "Enables logging for the mod. This can be useful for debugging purposes."
+		}
+	},
+	"tags": [
+		"editor",
+		"offline",
+		"customization",
+		"gameplay"
+	]
+}
