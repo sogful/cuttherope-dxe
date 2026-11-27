@@ -1,0 +1,175 @@
+import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import threading
+from urllib.parse import unquote, urlsplit
+
+here = Path(__file__).resolve().parent
+textures = here.parent
+repo = textures.parents[2]
+private = repo / ".claude/gd/textures/review"
+data = private / "data"
+site = repo.parent / "cv003.github.io/gd"
+atlas = Path(os.environ.get("IMG2GD_ATLAS", site / "assets/atlases"))
+img2gd = site / "img2gd/src"
+scripts = {"atlas.js", "render/canvas.js", "render/webgl.js"}
+
+
+def prepare():
+    assets = textures / "assets.json"
+    inputs = [here / "export.py", assets, textures / "cardboard.gdlvl", *textures.glob("*.py")]
+    for stem, frames in json.loads(assets.read_text()).items():
+        base = repo / "content/images" / stem
+        inputs.append(base.with_suffix(".png"))
+        if frames != "image":
+            inputs.append(base.with_suffix(".json"))
+    inputs.extend((repo / "content/maps").glob("1_*.xml"))
+    index = data / "index.json"
+    if not index.is_file() or any(p.stat().st_mtime_ns > index.stat().st_mtime_ns for p in inputs):
+        subprocess.run([sys.executable, str(here / "export.py"), "--output", str(data)], check=True)
+    return {frame["id"] for frame in json.loads(index.read_bytes())["frames"]}
+
+
+# //////////////////////////////////////////////////////////////////////#
+
+
+class store:
+    def __init__(self, filename, ids):
+        self.filename = filename
+        self.ids = ids
+        self.lock = threading.Lock()
+        self.issues = json.loads(filename.read_bytes()) if filename.exists() else {}
+
+    def update(self, payload):
+        key = payload["id"]
+        tags = payload["tags"]
+        note = payload["note"]
+        revision = payload.get("revision", 0)
+        if not isinstance(key, str) or key not in self.ids:
+            raise ValueError("Unknown frame")
+        if type(revision) is not int or revision < 0:
+            raise ValueError("Invalid revision")
+        if not isinstance(note, str) or len(note) > 16000:
+            raise ValueError("The note must be at most 16000 characters")
+        if not isinstance(tags, list) or len(tags) > 32 or any(
+            not isinstance(tag, str) or not tag.strip() or len(tag) > 80 for tag in tags
+        ):
+            raise ValueError("Invalid issue tags")
+        tags = list(dict.fromkeys(tags))
+        with self.lock:
+            current = self.issues.get(key, {"revision": 0, "tags": [], "note": ""})
+            if current["revision"] != revision:
+                return 409, {"id": key, **current}
+            if tags == current["tags"] and note == current["note"]:
+                return 200, {"id": key, **current}
+            record = {"revision": revision + 1, "tags": tags, "note": note}
+            updates = {**self.issues, key: record}
+            temp = self.filename.with_suffix(".tmp")
+            with temp.open("w", encoding="utf-8") as file:
+                json.dump(updates, file, ensure_ascii=False, indent=2)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temp, self.filename)
+            self.issues = updates
+            return 200, {"id": key, **record}
+
+
+# //////////////////////////////////////////////////////////////////////#
+
+
+class handler(BaseHTTPRequestHandler):
+    def local(self):
+        port = self.server.server_port
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        host = self.headers.get("Host", "").lower()
+        origin = self.headers.get("Origin")
+        if host not in hosts or origin and origin != "http://" + host:
+            self.reply(403, {"error": "Open the review on localhost"})
+            return False
+        return True
+
+    def reply(self, status, body):
+        encoded = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(encoded)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(encoded)
+
+    def do_PUT(self):
+        if not self.local():
+            return
+        if urlsplit(self.path).path != "/api/issues":
+            return self.reply(404, {"error": "Unknown route"})
+        if self.headers.get_content_type() != "application/json":
+            return self.reply(415, {"error": "Send a JSON issue record"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 100000:
+                return self.reply(413, {"error": "Invalid request size"})
+            payload = json.loads(self.rfile.read(length))
+            status, result = self.server.records.update(payload)
+        except (ValueError, KeyError, TypeError) as error:
+            return self.reply(400, {"error": str(error)})
+        except OSError:
+            return self.reply(500, {"error": "Could not write the issue file"})
+        self.reply(status, result)
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        if not self.local():
+            return
+        path = unquote(urlsplit(self.path).path).strip("/")
+        if path == "api/issues":
+            return self.reply(200, {"issues": self.server.records.issues})
+        if not path:
+            path = "index.html"
+        prefix, _, name = path.partition("/")
+        if prefix == "data":
+            base = data
+        elif prefix == "atlas":
+            base = atlas
+        elif prefix == "img2gd" and name in scripts:
+            base = img2gd
+        elif Path(path).suffix in {".html", ".js", ".css", ".svg", ".png", ".woff2", ".ico"}:
+            base, name = here, path
+        else:
+            return self.reply(404, {"error": "File unavailable"})
+        file = (base / name).resolve()
+        if not file.is_relative_to(base.resolve()) or not file.is_file():
+            return self.reply(404, {"error": "File unavailable"})
+        with file.open("rb") as source:
+            self.send_response(200)
+            mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(os.fstat(source.fileno()).st_size))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            if self.command != "HEAD":
+                try:
+                    shutil.copyfileobj(source, self.wfile)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                    pass
+
+    def log_message(self, format, *args):
+        pass
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=4178)
+    args = parser.parse_args()
+    with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
+        server.records = store(private / "issues.json", prepare())
+        print(f"Texture review at http://127.0.0.1:{server.server_port}/", flush=True)
+        server.serve_forever()

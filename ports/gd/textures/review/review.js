@@ -1,0 +1,242 @@
+import {createrenderer} from "./render.js"
+import {reviews} from "./issues.js"
+
+const $ = name => document.querySelector("." + name)
+let panx = 0, pany = 0, drag
+const tags = ["Low detail","Corrupted","Redundant frame","Shadow","Other"]
+const names = {char_animations:"Om Nom",char_animations2:"Om Nom 2",char_animations3:"Om Nom 3",
+  menu_extra_buttons:"Menu icons and flags",obj_star_idle:"Star",obj_bubble:"Bubble"}
+const countries = ["Russia","Germany","France","United States","Japan","China","South Korea","Spain","Brazil","Italy","Netherlands","United Nations"]
+const country = f => f.name === "menu_extra_buttons" ? countries[f.index-4] || "" : ""
+const format = n => n.toLocaleString()
+const title = name => names[name] || name.split("/").pop().replaceAll("_"," ").replace(/^./,c => c.toUpperCase())
+const pressed = (button,value) => button.setAttribute("aria-pressed",String(value))
+const cache = new Map()
+let frames = [], visible = [], selected, feedback, renderer, catalog, mode = false, flagged = false
+let enginepromise
+let generation = 0, playing = false, timer, lastdraw
+const button = (text, cls, fn) => {
+  const element = document.createElement("button")
+  element.className = cls; element.textContent = text; element.onclick = fn
+  return element
+}
+async function json(url) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error("Could not load " + url)
+  return response.json()
+}
+function cached(path, loader) {
+  if (!cache.has(path)) {
+    const promise = loader(path).catch(error => {cache.delete(path); throw error})
+    cache.set(path,promise)
+    if (cache.size > 28) cache.delete(cache.keys().next().value)
+  }
+  return cache.get(path)
+}
+function picture(path) {
+  return cached(path,async url => {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error("Could not load " + url)
+    return createImageBitmap(await response.blob())
+  })
+}
+function halt() {
+  playing = false
+  clearTimeout(timer)
+  $("play").textContent = "Play"
+}
+function library() {
+  const term = $("search").querySelector("input").value.trim().toLowerCase()
+  visible = frames.filter(f => (!flagged || feedback.active(f.id)) &&
+    (f.id + " " + title(f.name) + " " + country(f) + " " + (f.index ?? "")).toLowerCase().includes(term))
+  const sheets = new Map()
+  for (const f of visible) {
+    if (!sheets.has(f.name)) sheets.set(f.name,[])
+    sheets.get(f.name).push(f)
+  }
+  const nav = $("sheets")
+  nav.replaceChildren()
+  for (const [name,items] of sheets) {
+    const row = button("","sheet",() => select(items[0]))
+    row.setAttribute("aria-current",String(selected?.name === name))
+    row.title = name
+    const thumb = document.createElement("img")
+    thumb.className = "thumb"; thumb.src = "/data/" + items[0].source; thumb.loading = "lazy"; thumb.alt = ""
+    const label = document.createElement("span")
+    label.className = "sheetname"; label.textContent = title(name)
+    const count = document.createElement("span")
+    count.className = "sheetcount"; count.textContent = items.length
+    row.append(thumb,label,count); nav.append(row)
+  }
+  $("collectioncount").textContent = format(visible.length) + " frames"
+  $("flagcount").textContent = feedback.flagged().length
+  pressed($("all"),!flagged); pressed($("flagged"),flagged)
+}
+function filter() {
+  halt(); library()
+  select(visible.find(f => f.id === selected?.id) || visible[0])
+}
+function paintfeedback() {
+  if (!selected) return
+  const item = feedback.get(selected.id)
+  for (const el of $("tags").children) pressed(el,item.tags.includes(el.textContent))
+  if ($("note").value !== item.note) $("note").value = item.note
+  const status = feedback.status(selected.id)
+  $("savestate").textContent = status
+  $("retry").hidden = !/^(Save failed|Changed in another)/.test(status)
+  $("remote").hidden = !status.startsWith("Changed in another")
+  $("retry").textContent = $("remote").hidden ? "Retry save" : "Keep my edits"
+}
+function report(error) {
+  $("empty").hidden = false
+  $("empty").textContent = error.message || String(error)
+}
+function paint() {
+  if (!lastdraw || !renderer) return
+  const {frame,station,image,changes} = lastdraw
+  const zoom = $("zoom").value
+  const bounds = $("source").getBoundingClientRect()
+  const limitx = Math.max(0,(Number(zoom) * frame.width - bounds.width) / 2)
+  const limity = Math.max(0,(Number(zoom) * frame.height - bounds.height) / 2)
+  panx = zoom === "fit" ? 0 : Math.max(-limitx,Math.min(limitx,panx))
+  pany = zoom === "fit" ? 0 : Math.max(-limity,Math.min(limity,pany))
+  const options = {zoom:zoom === "fit" ? zoom : Number(zoom),padding:20,panx,pany}
+  $("comparison").classList.toggle("pannable",zoom !== "fit" && (limitx>0 || limity>0))
+  renderer.drawsource($("source"),frame,image,options)
+  renderer.draw($("output"),frame,station,{...options,changed:changes})
+}
+async function preview() {
+  const tick = ++generation, frame = selected
+  lastdraw = null
+  for (const side of ["source","output"]) {const c = $(side); c.width = c.width}
+  if (!frame) return
+  const changes = mode && !!frame.previous
+  $("dimensions").textContent = frame.width + " × " + frame.height + " px"
+  $("objectcount").textContent = ""
+  $("framedetails").textContent = "Loading preview..."
+  try {
+    const [station,image,engine] = await Promise.all([cached("/data/stations/" + frame.station + ".json",json),
+      picture("/data/" + (changes ? frame.delta : frame.source)),enginepromise])
+    if (tick !== generation) return
+    renderer = engine
+    lastdraw = {frame,station,image,changes}
+    paint()
+    const added = frame.added.reduce((sum,id) => sum + station.layers[id].length,0)
+    $("objectcount").textContent = format(changes ? added : frame.objects) + " objects"
+    $("framedetails").textContent = changes ?
+      format(frame.changedpixels) + " changed source pixels · " + format(frame.removedpixels) + " removed · " +
+      format(frame.redundantpixels) + " unchanged pixels in newly enabled layers" :
+      frame.copies + (frame.copies === 1 ? " copy" : " copies") + " in the level · " +
+      format(frame.objects * frame.copies) + " active art objects across copies"
+    if (playing) {clearTimeout(timer); timer = setTimeout(advance,175)}
+  } catch (error) {
+    if (tick === generation) {halt(); $("framedetails").textContent = error.message}
+  }
+}
+function select(frame,autoplay=false) {
+  if (!autoplay) halt()
+  if (selected?.station !== frame?.station) {panx = 0; pany = 0}
+  selected = frame
+  $("inspector").hidden = !frame
+  $("empty").hidden = !!frame
+  if (!frame) {
+    ++generation; lastdraw = null
+    $("empty").textContent = flagged ? "No flagged frames match this filter." : "No matching textures."
+    return
+  }
+  if (!autoplay) history.replaceState(null,"","#" + encodeURIComponent(frame.id))
+  for (const row of $("sheets").children) row.setAttribute("aria-current",String(row.title === frame.name))
+  const same = visible.filter(f => f.name === frame.name)
+  const picker = $("framepick")
+  picker.replaceChildren(...same.map(f => new Option(f.index == null ? "Single image" : "Frame " + f.index + (country(f) ? " · " + country(f) : ""),f.id)))
+  picker.value = frame.id
+  $("assetpath").textContent = frame.name
+  document.querySelector("h1").textContent = title(frame.name)
+  const at = visible.indexOf(frame)
+  $("prev").disabled = at <= 0; $("next").disabled = at < 0 || at === visible.length - 1
+  $("play").hidden = same.filter(f => f.station === frame.station).length < 2 || !frame.animated
+  $("delta").disabled = !frame.previous
+  pressed($("delta"),mode && !!frame.previous); pressed($("full"),!mode || !frame.previous)
+  paintfeedback(); void preview()
+}
+function advance() {
+  const strip = visible.filter(f => f.station === selected.station)
+  if (strip.length < 2) {halt(); return}
+  select(strip[(strip.indexOf(selected)+1)%strip.length],true)
+}
+function step(direction) {
+  const next = visible[visible.indexOf(selected)+direction]
+  if (next) select(next)
+}
+function bind() {
+  $("search").querySelector("input").oninput = filter
+  $("all").onclick = () => {flagged=false; filter()}
+  $("flagged").onclick = () => {flagged=true; filter()}
+  $("prev").onclick = () => step(-1); $("next").onclick = () => step(1)
+  $("framepick").onchange = e => select(visible.find(f => f.id === e.target.value))
+  $("zoom").onchange = () => {panx=0; pany=0; paint()}
+  for (const canvas of [$("source"),$("output")]) {
+    canvas.onpointerdown = event => {
+      if (!$("comparison").classList.contains("pannable") || event.button !== 0) return
+      halt()
+      drag = {x:event.clientX,y:event.clientY,panx,pany}
+      canvas.setPointerCapture(event.pointerId)
+    }
+    canvas.onpointermove = event => {
+      if (!drag || !canvas.hasPointerCapture(event.pointerId)) return
+      panx = drag.panx + event.clientX - drag.x
+      pany = drag.pany + event.clientY - drag.y
+      paint()
+    }
+    canvas.onlostpointercapture = () => {drag = null}
+  }
+  for (const [cls,changed] of [["full",false],["delta",true]]) $(cls).onclick = () => {
+    mode = changed; select(selected)
+  }
+  $("play").onclick = () => {
+    if (playing) halt()
+    else {playing = true; $("play").textContent = "Pause"; advance()}
+  }
+  for (const tag of tags) $("tags").append(button(tag,"issue",() => {
+    halt()
+    const existing = feedback.get(selected.id).tags
+    feedback.update(selected.id,{tags:existing.includes(tag) ? existing.filter(t => t !== tag) : [...existing,tag]})
+  }))
+  $("note").onfocus = halt
+  $("note").oninput = event => feedback.update(selected.id,{note:event.target.value},350)
+  $("retry").onclick = () => feedback.resolve(selected.id,true)
+  $("remote").onclick = () => feedback.resolve(selected.id,false)
+  $("export").onclick = () => {
+    const issues = feedback.flagged().map(id => {
+      const {tags,note} = feedback.get(id)
+      return {id,tags,note}
+    })
+    const url = URL.createObjectURL(new Blob([JSON.stringify({level:catalog.level,revision:catalog.revision,issues},null,2)],{type:"application/json"}))
+    const link = document.createElement("a")
+    link.href = url; link.download = "cardboard-issues.json"; link.click()
+    setTimeout(() => URL.revokeObjectURL(url),1000)
+  }
+  document.addEventListener("keydown",e => {
+    if (e.altKey || e.metaKey || e.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
+    if (["ArrowLeft","ArrowRight"].includes(e.key)) {e.preventDefault(); step(e.key === "ArrowRight" ? 1 : -1)}
+  })
+  new ResizeObserver(paint).observe($("stage"))
+}
+async function start() {
+  const [data,records] = await Promise.all([json("/data/index.json"),json("/api/issues")])
+  catalog = data
+  enginepromise = createrenderer("/atlas/")
+  frames = catalog.frames
+  const first = frames.find(f => f.name === "char_animations") || frames[0]
+  $("brandmark").src = "/data/" + first.source
+  frames = [...frames].sort((a,b) => Number(b.name === first.name)-Number(a.name === first.name))
+  feedback = reviews(records.issues,() => {
+    paintfeedback()
+    $("flagcount").textContent = feedback.flagged().length
+    if (flagged && selected && !feedback.active(selected.id) && !feedback.dirty()) filter()
+  })
+  bind(); library()
+  select(frames.find(f => encodeURIComponent(f.id) === location.hash.slice(1)) || first)
+}
+start().catch(report)
+

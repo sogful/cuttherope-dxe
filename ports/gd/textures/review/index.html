@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Texture review · Cardboard Box</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/review.css">
+</head>
+<body>
+<header class="mast">
+  <div class="brand"><img class="brandmark" alt=""><strong>Texture review</strong></div>
+  <div class="project">Cut the Rope <span>/</span> Cardboard Box</div>
+  <button class="export">Export issues</button>
+</header>
+<main class="workspace">
+  <aside class="library">
+    <div class="railhead"><h2>Library</h2><span class="collectioncount"></span></div>
+    <label class="search"><span>Search textures</span><input type="search" placeholder="Search textures" autocomplete="off"></label>
+    <div class="filters"><button class="all" aria-pressed="true">All textures</button><button class="flagged" aria-pressed="false">Flagged <span class="flagcount">0</span></button></div>
+    <nav class="sheets" aria-description="Texture sheets"></nav>
+  </aside>
+  <section class="inspector" hidden>
+    <div class="titlebar"><div><div class="assetpath"></div><h1></h1></div>
+      <div class="navigation"><button class="prev" title="Previous frame (left arrow)">Previous</button><select class="framepick" title="Select frame"></select><button class="next" title="Next frame (right arrow)">Next</button></div>
+    </div>
+    <div class="toolstrip"><div class="modes"><button class="full" aria-pressed="true">Full frame</button><button class="delta" aria-pressed="false">Changed parts</button></div>
+      <div class="displaytools"><button class="play" hidden>Play</button><label>Zoom <select class="zoom"><option value="fit">Fit</option><option value="1">1:1</option><option value="2">2:1</option><option value="4">4:1</option></select></label></div></div>
+    <div class="comparison">
+      <figure><figcaption><strong>Source sprite</strong><span class="dimensions"></span></figcaption><div class="stage"><canvas class="source"></canvas></div></figure>
+      <figure><figcaption><strong>GD objects</strong><span class="objectcount"></span></figcaption><div class="stage"><canvas class="output"></canvas></div></figure>
+    </div>
+    <div class="framedetails"></div>
+    <section class="feedback"><div class="feedbackhead"><h2>Frame issues</h2><span class="savestate" role="status"></span></div>
+      <div class="tags"></div><label class="notelabel">Review note<textarea class="note" maxlength="4000" placeholder="Describe what needs fixing..." rows="2"></textarea></label>
+      <button class="retry" hidden>Retry save</button><button class="remote" hidden>Load saved review</button>
+    </section>
+  </section>
+  <p class="empty" role="status">Loading texture library...</p>
+</main>
+<script src="/img2gd/atlas.js"></script>
+<script src="/img2gd/render/canvas.js"></script>
+<script src="/img2gd/render/webgl.js"></script>
+<script type="module" src="/review.js"></script>
+</body></html>
