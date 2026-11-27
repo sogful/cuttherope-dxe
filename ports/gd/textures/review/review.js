@@ -12,7 +12,7 @@ const format = n => n.toLocaleString()
 const title = name => names[name] || name.split("/").pop().replaceAll("_"," ").replace(/^./,c => c.toUpperCase())
 const pressed = (button,value) => button.setAttribute("aria-pressed",String(value))
 const cache = new Map()
-let frames = [], visible = [], selected, feedback, renderer, catalog, mode = false, scope = "all"
+let frames = [], visible = [], selected, feedback, renderer, catalog, mode = false, scope = "untagged"
 let enginepromise
 let generation = 0, playing = false, timer, lastdraw
 const button = (text, cls, fn) => {
@@ -45,16 +45,15 @@ function halt() {
   clearTimeout(timer)
   window.setgoldtext($("play").querySelector("gold"),"Play")
 }
-const filters = {all:"all",flagged:"flagged",onlyperfect:"perfect",onlyrecheck:"recheck"}
-const counts = {flagged:"flagcount",perfect:"perfectcount",recheck:"recheckcount"}
+const filters = {untagged:"untagged",flagged:"flagged",onlyperfect:"perfect",onlyrecheck:"recheck"}
+const counts = {untagged:"untaggedcount",flagged:"flagcount",perfect:"perfectcount",recheck:"recheckcount"}
 function matches(id) {
-  return scope === "all" || feedback.verdict(id) === scope
+  return (feedback.verdict(id) || "untagged") === scope
 }
 function countreviews() {
-  const totals = {flagged:0,perfect:0,recheck:0}
+  const totals = {untagged:0,flagged:0,perfect:0,recheck:0}
   for (const frame of frames) {
-    const value = feedback.verdict(frame.id)
-    if (value) totals[value]++
+    totals[feedback.verdict(frame.id) || "untagged"]++
   }
   for (const [state,cls] of Object.entries(counts)) $(cls).textContent = format(totals[state])
 }
@@ -128,8 +127,12 @@ async function preview() {
   if (!frame) return
   const changes = mode && !!frame.previous
   $("dimensions").textContent = frame.width + " × " + frame.height + " px"
-  $("objectcount").textContent = ""
-  $("framedetails").textContent = "Loading preview..."
+  $("objectcount").textContent = changes ? "" : format(frame.objects) + " objects"
+  const details = changes ?
+    format(frame.changedpixels) + " changed source pixels · " + format(frame.removedpixels) + " removed · " +
+    format(frame.redundantpixels) + " unchanged pixels in newly enabled layers" :
+    frame.copies > 1 ? frame.copies + " copies · " + format(frame.objects * frame.copies) + " objects total" : ""
+  $("framedetails").textContent = [details,frame.reusedfrom != null ? "Uses frame " + frame.reusedfrom : ""].filter(Boolean).join(" · ")
   try {
     const [station,image,engine] = await Promise.all([cached("/data/" + (frame.geometry || "stations/" + frame.station + ".json"),json),
       picture("/data/" + (changes ? frame.delta : frame.source)),enginepromise])
@@ -139,14 +142,6 @@ async function preview() {
     paint()
     const added = frame.added.reduce((sum,id) => sum + station.layers[id].length,0)
     $("objectcount").textContent = format(changes ? added : frame.objects) + " objects"
-    $("framedetails").textContent = changes ?
-      format(frame.changedpixels) + " changed source pixels · " + format(frame.removedpixels) + " removed · " +
-      format(frame.redundantpixels) + " unchanged pixels in newly enabled layers" :
-      frame.copies > 1 ? frame.copies + " copies · " + format(frame.objects * frame.copies) + " objects total" : ""
-    if (frame.reusedfrom != null) {
-      const details = $("framedetails")
-      details.textContent = [details.textContent,"Uses frame " + frame.reusedfrom].filter(Boolean).join(" · ")
-    }
     if (playing) {clearTimeout(timer); timer = setTimeout(advance,175)}
   } catch (error) {
     if (tick === generation) {halt(); $("framedetails").textContent = error.message}
@@ -226,6 +221,9 @@ function bind() {
     halt()
     feedback.toggleissue(selected.id,tag)
   }))
+  $("note").onblur = () => {
+    if (selected && !matches(selected.id) && !feedback.dirty()) filter()
+  }
   $("note").onfocus = halt
   $("note").oninput = event => feedback.update(selected.id,{note:event.target.value},350)
   $("retry").onclick = () => feedback.resolve(selected.id,true)
@@ -253,10 +251,16 @@ async function start() {
   feedback = reviews(records.issues,() => {
     paintfeedback()
     countreviews()
-    if (selected && !matches(selected.id) && !feedback.dirty()) filter()
+    if (!feedback.dirty() && document.activeElement !== $("note")) {
+      const at = Math.max(0,visible.indexOf(selected))
+      library()
+      if (selected && !matches(selected.id)) select(visible[Math.min(at,visible.length - 1)])
+    }
   })
+  const linked = frames.find(f => encodeURIComponent(f.id) === location.hash.slice(1))
+  if (linked) scope = feedback.verdict(linked.id) || "untagged"
   bind(); library()
-  select(frames.find(f => encodeURIComponent(f.id) === location.hash.slice(1)) || first)
+  select(linked || visible[0])
 }
 start().catch(report)
 
