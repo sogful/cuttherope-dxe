@@ -143,6 +143,10 @@ async function preview() {
       format(frame.changedpixels) + " changed source pixels · " + format(frame.removedpixels) + " removed · " +
       format(frame.redundantpixels) + " unchanged pixels in newly enabled layers" :
       frame.copies > 1 ? frame.copies + " copies · " + format(frame.objects * frame.copies) + " objects total" : ""
+    if (frame.reusedfrom != null) {
+      const details = $("framedetails")
+      details.textContent = [details.textContent,"Uses frame " + frame.reusedfrom].filter(Boolean).join(" · ")
+    }
     if (playing) {clearTimeout(timer); timer = setTimeout(advance,175)}
   } catch (error) {
     if (tick === generation) {halt(); $("framedetails").textContent = error.message}

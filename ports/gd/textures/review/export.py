@@ -16,7 +16,7 @@ from PIL import Image
 textures = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(textures))
 
-from animation import stations
+from animation import holds, playbackstation, stations
 from build import frames, images
 from layout import copies, scale
 
@@ -107,7 +107,7 @@ def origins(sprite, entries, atlas):
     return [(x - left, y - top) for x, y in offsets]
 
 
-def sources(sprite, entries, atlas, slot, layers, count, layerobjects, output):
+def sources(sprite, entries, atlas, slot, layers, count, layerobjects, output, reuses):
     states = sprite.states if len(sprite.states) > 1 else sprite.states * len(sprite.indices)
     prev = None
     previousid = None
@@ -153,6 +153,7 @@ def sources(sprite, entries, atlas, slot, layers, count, layerobjects, output):
             "source": filename,
             "delta": delta,
             "previous": previousid,
+            "reusedfrom": reuses.get(index),
             "animated": len(sprite.states) > 1,
             "layers": active,
             "shared": [g for g in active if g in old],
@@ -176,7 +177,8 @@ def export(level, output):
     root = output
     version = info["revision"]
     output = root / version
-    labeliter, groupiter = iter(labels), iter(groups)
+    labeliter, grouporder = iter(labels), list(groups)
+    cursor = 0
     (output / "stations").mkdir(parents=True, exist_ok=True)
     catalog = []
     slot = 0
@@ -195,22 +197,51 @@ def export(level, output):
             factor = scale(name, sprite.indices[0])
             count = max(copies(name, i) for i in sprite.indices)
             left, top = cx - sprite.width * factor / 2, cy + 12 + sprite.height * factor
+            playback = playbackstation(sprite)
+            reuses = {}
+            if playback is not sprite:
+                first = grouporder[cursor]
+                used = {i for state in playback.states for i in state}
+                expected = {
+                    first + copy * len(sprite.layers) + i
+                    for copy in range(count)
+                    for i in range(len(sprite.layers))
+                }
+                removed = {
+                    first + copy * len(sprite.layers) + i
+                    for copy in range(count)
+                    for i in range(len(sprite.layers))
+                    if i not in used
+                }
+                present = expected.intersection(groups)
+                if present == expected - removed:
+                    sprite = playback
+                    reuses = holds[sprite.name]
+                elif present != expected:
+                    raise ValueError(f"Incomplete artwork groups for {label}")
+            used = {i for state in sprite.states for i in state}
             layerobjects = {}
-            for _ in sprite.layers:
-                group = next(groupiter)
+            layergroups = {}
+            for i in range(len(sprite.layers)):
+                if i not in used:
+                    continue
+                group = grouporder[cursor]
+                cursor += 1
+                layergroups[i] = group
                 layerobjects[group] = [
                     packedobject(serial, row, colors, moves, left, top, factor) for serial, row in groups[group]
                 ]
                 for _ in range(count - 1):
-                    other = next(groupiter)
+                    other = grouporder[cursor]
+                    cursor += 1
                     if len(groups[other]) != len(groups[group]):
                         raise ValueError(f"Unequal object count in copies of {label}")
             catalog.extend(
-                sources(sprite, originals, atlas, slot, list(layerobjects), count, layerobjects, output)
+                sources(sprite, originals, atlas, slot, layergroups, count, layerobjects, output, reuses)
             )
             jsonfile(output / "stations" / f"{slot}.json", {"layers": layerobjects})
             slot += 1
-    if next(labeliter, None) is not None or next(groupiter, None) is not None:
+    if next(labeliter, None) is not None or cursor != len(grouporder):
         raise ValueError("Gallery contains unassigned stations or object groups")
     for frame in catalog:
         frame["source"] = version + "/" + frame["source"]
