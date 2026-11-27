@@ -107,8 +107,9 @@ export async function createrenderer(base = "/atlas/") {
       const [id,x,y,sx,sy,angle,flipx,flipy,red,green,blue,alpha] = row
       const asset = assetfor(id, alpha)
       if (i && (rows[i-1][12] !== row[12] || rows[i-1][13] !== row[13])) rank++
-      const width = asset.naturalwidth * sx * (flipx ? -1 : 1)
-      const height = asset.naturalheight * sy * (flipy ? -1 : 1)
+      const calibration = id === 495 ? 38.4 / 40 : 1
+      const width = asset.naturalwidth * sx * calibration * (flipx ? -1 : 1)
+      const height = asset.naturalheight * sy * calibration * (flipy ? -1 : 1)
       const radians = angle * Math.PI / 180
       const cos = Math.cos(radians)
       const sin = Math.sin(radians)
