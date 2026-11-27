@@ -14,7 +14,7 @@ def encode(text):
 
 
 def pack(data):
-    return base64.urlsafe_b64encode(gzip.compress(data,compresslevel=3,mtime=0)).decode()
+    return base64.urlsafe_b64encode(gzip.compress(data,compresslevel=6,mtime=0)).decode()
 
 
 def serialize(fields):

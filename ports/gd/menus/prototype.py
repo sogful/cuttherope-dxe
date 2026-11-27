@@ -16,6 +16,11 @@ flags = {"ru":4,"de":5,"fr":6,"en":7,"ja":8,"zh":9,"ko":10,"es":11,"pt_br":12,"i
 originx = 15
 originy = -136
 statepark = 1200
+windows_art_scale = 569 / 2560
+ink = "34231b"
+paper = "efd2a4"
+edge = "9b623e"
+cream = "fff4da"
 swatches = ("e54456","fd8457","fbd55c","61d781","41b8e1","4e72bf","8a66c8")
 english = {
     "play":"play","settings":"settings","language":"language","back":"back","pause":"pause",
@@ -49,6 +54,7 @@ class demo:
         self.locales = list(self.languages)
         assert self.locales[0]=="en"
         self.park = {scene:3500+i*640 for i,scene in enumerate(screens)}
+        self.park["backdrop"] = 10400
         self.langpark = {code:12000+i*690 for i,code in enumerate(self.locales)}
         self.hitboxes = {scene:[] for scene in screens}
         self.g.item("scene")
@@ -62,16 +68,17 @@ class demo:
 
     def panel(self,scene,x=280,y=232,w=480,h=225):
         park = self.park[scene]
-        group = self.viewgroup(scene)
-        for width,height,color,z in ((1800,625,"142a32",1),(w,h,"34676a",3),(w-3,h-3,"193d47",3)):
-            self.g.rect(x,y+park,width,height,self.g.tint(color),(group,),z)
-        self.g.rect(x,y+h/2-3+park,w-4,4,self.g.tint("63c8b6"),(group,),3,1)
+        groups = (self.viewgroup(scene),)
+        self.g.rect(x+2,y-4+park,w+2,h+2,self.g.tint("4c291d",.28),groups,1)
+        self.g.rect(x,y+park,w,h,self.g.tint(edge),groups,1,1)
+        self.g.rect(x,y+park,w-3,h-3,self.g.tint(paper,.94),groups,1,2)
+        self.g.rect(x,y+h/2-3+park,w-4,2,self.g.tint("fcdfb2"),groups,1,3)
 
     def line(self,scene,y,x=280,w=426):
-        self.g.rect(x,y+self.park[scene],w,1,self.g.tint("38666c"),(self.viewgroup(scene),),3,2)
+        self.g.rect(x,y+self.park[scene],w,1,self.g.tint(edge,.62),(self.viewgroup(scene),),3,2)
 
-    def label(self,scene,text,x,y,size=11,width=220,locale=True,extra=()):
-        foreground = self.g.tint("f4f8ec")
+    def label(self,scene,text,x,y,size=11,width=220,locale=True,extra=(),color=ink):
+        foreground = self.g.tint(color)
         level = self.viewgroup(scene)
         marks = tuple(self.g.group(group) for group in extra)
         if not locale or self.textrows is None:
@@ -100,28 +107,46 @@ class demo:
             for row in base:
                 obj,cx,cy,sx,sy,angle,fx,fy,r,g,b,alpha,_,rank,_ = row
                 hue,sat,value = colorsys.rgb_to_hsv(r/255,g/255,b/255)
+                orientation = {key:value for key,value in ((4,fx),(5,fy),(6,angle)) if value}
                 self.g.object(obj,left+cx*scale,top-cy*scale,{
-                    4:fx,5:fy,6:angle,21:alpha,24:z,25:order+rank,41:1,
-                    43:f"{hue*360:.5f}a{sat:.6f}a{value:.6f}a0a0",57:groups,64:1,67:1,
+                    **orientation,21:alpha,24:z,25:order+rank,41:1,
+                    43:f"{hue*360:.4f}a{sat:.5f}a{value:.5f}a0a0",57:groups,64:1,67:1,
                     96:1,108:linked,121:1,128:sx*scale,129:sy*scale,134:1,
                 })
 
-    def button(self,scene,text,x,y,w,h,action,localized=True,caption=True):
-        self.g.rect(x,y+self.park[scene],w,h,self.g.tint("78c5ae"),(self.viewgroup(scene),),5,1)
-        self.g.rect(x,y+self.park[scene],w-2,h-2,self.g.tint("275758"),(self.viewgroup(scene),),5,2)
+    def button(self,scene,text,x,y,w,h,action,localized=True,caption=True,art=None):
+        color = ink
+        tx = x
+        area = w-10
+        if art == "back":
+            self.sprite(scene,"menu_extra_buttons#0",x-w/2+13,y,24,24)
+            tx = x+10
+            area = w-28
+        elif art:
+            frame = self.catalog[art]
+            scale = min(w/frame["width"],h/frame["height"])
+            w = frame["width"]*scale
+            h = frame["height"]*scale
+            area = w-14
+            color = cream
+            self.sprite(scene,art,x,y,w,h)
+        else:
+            groups = (self.viewgroup(scene),)
+            self.g.rect(x,y+self.park[scene],w,h,self.g.tint(edge),groups,3,4)
+            self.g.rect(x,y+self.park[scene],w-2,h-2,self.g.tint("fae2bb"),groups,3,5)
         if caption:
-            self.label(scene,text,x,y,min(11,h*.33),w-7,localized)
+            self.label(scene,text,tx,y,min(11,h*.33),area,localized,color=color)
         self.hitboxes[scene].append((text,x-w/2,y-h/2,x+w/2,y+h/2,action))
 
     def heading(self,scene,text,back=None):
         self.label(scene,text,282,321,16,265)
         self.line(scene,300)
         if back:
-            self.button(scene,"back",109,320,64,25,back)
+            self.button(scene,"back",109,320,64,25,back,art="back")
 
-    def counter(self,scene,x,y,item,scale=.46):
+    def counter(self,scene,x,y,item,scale=.46,color=ink):
         self.g.object(1615,x,y+self.park[scene],{
-            80:self.g.item(item),21:self.g.tint("f4f8ec"),32:scale,24:7,25:92,57:self.viewgroup(scene),121:1,134:1,
+            80:self.g.item(item),21:self.g.tint(color),32:scale,24:7,25:92,57:self.viewgroup(scene),121:1,134:1,
         })
 
     def route(self,source,target,action=None):
@@ -135,12 +160,23 @@ class demo:
         self.g.assign(node,"scene",states[target])
         self.g.toggle(node,"art/"+target,True)
         self.g.move(node,"art/"+target,0,-self.park[target])
+        backdrop = "art/backdrop"
+        if target == "rainbow":
+            self.g.move(node,backdrop,0,self.park["backdrop"])
+            self.g.toggle(node,backdrop,False)
+        elif source == "rainbow":
+            self.g.toggle(node,backdrop,True)
+            self.g.move(node,backdrop,0,-self.park["backdrop"])
         return node
 
-    def star(self,scene,x,y,name,lit,size=19):
-        groups = (self.viewgroup(scene),self.g.group(name)) if name else (self.viewgroup(scene),)
-        color = self.g.tint("ffd15b" if lit else "426b6e")
-        self.g.text("*",x,y+self.park[scene],size/29,color,groups,27 if lit else 26,z=7)
+    def tilestar(self,x,y,lit,group=None):
+        identities = (self.viewgroup("levels"),) if group is None else (self.viewgroup("levels"),group)
+        groups = ".".join(map(str,identities))
+        for row in self.levelstars[lit]:
+            self.g.objects.append({
+                **row, 2:row[2]+x, 3:row[3]+y+self.park["levels"],
+                24:7, 25:27, 57:groups, 121:1, 134:1,
+            })
 
     def markedstars(self,index):
         _,x1,y1,_,_,_ = self.hitboxes["levels"][index-1]
@@ -148,9 +184,9 @@ class demo:
         self.g.compare("results/mark level","level",index,event)
         for n in range(1,4):
             x = x1+34+(n-1)*9
-            self.star("levels",x,y1+9,None,False,13)
+            self.tilestar(x,y1+12,False)
             group = f"art/level {index:02} star {n}"
-            self.star("levels",x,y1+9+statepark,group,True,13)
+            self.tilestar(x,y1+12+statepark,True,self.g.group(group))
             self.g.toggle("boot/start",group,False)
             update = f"results/mark {index:02} star {n}"
             earned = f"level {index:02} star {n}"
@@ -160,27 +196,45 @@ class demo:
             self.g.move(update+" set",group,0,-statepark)
             self.g.toggle(update+" set",group,True)
 
+    def sleeve(self,scene,x,y,height):
+        sleeve = "menu_pack_selection#0"
+        scale = height/self.catalog[sleeve]["height"]
+        candy = 125*scale
+        self.sprite(scene,"menu_logo_new#0",x+2*scale,y-100.5*scale,candy,candy,z=3)
+        self.sprite(scene,sleeve,x,y,height,height)
+
     def drawhome(self):
         scene = "home"
-        self.panel(scene)
-        self.label(scene,"cardboard",280,311,30,390)
-        self.line(scene,277)
-        self.button(scene,"play",280,249,190,38,self.route(scene,"box"))
-        for label,x,target in (("settings",222,"settings"),("about",338,"about")):
+        self.panel(scene,y=230,w=470,h=212)
+        self.label(scene,"cardboard",202,293,24,243)
+        self.line(scene,273,x=202,w=198)
+        play = self.catalog["menu_buttons#0"]
+        self.button(scene,"play",202,243,play["width"]*windows_art_scale,play["height"]*windows_art_scale,
+                    self.route(scene,"box"),art="menu_buttons#0")
+        for label,x,target in (("settings",151,"settings"),("about",253,"about")):
             action = f"home/{label}"
             if target=="settings":
                 self.g.assign(action,"settings origin",states["home"])
-            self.button(scene,label,x,195,105,31,self.route(scene,target,action))
+            self.button(scene,label,x,185,98,35,self.route(scene,target,action),art="menu_buttons#3")
+        self.sleeve(scene,426,235,157)
 
     def drawbox(self):
         scene = "box"
         self.panel(scene)
         self.heading(scene,"cardboard",self.route(scene,"home"))
-        self.button(scene,"cardboard",280,220,232,137,self.route(scene,"levels"),caption=False)
-        self.sprite(scene,"bgr_01_cover#0",280,233,210,90)
-        self.label(scene,"levels",280,171,11,205)
+        self.button(scene,"cardboard",280,222,232,149,self.route(scene,"levels"),caption=False)
+        height = self.catalog["menu_pack_selection#0"]["height"] * windows_art_scale
+        self.sleeve(scene,280,236,height)
+        self.sprite(scene,"menu_buttons#0",280,166,160,34)
+        self.label(scene,"levels",280,166,10,125,color=cream)
 
     def drawlevels(self):
+        from .menutext import textrows
+
+        self.levelstars = {
+            lit:textrows("★",0,0,6,colour=self.g.tint(color))
+            for lit,color in ((False,"a36f4b"),(True,"e59518"))
+        }
         scene = "levels"
         self.panel(scene)
         for index in range(1,26):
@@ -189,7 +243,8 @@ class demo:
             self.g.assign(action,"level",index)
             xx,yy = 137+x*72,276-y*32
             self.button(scene,str(index),xx,yy,60,26,self.route(scene,"loading",action),False,caption=False)
-            self.label(scene,str(index),xx-17,yy,9,22,False)
+            self.sprite(scene,"menu_level_ui#0",xx-17,yy,25,25)
+            self.label(scene,str(index),xx-17,yy,9,22,False,color=cream)
         for i in range(25):
             self.markedstars(i+1)
         self.heading(scene,"levels",self.route(scene,"box"))
@@ -207,8 +262,12 @@ class demo:
             self.g.toggle(apply,show,True)
             self.g.toggle(apply,hide,False)
         self.g.toggle("boot/start",on,False)
-        self.label("settings",{"music":"musicon","sound":"sound"}[key],x,y+statepark,10,99,extra=(on,))
-        self.label("settings",{"music":"music","sound":"soundoff"}[key],x,y,10,99,extra=(off,))
+        icon = "menu_options_packed#3" if key=="music" else "menu_options_packed#2"
+        self.sprite("settings",icon,x-35,y,18,20)
+        self.sprite("settings","menu_options_packed#4",x-29,y-5,9,9,
+                    (self.g.group(off),),7,16)
+        self.label("settings",{"music":"musicon","sound":"sound"}[key],x+10,y+statepark,9,69,extra=(on,))
+        self.label("settings",{"music":"music","sound":"soundoff"}[key],x+10,y,9,69,extra=(off,))
 
     def drawsettings(self):
         scene = "settings"
@@ -216,7 +275,7 @@ class demo:
         self.heading(scene,"settings","settings/return")
         for source in ("home","pause"):
             self.g.compare("settings/return","settings origin",states[source],self.route(scene,source))
-        self.button(scene,"language",280,255,240,37,self.route(scene,"language"))
+        self.button(scene,"language",280,255,240,37,self.route(scene,"language"),art="menu_buttons#0")
         for key,x in (("music",217),("sound",343)):
             self.button(scene,key,x,190,106,33,f"settings/{key}",caption=False)
             self.audiotoggle(key,x,190)
@@ -232,7 +291,7 @@ class demo:
             self.button(scene,name,x,y,185,20,action,False,caption=False)
             icon=flags.get(code)
             if icon is not None:
-                self.sprite(scene,f"menu_extra_buttons#{icon}",x-70,y,19,14)
+                self.sprite(scene,f"menu_extra_buttons#{icon}",x-70,y,24,17)
             self.label(scene,name,x+9,y,8,138,False)
             if len(self.locales)>1:
                 self.changelanguage(code,action,x+83,y)
@@ -241,8 +300,8 @@ class demo:
         target = self.locales.index(code)
         dot = f"art/language tick {code}"
         tickoffset = 0 if code=="en" else statepark
-        self.g.rect(x,y+self.park["language"]+tickoffset,5,5,self.g.tint("ffd15b"),
-                    (self.viewgroup("language"),self.g.group(dot)),7,140)
+        self.sprite("language","menu_options_packed#7",x,y+tickoffset,13,13,
+                    (self.g.group(dot),),7,14)
         if code!="en":
             self.g.toggle("boot/start","locale/"+code,False)
             self.g.toggle("boot/start",dot,False)
@@ -266,19 +325,17 @@ class demo:
         scene = "about"
         self.panel(scene)
         self.heading(scene,"about",self.route(scene,"home"))
-        self.label(scene,"cardboard",280,241,19)
-        self.label(scene,"test",280,201,12)
-        self.label(scene,"Geometry Dash",280,165,10,180,False)
+        self.sprite(scene,"menu_pack_ui#9",280,245,145,74)
+        self.label(scene,"cardboard",280,239,17,235,color=cream)
+        self.label(scene,"Geometry Dash",280,171,12,180,False)
 
     def drawtest(self):
         self.panel("loading")
-        self.label("loading","loading",280,232,24)
-        self.panel("rainbow")
+        self.sprite("loading","menu_pack_ui#3",280,256,29,29)
+        self.label("loading","loading",280,209,18)
         for i,color in enumerate(swatches):
             self.g.rect(280,342-i*46+self.park["rainbow"],1800,47,
                         self.g.tint(color),(self.viewgroup("rainbow"),),2)
-        self.g.rect(280,219+self.park["rainbow"],314,126,self.g.tint("193d47"),
-                    (self.viewgroup("rainbow"),),3,6)
         self.label("rainbow","test",267,250,19)
         self.counter("rainbow",328,248,"level")
         for n in range(4):
@@ -288,38 +345,46 @@ class demo:
         self.button("rainbow","pause",213,192,104,29,self.route("rainbow","pause"))
         self.button("rainbow","finish",347,192,104,29,self.route("rainbow","results"))
         self.panel("pause")
+        self.sprite("pause","menu_pause#0",280,326,480,62,z=3)
         self.heading("pause","pause",self.route("pause","rainbow"))
-        self.button("pause","resume",280,253,190,34,self.route("pause","rainbow"))
-        self.button("pause","restart",215,203,101,31,self.route("pause","loading"))
+        self.button("pause","resume",280,253,190,34,self.route("pause","rainbow"),art="menu_buttons#0")
+        self.button("pause","restart",215,203,110,38,self.route("pause","loading"),art="menu_buttons#3")
         action = "pause/settings"
         self.g.assign(action,"settings origin",states["pause"])
-        self.button("pause","settings",345,203,101,31,self.route("pause","settings",action))
+        self.button("pause","settings",345,203,110,38,self.route("pause","settings",action),art="menu_buttons#3")
         self.button("pause","exit",280,155,105,27,self.route("pause","levels"))
 
     def drawresults(self):
         scene = "results"
         self.panel(scene)
         self.heading(scene,"complete",self.route(scene,"levels"))
+        self.sprite(scene,"menu_results#15",280,177,254,5)
         for n in range(1,4):
-            x = 280-24+(n-1)*24
-            self.star(scene,x,200,None,False,28)
+            x = 280+(n-2)*54
             group = f"art/results star {n}"
-            self.star(scene,x,200+statepark,group,True,28)
+            empty = f"art/results shadow {n}"
+            self.sprite(scene,"menu_results#14",x,214,210*windows_art_scale,203*windows_art_scale,(self.g.group(empty),),5)
+            self.sprite(scene,"menu_results#13",x,214+statepark,228*windows_art_scale,218*windows_art_scale,
+                        (self.g.group(group),),5)
             self.g.toggle("boot/start",group,False)
             shown = f"results star {n}"
             reset = f"results/park star {n}"
             self.g.compare("rainbow/open results",shown,1,reset)
             self.g.assign(reset,shown,0)
             self.g.move(reset,group,0,statepark)
+            self.g.move(reset,empty,0,-statepark)
             self.g.toggle(reset,group,False)
+            self.g.toggle(reset,empty,True)
             show = f"results/show star {n}"
             self.g.compare("results/mark level","stars",n-1,show,1)
             self.g.assign(show,shown,1)
             self.g.move(show,group,0,-statepark)
+            self.g.move(show,empty,0,statepark)
             self.g.toggle(show,group,True)
-        self.counter(scene,280,238,"level",.86)
-        self.button(scene,"restart",210,154,105,31,self.route(scene,"loading"))
-        self.button(scene,"next",350,154,105,31,"results/next")
+            self.g.toggle(show,empty,False)
+        self.counter(scene,280,266,"level",.86)
+        self.button(scene,"restart",210,154,108,33,self.route(scene,"loading"),art="menu_buttons#3")
+        self.button(scene,"next",350,154,108,33,"results/next",art="menu_buttons#3")
         self.g.compare("results/next","level",25,self.route(scene,"levels"))
         self.g.compare("results/next","level",25,"results/advance",2)
         self.g.trigger("results/advance",1817,{80:self.g.item("level"),77:1})
@@ -384,6 +449,10 @@ class demo:
         for scene in screens:
             self.g.toggle("boot/start","art/"+scene,scene=="home")
         self.g.move("boot/start","art/home",0,-self.park["home"])
+        self.sprite("backdrop","menu_bgr#0",284.5,206,571,322,z=-3)
+        self.sprite("backdrop","menu_bgr#1",284.5,92,571,206,z=-1)
+        self.g.toggle("boot/start","art/backdrop",True)
+        self.g.move("boot/start","art/backdrop",0,-self.park["backdrop"])
         self.drawhome()
         self.drawbox()
         self.drawlevels()
@@ -400,7 +469,7 @@ class demo:
                 self.g.spawn(node, f"{node.split('/')[0]}/loading timer")
         self.route("loading","rainbow")
         self.wirehitboxes()
-        scenery = {self.viewgroup(scene):i+1 for i,scene in enumerate(screens)}
+        scenery = {self.viewgroup(scene):i+1 for i,scene in enumerate((*screens,"backdrop"))}
         for row in self.g.objects:
             primary = int(str(row.get(57, "0")).split(".")[0])
             if primary in scenery:
