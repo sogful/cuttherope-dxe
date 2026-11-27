@@ -1,0 +1,24 @@
+{
+    "name": "ctrdxtiktok",
+    "version": "0.0.1",
+    "private": true,
+    "description": "Cut the Rope DX TikTok native runtime investigation",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "build": "node scripts/build.mjs",
+        "audit": "node scripts/audit.mjs",
+        "managedaudit": "node scripts/managedaudit.mjs",
+        "managedcheck": "node scripts/managedcheck.mjs",
+        "managedbundle": "node scripts/managedbundle.mjs",
+        "managedvmcheck": "node scripts/managedvmcheck.mjs",
+        "nativebuild": "node scripts/nativebuild.mjs",
+        "test": "node --test tests/*.test.cjs"
+    },
+    "devDependencies": {
+        "core-js-pure": "3.51.0",
+        "esbuild": "0.25.12",
+        "fflate": "0.8.2"
+    }
+}
