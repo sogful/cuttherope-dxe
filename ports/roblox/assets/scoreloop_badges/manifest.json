@@ -41,6 +41,62 @@
       "description": "Get three stars in all levels of Fabric Box",
       "icon": "assets/scoreloop_badges/fabric_box_perfect.png",
       "trigger": "all 25 levels in pack 2 have three stars"
+    },
+    {
+      "sourceawardid": "681520253",
+      "badgeid": "4362677522124882",
+      "title": "Foil Box Completed",
+      "description": "Complete the Foil Box",
+      "icon": "assets/scoreloop_badges/foil_box_completed.png",
+      "trigger": "all 25 levels in pack 3 have a saved result"
+    },
+    {
+      "sourceawardid": "1058324751",
+      "badgeid": "4059627468944030",
+      "title": "Foil Box Perfect",
+      "description": "Get three stars in all levels of Foil Box",
+      "icon": "assets/scoreloop_badges/foil_box_perfect.png",
+      "trigger": "all 25 levels in pack 3 have three stars"
+    },
+    {
+      "sourceawardid": "1515813296",
+      "badgeid": "236423346703681",
+      "title": "Magic Box Completed",
+      "description": "Complete the Magic Box",
+      "icon": "assets/scoreloop_badges/magic_box_completed.png",
+      "trigger": "all 25 levels in pack 4 have a saved result"
+    },
+    {
+      "sourceawardid": "1515793567",
+      "badgeid": "171143993690134",
+      "title": "Magic Box Perfect",
+      "description": "Get three stars in all levels of Magic Box",
+      "icon": "assets/scoreloop_badges/magic_box_perfect.png",
+      "trigger": "all 25 levels in pack 4 have three stars"
+    },
+    {
+      "sourceawardid": "1432721430",
+      "badgeid": "3228160815157419",
+      "title": "Valentine Box Completed",
+      "description": "Complete the Valentine Box",
+      "icon": "assets/scoreloop_badges/valentines_box_completed.png",
+      "trigger": "all 25 levels in pack 5 have a saved result"
+    },
+    {
+      "sourceawardid": "1432760157",
+      "badgeid": "3501001987401054",
+      "title": "Valentine Box Perfect",
+      "description": "Get three stars in all levels of Valentine Box",
+      "icon": "assets/scoreloop_badges/valentines_box_perfect.png",
+      "trigger": "all 25 levels in pack 5 have three stars"
+    },
+    {
+      "sourceawardid": "1991474812",
+      "badgeid": "3244824780262802",
+      "title": "Toy Box Completed",
+      "description": "Complete the Toy Box",
+      "icon": "assets/scoreloop_badges/toy_box_completed.png",
+      "trigger": "all 25 levels in pack 6 have a saved result"
     }
   ]
 }

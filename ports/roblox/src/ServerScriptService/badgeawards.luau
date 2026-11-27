@@ -17,7 +17,14 @@ local badges={
 	{id=3892968110522588,meets=function(profile) return complete(profile,1,false) end},
 	{id=159847930295192,meets=function(profile) return complete(profile,1,true) end},
 	{id=109472371184158,meets=function(profile) return complete(profile,2,false) end},
-	{id=287325360325760,meets=function(profile) return complete(profile,2,true) end}
+	{id=287325360325760,meets=function(profile) return complete(profile,2,true) end},
+	{id=4362677522124882,meets=function(profile) return complete(profile,3,false) end},
+	{id=4059627468944030,meets=function(profile) return complete(profile,3,true) end},
+	{id=236423346703681,meets=function(profile) return complete(profile,4,false) end},
+	{id=171143993690134,meets=function(profile) return complete(profile,4,true) end},
+	{id=3228160815157419,meets=function(profile) return complete(profile,5,false) end},
+	{id=3501001987401054,meets=function(profile) return complete(profile,5,true) end},
+	{id=3244824780262802,meets=function(profile) return complete(profile,6,false) end}
 }
 
 local function award(player,profile)
