@@ -28,6 +28,7 @@ import spikefit
 import tracing
 
 
+objectcap = 222000
 savecipher = bytes(value ^ 11 for value in range(256))
 
 
@@ -139,13 +140,13 @@ class traceplan:
         return output
 
 
-def candidates(root, frame, group, count, limit, rng, capacity=None, exclude=()):
+def candidates(root, frame, group, count, limit, rng, capacity=None, exclude=(), searchrounds=5):
     plans = sourceplans(root, frame["source"], group)
     seen = set(exclude)
     found = 0
     perplan = math.ceil(count/len(plans))
     single = len(plans) == 1 and plans[0].module is tracing
-    attempts = 1 if single else perplan*5
+    attempts = 1 if single else perplan*searchrounds
     streams = [iter(plan.module.presets(attempts, random.Random(rng.getrandbits(64)), plan.source)) for plan in plans]
     reserve = min(capacity, max(limit*2, limit+64)) if capacity is not None else limit
     with ThreadPoolExecutor(max_workers=len(plans)) as pool:
@@ -219,7 +220,7 @@ def replacelevel(old, frame, station, variant):
     output = [header]
     for i, row in enumerate(rows):
         output.extend(replacements.get(i, (row,)))
-    if len(output)-1 > 222000:
+    if len(output)-1 > objectcap:
         raise ValueError("This variation exceeds the 222,000 object limit")
     data.text = pack((";".join(output)+";").encode(), compression=3).decode()
     return pack(xml.tostring(doc, encoding="utf-8", xml_declaration=True), compression=1), len(output)-1, doc.find("dict")
@@ -301,16 +302,27 @@ class variations:
         station = json.loads((self.root / frame["geometry"]).read_bytes())["layers"]
         original = len(station[str(group)])
         fixed = frame["objects"] - original
-        capacity = original + (222000 - index["objectcount"]) // frame["copies"]
-        limit = min(capacity, max(256, 2*original, round(2*math.sqrt(frame["visiblepixels"]))))
+        capacity = original + (objectcap - index["objectcount"]) // frame["copies"]
+        target = max(256, 2*original, round(2*math.sqrt(frame["visiblepixels"])))
         results = []
         snapshots = prior[2].copy() if prior else {}
-        excluded = tuple(snapshots.values())
-        for _, label, layers, snapshot in candidates(self.root, frame, group, count, limit, random.Random(seed),
-                                                      capacity, excluded):
-            choice = str(len(snapshots)+1)
-            results.append({"id": choice, "label": label, "objects": fixed + len(layers[str(group)]), "layers": layers})
-            snapshots[choice] = snapshot
+        rng = random.Random(seed)
+        searches = [(min(capacity, target), capacity, 1 if capacity < target else 2),
+                    (target, max(capacity, target*2), 4)]
+        for limit, ceiling, rounds in searches:
+            missing = count - len(results)
+            if missing == 0:
+                break
+            if limit <= 0:
+                continue
+            for _, label, layers, snapshot in candidates(self.root, frame, group, missing, limit, rng,
+                                                          ceiling, tuple(snapshots.values()), rounds):
+                choice = str(len(snapshots)+1)
+                objects = fixed + len(layers[str(group)])
+                extra = (objects-frame["objects"])*frame["copies"]
+                results.append({"id": choice, "label": label, "objects": objects, "layers": layers,
+                                "extra": extra, "overbudget": max(0, index["objectcount"]+extra-objectcap)})
+                snapshots[choice] = snapshot
         batch = token or secrets.token_hex(12)
         size = sum(map(len, snapshots.values()))
         with self.lock:
@@ -339,6 +351,9 @@ class variations:
             if hashlib.sha256(old).hexdigest() != index["revision"]:
                 raise conflict("The gallery file changed. Reload its previews")
             station = json.loads((self.root / frame["geometry"]).read_bytes())
+            extra = sum(len(rows)-len(station["layers"][group]) for group, rows in layers.items())
+            if index["objectcount"] + extra*frame["copies"] > objectcap:
+                raise ValueError("This variation exceeds the 222,000 object limit")
             content, count, level = replacelevel(old, frame, station["layers"], layers)
             revision = hashlib.sha256(content).hexdigest()
             geometry = f"{revision}/stations/{frame['station']}.json"

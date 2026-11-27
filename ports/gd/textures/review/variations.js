@@ -27,6 +27,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
   const use = $("variantuse")
   const count = $("variantcount")
   const commit = $("variantcommit")
+  const copies = $("variantcopies")
   const tiles = new Map()
   let frame, revision, request, batch, active, applying = false
   let shortfall = ""
@@ -43,7 +44,9 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
     original.hidden = !ready
     original.disabled = !active || grid.inert
     commit.hidden = !ready
-    use.disabled = !active || grid.inert
+    use.disabled = !active || grid.inert || !!active.overbudget
+    copies.textContent = active?.overbudget ?
+      "free " + active.overbudget.toLocaleString() + " level objects to apply." : ""
   }
 
   function describe(message) {
@@ -128,9 +131,10 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
         const name = "Variation " + (index + 1)
         const tile = document.createElement("button")
         tile.className = "varianttile"
+        tile.classList.toggle("variantgrowth",entry.objects > selected.objects)
         tile.setAttribute("aria-pressed","false")
         const text = document.createElement("span")
-        text.textContent = entry.objects.toLocaleString() + " objects"
+        text.textContent = entry.objects.toLocaleString() + " objects" + (entry.overbudget ? " · over budget" : "")
         const heading = document.createElement("strong")
         heading.textContent = index === 0 ? "Closest match" : name
         entry.name = name
@@ -142,8 +146,6 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
       })
       grid.replaceChildren(items)
       grid.hidden = !tiles.size
-      const copies = selected.copies || 1
-      $("variantcopies").textContent = copies > 1 ? "Applies to all " + copies + " copies of this sprite." : "Replaces this sprite in the gallery."
       if (improved) choose(ranked[0])
       else {
         if (ranked.length) describe("The current sprite scored closest. Select a variation to compare.")
@@ -162,6 +164,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
 
   original.onclick = () => choose(undefined)
   use.onclick = async () => {
+    if (!active || active.overbudget || applying) return
     if (!canapply()) {
       status.textContent = "Wait for your review edits to save before using a variation."
       return
@@ -187,3 +190,4 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
   }
   return {setframe,active:() => panel.hidden ? undefined : active,busy:() => applying}
 }
+
