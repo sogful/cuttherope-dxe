@@ -1,0 +1,9 @@
+{
+  "geode": "6.0.0",
+  "gd": {"win": "2.2091"},
+  "id": "local.ctrprobe",
+  "name": "Fixture probe",
+  "version": "v1.0.0",
+  "developer": "local",
+  "description": "Local fixture diagnostics"
+}

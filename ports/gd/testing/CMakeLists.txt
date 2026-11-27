@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.21)
+project(ctrprobe LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(GEODE_DONT_INSTALL_MODS ON CACHE BOOL "Keep the diagnostic build local" FORCE)
+add_library(ctrprobe SHARED probe.cpp)
+add_subdirectory("$ENV{GEODE_SDK}" "${CMAKE_CURRENT_BINARY_DIR}/geode")
+setup_geode_mod(ctrprobe)

@@ -1,0 +1,337 @@
+#include <Geode/Geode.hpp>
+#include <Geode/modify/MenuLayer.hpp>
+#include <Geode/utils/Keyboard.hpp>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <windows.h>
+
+using namespace geode::prelude;
+namespace fs = std::filesystem;
+
+class probe : public CCObject
+{
+    fs::path folder;
+    std::ofstream trace;
+    int frames = 0;
+    std::chrono::steady_clock::time_point start;
+    static bool fixture(GJGameLevel *l)
+    {
+        return l && (l->m_levelName == "Swipe test" || l->m_levelName == "Checkpoint test" ||
+                     l->m_levelName == "Two rope test" || l->m_levelName == "One rope test");
+    }
+    static void fontsample(std::ostream &out)
+    {
+        auto editor = LevelEditorLayer::get();
+        if (!editor || !fixture(editor->m_level) || !editor->m_editorUI || !editor->m_objects)
+        {
+            out << "Open a test fixture in the editor";
+            return;
+        }
+        auto ui = editor->m_editorUI;
+        auto drawer = editor->m_objectLayer->getChildByID("alk.allium/brush-drawer");
+        auto finish = typeinfo_cast<CCMenuItem *>(ui->getChildByIDRecursive("alk.allium/finalize-button"));
+        if (!drawer || !finish || !finish->isEnabled())
+        {
+            out << "Select the Allium text brush";
+            return;
+        }
+        if (!typeinfo_cast<CCIMEDelegate *>(drawer))
+        {
+            out << "The active brush cannot receive text";
+            return;
+        }
+        auto size = CCDirector::get()->getWinSize();
+        CCTouch touch;
+        touch.setTouchInfo(0, size.width / 2, size.height / 2);
+        ui->ccTouchBegan(&touch, nullptr);
+        ui->ccTouchEnded(&touch, nullptr);
+        auto ime = CCIMEDispatcher::sharedDispatcher();
+        if (!ime->hasDelegate())
+        {
+            out << "Text input is inactive";
+            return;
+        }
+        constexpr char sample[] = "Box 108";
+        ime->dispatchInsertText(sample, sizeof(sample) - 1, enumKeyCodes::KEY_Unknown);
+        auto value = ime->getContentText();
+        if (!value || std::string_view(value) != sample)
+        {
+            out << "The text brush did not receive the sample";
+            return;
+        }
+        auto before = editor->m_objects->count();
+        finish->activate();
+        out << sample << " generated " << int(editor->m_objects->count()) - int(before) << " objects";
+    }
+    void tree(CCNode *node, std::string path, std::ostream &out, int depth, int &budget)
+    {
+        if (--budget < 0 || depth > 12 || !node->isVisible())
+            return;
+        auto item = typeinfo_cast<CCMenuItem *>(node);
+        auto label = typeinfo_cast<CCLabelBMFont *>(node);
+        if (item || label || !node->getID().empty() || depth < 3)
+        {
+            out << path << " " << node->getID() << (item ? " button " : " ");
+            if (label && label->getString())
+                out << label->getString();
+            out << "\n";
+        }
+        auto children = node->getChildren();
+        if (!children)
+            return;
+        for (unsigned i = 0; i < children->count(); ++i)
+            tree(static_cast<CCNode *>(children->objectAtIndex(i)), path + "/" + std::to_string(i), out, depth + 1,
+                 budget);
+    }
+    void counts(PlayLayer *play, std::ostream &out)
+    {
+        if (!play || !play->m_effectManager || !fixture(play->m_level))
+            return;
+        for (auto const &[id, value] : play->m_effectManager->m_itemCountMap)
+            if (id > 0 && id < 120)
+                out << " " << id << "=" << value;
+    }
+
+  public:
+    void startprobe()
+    {
+        wchar_t exe[32768]{};
+        GetModuleFileNameW(nullptr, exe, 32768);
+        fs::path path(exe);
+        if (path.filename() != L"ctrgeometrydash.exe" || path.parent_path().filename() != L"game")
+            return;
+        wchar_t desktopname[128]{};
+        DWORD bytes = 0;
+        if (!GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopname,
+                                       sizeof(desktopname), &bytes) ||
+            wcscmp(desktopname, L"ctrgeometrydash"))
+            return;
+        folder = path.parent_path() / "probe";
+        fs::create_directories(folder);
+        auto dir = CCDirector::get();
+        auto view = CCEGLView::sharedOpenGLView();
+        view->resizeWindow(800, 450);
+        view->setFrameSize(800, 450);
+        view->updateWindow(800, 450);
+        std::ofstream(folder / "ready.txt") << GetCurrentProcessId();
+        dir->setAnimationInterval(1.0 / 30);
+        dir->getScheduler()->scheduleSelector(schedule_selector(probe::step), this, 0, false);
+    }
+    void step(float dt)
+    {
+        auto dir = CCDirector::get();
+        auto scene = dir->getRunningScene();
+        if (!scene)
+            return;
+        auto play = PlayLayer::get();
+        if (trace && frames > 0)
+        {
+            trace << std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            counts(play, trace);
+            trace << "\n";
+            if (!--frames)
+                trace.close();
+        }
+        auto commandpath = folder / "command.txt";
+        if (!fs::exists(commandpath))
+            return;
+        std::string command;
+        {
+            std::ifstream in(commandpath);
+            std::getline(in, command);
+        }
+        fs::remove(commandpath);
+        std::ostringstream out;
+        if (command == "screen")
+        {
+            auto size = dir->getWinSize();
+            auto render = CCRenderTexture::create(int(size.width), int(size.height));
+            if (render)
+            {
+                render->beginWithClear(0, 0, 0, 1);
+                scene->visit();
+                render->end();
+                if (auto img = render->newCCImage())
+                {
+                    out << "saved " << img->saveToFile((folder / "screen.png").string().c_str());
+                    img->release();
+                }
+            }
+        }
+        else if (command == "fontsample")
+            fontsample(out);
+        else if (command == "tree")
+        {
+            int budget = 1600;
+            tree(scene, "", out, 0, budget);
+        }
+        else if (command.rfind("click ", 0) == 0)
+        {
+            CCNode *node = scene;
+            std::istringstream indices(command.substr(6));
+            std::string index;
+            while (node && std::getline(indices, index, '/'))
+            {
+                if (index.empty())
+                    continue;
+                auto kids = node->getChildren();
+                auto i = std::atoi(index.c_str());
+                node = kids && i >= 0 && unsigned(i) < kids->count() ? static_cast<CCNode *>(kids->objectAtIndex(i))
+                                                                     : nullptr;
+            }
+            auto item = typeinfo_cast<CCMenuItem *>(node);
+            if (item && item->isVisible() && item->isEnabled())
+            {
+                item->activate();
+                out << "activated";
+            }
+        }
+        else if (command.rfind("update ", 0) == 0)
+        {
+            for (auto level : CCArrayExt<GJGameLevel *>(LocalLevelManager::get()->m_localLevels))
+            {
+                if (!fixture(level) || level->m_levelName != command.substr(7))
+                    continue;
+                auto file = folder / (level->m_levelName + ".k4");
+                std::error_code error;
+                auto size = fs::file_size(file, error);
+                if (error || !size || size > 1000000)
+                    break;
+                std::string encoded;
+                std::ifstream input(file);
+                if (!std::getline(input, encoded) || encoded.size() != size ||
+                    encoded.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_=") !=
+                        std::string::npos)
+                    break;
+                if (level->m_levelString != encoded)
+                {
+                    level->m_levelString = encoded;
+                    level->m_platformerSave.clear();
+                }
+                level->m_enablePlatformerSave = level->m_levelName == "Checkpoint test";
+                out << "updated " << level->m_levelName;
+                break;
+            }
+        }
+        else if (command == "loadsave" && play && fixture(play->m_level) && !play->m_level->m_platformerSave.empty())
+        {
+            auto save = play->m_level->m_platformerSave;
+            play->loadPersistentCheckpoint(save);
+            out << "loaded saved checkpoint";
+        }
+        else if (command.rfind("play ", 0) == 0)
+        {
+            for (auto l : CCArrayExt<GJGameLevel *>(LocalLevelManager::get()->m_localLevels))
+            {
+                if (fixture(l) && l->m_levelName == command.substr(5))
+                {
+                    auto next = PlayLayer::scene(l, false);
+                    if (next)
+                    {
+                        dir->replaceScene(next);
+                        out << "playing " << l->m_levelName;
+                    }
+                    break;
+                }
+            }
+        }
+        else if (command == "pause" && play && fixture(play->m_level))
+        {
+            play->pauseGame(false);
+            out << "paused";
+        }
+        else if (command.rfind("mouse-", 0) == 0 && play && play->m_level && play->m_level->m_levelName == "Swipe test")
+        {
+            std::istringstream parameters(command);
+            std::string action;
+            int x, y;
+            if (parameters >> action >> x >> y && x >= 0 && x < 500 && y >= 0 && y < 300 &&
+                (action == "mouse-down" || action == "mouse-up"))
+            {
+                auto view = CCEGLView::sharedOpenGLView();
+                auto desired = play->m_objectLayer->convertToWorldSpace(CCPoint(x, y));
+                auto current = geode::cocos::getMousePos();
+                view->m_fMouseX += (desired.x - current.x) * view->getScaleX();
+                view->m_fMouseY -= (desired.y - current.y) * view->getScaleY();
+                auto point = play->m_objectLayer->convertToNodeSpace(geode::cocos::getMousePos());
+                MouseInputData event(MouseInputData::Button::Left,
+                                     action == "mouse-down" ? MouseInputData::Action::Press
+                                                            : MouseInputData::Action::Release,
+                                     view->getPlatformTimestamp(), static_cast<KeyboardModifier>(0));
+                MouseInputEvent().send(event);
+                out << action << " at " << point.x << "," << point.y;
+            }
+        }
+        else if (command == "trace")
+        {
+            trace.close();
+            trace.clear();
+            trace.open(folder / "trace.txt");
+            frames = 160;
+            start = std::chrono::steady_clock::now();
+            out << "recording";
+        }
+        else if (play && fixture(play->m_level) && (command == "left" || command == "right"))
+        {
+            int button = command == "left" ? 2 : 3;
+            play->handleButton(true, button, true);
+            play->handleButton(false, button, true);
+            out << "sent " << command;
+        }
+        else if (command == "resize")
+        {
+            auto view = CCEGLView::sharedOpenGLView();
+            view->resizeWindow(800, 450);
+            view->setFrameSize(800, 450);
+            view->updateWindow(800, 450);
+            out << "resized";
+        }
+        else
+        {
+            auto size = dir->getWinSize();
+            out << "scene " << size.width << "x" << size.height;
+            if (play && play->m_level)
+                out << " level " << play->m_level->m_levelName;
+            counts(play, out);
+            if (play && fixture(play->m_level))
+            {
+                auto pos = play->m_player1->getRealPosition();
+                out << "\nplayer " << pos.x << "," << pos.y;
+                out << " checkpoint " << bool(play->m_activatedCheckpoint);
+                out << " checkpoint count " << (play->m_checkpointArray ? play->m_checkpointArray->count() : 0);
+                for (int group : {10, 20, 21})
+                {
+                    auto objects = play->getGroup(group);
+                    if (!objects || !objects->count())
+                        continue;
+                    auto object = static_cast<GameObject *>(objects->objectAtIndex(0));
+                    auto point = object->getRealPosition();
+                    out << "\ngroup " << group << " " << point.x << "," << point.y;
+                }
+            }
+            for (auto l : CCArrayExt<GJGameLevel *>(LocalLevelManager::get()->m_localLevels))
+                if (fixture(l))
+                    out << "\n" << l->m_levelName;
+        }
+        std::ofstream(folder / "result.tmp") << out.str();
+        MoveFileExW((folder / "result.tmp").c_str(), (folder / "result.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
+    }
+};
+
+class $modify(probemenu, MenuLayer)
+{
+    bool init()
+    {
+        if (!MenuLayer::init())
+            return false;
+        static probe *session = nullptr;
+        if (!session)
+        {
+            session = new probe();
+            session->startprobe();
+        }
+        return true;
+    }
+};
