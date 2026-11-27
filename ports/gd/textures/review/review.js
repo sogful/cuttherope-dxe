@@ -261,7 +261,7 @@ async function start() {
   syncnotice = history.state?.gallery === catalog.revision ? history.state.frame : null
   enginepromise = createrenderer("/atlas/")
   variations = variationpanel({
-    engine:() => enginepromise, station:stationfor, preview:paint, stop:halt,
+    engine:() => enginepromise, station:stationfor, source:frame => picture("/data/" + frame.source), preview:paint, stop:halt,
     canapply:() => !feedback.dirty(),
     refresh:(id,result) => {
       const state = result.installed === false ? {gallery:result.revision,frame:id} : null

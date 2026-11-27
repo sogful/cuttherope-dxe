@@ -1,3 +1,5 @@
+import {batchrenderer} from "./batchrender.js"
+
 let scripts
 
 function loadscript(path) {
@@ -41,13 +43,13 @@ async function loadimage(url) {
 /*//////////////////////////////////////////////////////////////////////*/
 
 function viewport(canvas, frame, options) {
-  const bounds = canvas.getBoundingClientRect()
-  const density = window.devicePixelRatio || 1
+  const bounds = options.size || canvas.getBoundingClientRect()
+  const density = options.size ? 1 : window.devicePixelRatio || 1
   const width = Math.max(1, Math.round(bounds.width * density))
   const height = Math.max(1, Math.round(bounds.height * density))
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
-  const context = canvas.getContext("2d")
+  const context = canvas.getContext("2d", options.size ? {willReadFrequently:true} : undefined)
   context.resetTransform()
   context.clearRect(0, 0, width, height)
   const pad = (options.padding || 0) * density * 2
@@ -68,6 +70,7 @@ export async function createrenderer(base = "/atlas/") {
   const atlas = window.expandatlas(raw)
   const orders = window.expandorders(order).objects
   const pages = await Promise.all(atlas.sprites.map(name => loadimage(base + name)))
+  const batchdraw = batchrenderer(pages)
   const dimensions = pages.map(image => [image.width, image.height])
   const meshes = new Map()
   const translucent = new Map()
@@ -133,7 +136,9 @@ export async function createrenderer(base = "/atlas/") {
       const visible = frameplan(frame, station, options.changed).filter(object =>
         object.right >= left && object.left <= right && object.bottom >= top && object.top <= bottom
       )
-      if (visible.length) window.nativepreview.renderpreview(context, visible, 1, 1, pages, dimensions)
+      if (visible.length && (!options.size || options.native || !batchdraw(context,visible))) {
+        window.nativepreview.renderpreview(context,visible,1,1,pages,dimensions)
+      }
     }
     context.resetTransform()
   }

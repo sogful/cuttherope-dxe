@@ -1,8 +1,7 @@
-import base64
 import colorsys
 from collections import OrderedDict, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
-import gzip
 import hashlib
 import json
 import math
@@ -12,13 +11,17 @@ import random
 import secrets
 import threading
 import xml.etree.ElementTree as xml
+import zlib
 
-from shapely import MultiPolygon, Polygon, unary_union
+import numpy as np
+from PIL import Image
 
 from export import pairs, unpack
-from art import triangles
+from animation import decompose, playbackstation
 from build import number, pack
 from layout import scale
+import detailfit
+import tracing
 
 
 class conflict(ValueError):
@@ -56,91 +59,83 @@ def parselevel(contents):
 # //////////////////////////////////////////////////////////////////////#
 
 
-def polygon(row):
-    kind, x, y, sx, sy, angle, flipx, flipy = row[:8]
-    unit = 15 if kind == 693 else 19.2
-    w, h = sx * unit, sy * unit
-    theta = math.radians(angle)
-    c, s = math.cos(theta), math.sin(theta)
-    w *= -1 if flipx else 1
-    h *= -1 if flipy else 1
-    corners = [(w, -h), (w, h), (-w, h)]
-    if kind == 495:
-        corners.append((-w, -h))
-    return Polygon((x + u*c - v*s, y + u*s + v*c) for u, v in corners)
+def sourcelayer(root, frame, group, neighbors):
+    def image(item):
+        with Image.open(root / item["source"]) as picture:
+            return picture.convert("RGBA")
+
+    if len(frame["layers"]) == 1:
+        return image(frame), 0, 0
+    entries = [(item["index"], image(item)) for item in neighbors]
+    sprite = decompose(frame["name"], entries, [])
+    if any(item["reusedfrom"] is not None for item in neighbors):
+        sprite = playbackstation(sprite)
+    mapping = {}
+    for item, state in zip(neighbors, sprite.states, strict=True):
+        if len(state) != len(item["layers"]):
+            raise ValueError("Could not match this animation's source layers")
+        for local, linked in zip(state, item["layers"], strict=True):
+            if mapping.setdefault(linked, local) != local:
+                raise ValueError("Could not match this animation's source layers")
+    part = sprite.layers[mapping[group]]
+    return part.image, part.x, part.y
 
 
-def rebuild(rows):
-    planes = defaultdict(list)
-    for row in rows:
-        planes[tuple(row[12:14])].append(row)
-    meshes = []
-    for plane in planes.values():
-        sample = plane[0]
-        if len(plane) < 6 or any(row[0] not in (495, 693) or row[11] != 255 or
-                                row[8:11] != sample[8:11] for row in plane):
-            meshes.append((plane, None))
+@lru_cache(maxsize=3)
+def sourceplans(root, source, group):
+    index = json.loads((root / "index.json").read_bytes())
+    frame = next(item for item in index["frames"] if item["source"] == source)
+    neighbors = [item for item in index["frames"] if item["station"] == frame["station"]]
+    picture, x, y = sourcelayer(root, frame, group, neighbors)
+    pixels = np.asarray(picture)
+    return tuple(traceplan(module, pixels, group, x, y) for module in (tracing, detailfit))
+
+
+class traceplan:
+    def __init__(self, module, pixels, group, x, y):
+        self.module = module
+        self.source = module.prepare(pixels)
+        self.group = str(group)
+        self.x, self.y = x, y
+        self.cache = OrderedDict()
+        self.lock = threading.Lock()
+
+    def batch(self, presets, limit):
+        output = []
+        with self.lock:
+            for preset in presets:
+                key = (tuple(sorted(preset.items())), limit)
+                if key in self.cache:
+                    snapshot = self.cache[key]
+                    self.cache.move_to_end(key)
+                else:
+                    rows = self.module.trace(self.source, preset, limit)
+                    if self.x or self.y:
+                        rows = [[r[0], r[1]+self.x, r[2]+self.y, *r[3:]] for r in rows]
+                    snapshot = zlib.compress(encoded({self.group: rows}), 1) if 0 < len(rows) <= limit else b""
+                    self.cache[key] = snapshot
+                    while len(self.cache) > 64 or sum(map(len, self.cache.values())) > 6*1024**2:
+                        self.cache.popitem(last=False)
+                output.append((preset["label"], snapshot))
+        return output
+
+
+def candidates(root, frame, group, count, limit, rng):
+    plans = sourceplans(root, frame["source"], group)
+    with ThreadPoolExecutor(max_workers=len(plans)) as pool:
+        jobs = []
+        for i, plan in enumerate(plans):
+            size = len(range(i, count, len(plans)))
+            presets = list(plan.module.presets(size, random.Random(rng.getrandbits(64)), plan.source))
+            jobs.append(pool.submit(plan.batch, presets, limit))
+        results = [job.result() for job in jobs]
+    seen = set()
+    for i in range(count):
+        label, snapshot = results[i % len(plans)][i // len(plans)]
+        if not snapshot or snapshot in seen:
             continue
-        shapes = [polygon(row) for row in plane if min(row[3:5]) > 0]
-        region = unary_union(shapes).buffer(.13).buffer(-.13)
-        meshes.append((plane, region))
-    return meshes
-
-
-def simplified(meshes, tolerance):
-    result = []
-    for plane, region in meshes:
-        if region is None or region.is_empty:
-            result.extend(plane)
-            continue
-        smooth = region.simplify(tolerance)
-        if not isinstance(smooth, (Polygon, MultiPolygon)):
-            result.extend(plane)
-            continue
-        sample = plane[0]
-        replacement = [
-            [693, x, y, w/30, h/30, angle[0], 0, 0, *sample[8:14], sample[14]+i]
-            for i, (x, y, w, h, angle, _) in enumerate(triangles(smooth))
-        ]
-        result.extend(replacement if 1 <= len(replacement) < len(plane) else plane)
-    return result
-
-
-@lru_cache(maxsize=8)
-def meshplans(root, geometry, layerids):
-    station = json.loads((root / geometry).read_bytes())["layers"]
-    plans = {}
-    for layer in layerids:
-        rows = station[str(layer)]
-        meshes = rebuild(rows)
-        plans[str(layer)] = (rows, *(simplified(meshes, tolerance) for tolerance in (.35, .72, 1.3)))
-    return plans
-
-
-def adjust(rows, opacity, contrast, floor, fringe):
-    tint = [max(0, min(255, round(128 + (value-128)*contrast))) for value in range(256)]
-    strength = [max(1, min(255, round(value*opacity))) for value in range(255)] + [255]
-    result = []
-    for row in rows:
-        alpha = row[11]
-        if alpha < floor:
-            continue
-        if row[0] == 693 and min(row[3:5]) < fringe / 30 and max(row[3:5]) > 18 * min(row[3:5]):
-            continue
-        result.append([*row[:8], tint[row[8]], tint[row[9]], tint[row[10]], strength[alpha], *row[12:]])
-    return result or rows
-
-
-def settings(count, rng):
-    mesh = ["Original mesh", "Fine contour", "Smooth contour", "Simplified contour"]
-    for i, combo in enumerate(rng.sample(range(60 * 24 * 20), count)):
-        opacity = (.67 + (combo % 60) / 100)
-        contrast = (.91 + ((combo // 60) % 24) / 100)
-        floor = (0, 3, 8, 16, 24)[(combo // (60 * 24)) % 5]
-        fringe = (0, .13, .27, .4)[combo // (60 * 24 * 5)]
-        index = i % len(mesh)
-        label = f"{mesh[index]} · opacity {opacity:.0%} · contrast {contrast:.0%} · cutoff {floor} · edge {fringe:g}"
-        yield index, opacity, contrast, floor, fringe, label
+        seen.add(snapshot)
+        yield str(i+1), label, json.loads(zlib.decompress(snapshot)), snapshot
 
 
 # //////////////////////////////////////////////////////////////////////#
@@ -255,27 +250,28 @@ class variations:
         seed = request.get("seed", secrets.randbits(32))
         if type(seed) is not int or not 0 <= seed < 2**32:
             raise ValueError("Invalid seed")
-        plans = meshplans(self.root, frame["geometry"], layerids)
-        fixed = frame["objects"] - sum(len(options[0]) for options in plans.values())
-        candidates = [
-            self.candidate(plans, fixed, i, preset)
-            for i, preset in enumerate(settings(count, random.Random(seed)), 1)
-        ]
-        candidates = [v for v in candidates if
-                      index["objectcount"] + (v["objects"]-frame["objects"])*frame["copies"] <= 222000]
+        if len(layerids) != 1:
+            raise ValueError("Could not isolate the source artwork for this frame")
+        group = layerids[0]
+        station = json.loads((self.root / frame["geometry"]).read_bytes())["layers"]
+        original = len(station[str(group)])
+        fixed = frame["objects"] - original
+        capacity = original + (222000 - index["objectcount"]) // frame["copies"]
+        limit = min(capacity, max(256, 2*original, round(2*math.sqrt(frame["visiblepixels"]))))
+        results = []
+        snapshots = {}
+        for choice, label, layers, snapshot in candidates(self.root, frame, group, count, limit, random.Random(seed)):
+            results.append({"id": choice, "label": label, "objects": fixed + len(layers[str(group)]), "layers": layers})
+            snapshots[choice] = snapshot
         batch = secrets.token_hex(12)
+        size = sum(map(len, snapshots.values()))
         with self.lock:
             self.frame(request)
-            self.batches[batch] = (index["revision"], frame["id"], seed, count, {v["id"] for v in candidates}, layerids)
-            while len(self.batches) > 5:
+            self.batches[batch] = (index["revision"], frame["id"], snapshots, size)
+            while len(self.batches) > 1 and (len(self.batches) > 8 or
+                                             sum(item[3] for item in self.batches.values()) > 32*1024**2):
                 self.batches.popitem(last=False)
-        return {"batch": batch, "variants": candidates, "seed": seed}
-
-    def candidate(self, plans, fixed, i, preset):
-        mesh, opacity, contrast, floor, fringe, label = preset
-        layers = {layer: adjust(options[mesh], opacity, contrast, floor, fringe)
-                  for layer, options in plans.items()}
-        return {"id": str(i), "label": label, "objects": fixed + sum(map(len, layers.values())), "layers": layers}
+        return {"batch": batch, "variants": results, "seed": seed}
 
     def select(self, request, records):
         with self.lock, records.lock:
@@ -284,25 +280,23 @@ class variations:
             if not batch or batch[:2] != (index["revision"], frame["id"]):
                 raise conflict("Generate a new batch for this sprite")
             choice = request["variation"]
-            if choice not in batch[4]:
+            if choice not in batch[2]:
                 raise ValueError("Unknown variation")
-            plans = meshplans(self.root, frame["geometry"], batch[5])
-            fixed = frame["objects"] - sum(len(options[0]) for options in plans.values())
-            preset = list(settings(batch[3], random.Random(batch[2])))[int(choice)-1]
-            variant = self.candidate(plans, fixed, int(choice), preset)
+            layers = json.loads(zlib.decompress(batch[2][choice]))
             old = self.level.read_bytes()
             if hashlib.sha256(old).hexdigest() != index["revision"]:
                 raise conflict("The gallery file changed. Reload its previews")
             station = json.loads((self.root / frame["geometry"]).read_bytes())
-            content, count, level = replacelevel(old, frame, station["layers"], variant["layers"])
+            content, count, level = replacelevel(old, frame, station["layers"], layers)
             revision = hashlib.sha256(content).hexdigest()
             geometry = f"{revision}/stations/{frame['station']}.json"
             oldindex = encoded(index)
-            atomic(self.root / geometry, encoded({"layers": {**station["layers"], **variant["layers"]}}))
+            updated = {**station["layers"], **layers}
+            atomic(self.root / geometry, encoded({"layers": updated}))
             for item in index["frames"]:
                 if item["station"] == frame["station"]:
                     item["geometry"] = geometry
-            frame["objects"] = variant["objects"]
+            frame["objects"] = sum(len(updated[str(group)]) for group in frame["layers"])
             index.update({"revision": revision, "objectcount": count})
             current = records.issues.get(frame["id"], {"revision": 0, "tags": [], "note": ""})
             tags = [tag for tag in current["tags"] if tag not in {"Needs rechecking", "Perfect"}]
