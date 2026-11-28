@@ -57,16 +57,29 @@ def send(command):
             gzip.decompress(base64.urlsafe_b64decode(encoded + b"==="))
             (probe / (name + ".k4")).write_bytes(encoded)
             command = "update " + name
-        result.unlink(missing_ok=True)
+        clear_deadline = time.monotonic() + 3
+        while True:
+            try:
+                result.unlink(missing_ok=True)
+                break
+            except PermissionError:
+                if time.monotonic() >= clear_deadline:
+                    raise
+                time.sleep(0.05)
         temp = probe / "command.tmp"
         temp.write_text(command, encoding="utf-8")
         os.replace(temp, marker)
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
-            if result.is_file():
-                print(result.read_text(encoding="utf-8", errors="replace"))
+            try:
+                reply = result.read_text(encoding="utf-8", errors="replace")
+            except (FileNotFoundError, PermissionError):
+                time.sleep(0.05)
+                continue
+            if reply:
+                print(reply)
                 return
-            time.sleep(0.1)
+            time.sleep(0.05)
         raise TimeoutError("The fixture probe did not answer")
 
 
