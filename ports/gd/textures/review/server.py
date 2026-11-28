@@ -19,6 +19,10 @@ textures = here.parent
 repo = textures.parents[2]
 private = repo / ".claude/gd/textures/review"
 data = private / "data"
+references = repo / ".claude/gd/menus"
+captures = {"reference-windows-" + name + ".png" for name in (
+    "home", "boxes", "levels", "options", "language", "pause", "results", "gameplay"
+)}
 site = repo.parent / "cv003.github.io/gd"
 atlas = Path(os.environ.get("IMG2GD_ATLAS", site / "assets/atlases"))
 img2gd = site / "img2gd/src"
@@ -199,6 +203,8 @@ class handler(BaseHTTPRequestHandler):
         prefix, _, name = path.partition("/")
         if prefix == "data":
             base = data
+        elif prefix == "references" and name in captures:
+            base = references
         elif prefix == "atlas":
             base = atlas
         elif prefix == "gd" and themeasset(name):

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sprite matcher</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/gd/src/global.css">
+<link rel="stylesheet" href="/gd/src/theme.css">
+<link rel="stylesheet" href="/review.css">
+<link rel="stylesheet" href="/matcher.css">
+<script type="module" src="/matcher.js"></script>
+</head>
+<body class="gdtheme matcher">
+<header class="matchmast">
+  <a class="match-back" href="/">Texture review</a>
+  <h1>Sprite matcher</h1>
+  <div class="matchfiles">
+    <label class="matchbutton filebutton">Open reference<input class="referencefile" type="file" accept="image/*"></label>
+    <label class="matchbutton filebutton">Import layout<input class="match-import" type="file" accept=".json,application/json"></label>
+    <button class="matchbutton match-export" type="button" disabled>Export layout</button>
+  </div>
+</header>
+<main class="matchworkspace">
+  <aside class="matchlibrary gdpane">
+    <h2>GD sprites</h2>
+    <label class="matchsearch">Search sprites<input class="assetsearch gdinput" type="search" placeholder="name or frame" autocomplete="off"></label>
+    <label class="matchfilter"><input class="menufilter" type="checkbox" checked> Menus only</label>
+    <div class="matchassets"></div>
+  </aside>
+  <section class="matchstage gdpane">
+    <div class="matchtoolbar">
+      <label class="matchpreset">Reference
+        <select class="savedreference gdinput">
+          <option value="">Choose a capture</option>
+          <option value="home">Home</option><option value="boxes">Boxes</option>
+          <option value="levels">Levels</option><option value="options">Options</option>
+          <option value="language">Language</option><option value="pause">Pause</option>
+          <option value="results">Results</option><option value="gameplay">Gameplay</option>
+        </select>
+      </label>
+      <label class="matchrefalpha">Reference opacity<input class="referencealpha" type="range" min="0" max="100" value="100"></label>
+      <div class="matchzoom">
+        <button class="matchbutton match-undo" type="button" disabled>Undo</button>
+        <button class="matchbutton match-pan" type="button" aria-pressed="false">Pan</button>
+        <button class="matchbutton match-zoomout" type="button" title="Zoom out">−</button>
+        <button class="matchbutton match-fit" type="button" title="Fit reference">Fit</button>
+        <button class="matchbutton match-zoomin" type="button" title="Zoom in">+</button>
+      </div>
+    </div>
+    <div class="matchboard">
+      <canvas class="matchcanvas" tabindex="0" title="Drag to position. Scroll to zoom. Arrow keys nudge the selected sprite."></canvas>
+      <button class="matchbutton match-empty" type="button">Open a reference image</button>
+    </div>
+    <div class="matchfoot">
+      <span class="matchstatus" role="status"></span><output class="matchdimensions"></output>
+    </div>
+    <details class="matchcrop" hidden>
+      <summary>GD viewport</summary>
+      <form class="cropform">
+        <label>Left<input class="crop-x gdinput" type="number" min="0" step="any" required></label>
+        <label>Top<input class="crop-y gdinput" type="number" min="0" step="any" required></label>
+        <label>Width<input class="crop-width gdinput" type="number" min="0.01" step="any" required></label>
+        <label>Height<input class="crop-height gdinput" type="number" min="0.01" step="any" required></label>
+        <button class="matchbutton" type="submit">Apply</button>
+        <button class="matchbutton crop-center" type="button">Center 16:9</button>
+        <button class="matchbutton crop-reset" type="button">Full image</button>
+      </form>
+    </details>
+  </section>
+  <aside class="matchinspector gdpane">
+    <h2>Placement</h2>
+    <p class="no-selection">Select a sprite on the canvas or in Layers.</p>
+    <fieldset class="matchtransform" hidden>
+      <label class="matchlabel">Label<input class="place-label gdinput" type="text" maxlength="100"></label>
+      <label>Center X<input class="place-x gdinput" type="number" step="any" required></label>
+      <label>Center Y<input class="place-y gdinput" type="number" step="any" required></label>
+      <label>Width<input class="place-width gdinput" type="number" min="0.01" step="any" required></label>
+      <label>Height<input class="place-height gdinput" type="number" min="0.01" step="any" required></label>
+      <label>Rotation °<input class="place-angle gdinput" type="number" step="any" required></label>
+      <label>Opacity %<input class="place-opacity gdinput" type="number" min="0" max="100" step="any" required></label>
+      <label class="matchlock"><input class="placelock" type="checkbox" checked> Lock aspect ratio</label>
+      <output class="matchworld matchlabel"></output>
+    </fieldset>
+    <h2 class="matchlayerhead">Layers</h2>
+    <div class="matchlayers"></div>
+    <div class="matchlayeractions">
+      <button class="matchbutton match-duplicate" type="button" disabled>Duplicate</button>
+      <button class="matchbutton match-up" type="button" disabled>Raise</button>
+      <button class="matchbutton match-down" type="button" disabled>Lower</button>
+      <button class="matchbutton match-hide" type="button" disabled>Hide</button>
+      <button class="matchbutton match-remove" type="button" disabled>Remove</button>
+      <button class="matchbutton match-clear" type="button" disabled>Clear layers</button>
+    </div>
+  </aside>
+</main>
+</body>
+</html>

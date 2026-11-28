@@ -21,6 +21,7 @@ h2 {font-size:23px; line-height:1.15}
 }
 .brand {font-size:clamp(27px,3.5vw,48px); line-height:1}
 .export {margin-left:auto}
+.matchlink {color:#fff4d7; text-underline-offset:3px}
 .gdtheme .gdbutton {
   --gdbuttonrim:9px; min-height:30px;
   padding:5px 9px; font-size:clamp(14px,1.15vw,17px);

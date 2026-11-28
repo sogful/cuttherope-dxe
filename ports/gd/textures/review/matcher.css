@@ -1,0 +1,139 @@
+.matcher {
+  max-width:1800px; margin-inline:auto;
+  color:#ffe9ce; font:15px/1.35 aller,Arial,sans-serif;
+}
+.matchmast,.matchtoolbar,.matchfoot,.matchfiles,.matchzoom,.matchlayeractions {
+  display:flex; align-items:center;
+  flex-wrap:wrap; gap:8px;
+}
+.matchmast {padding:12px 2px}
+.matchmast h1 {font-size:clamp(24px,3vw,34px); color:#fff}
+.match-back {color:#ffe9ce; text-underline-offset:3px}
+.matchfiles {margin-left:auto}
+.matchbutton {
+  display:inline-flex; align-items:center;
+  position:relative; justify-content:center;
+  min-height:32px; padding:4px 9px;
+  border:1px solid #492412; border-radius:5px;
+  background:#67361f; color:#fff5de;
+  box-shadow:inset 0 1px #a26242; font-weight:bold;
+}
+.matchbutton:hover:enabled,.filebutton:hover,.matchbutton[aria-pressed="true"] {
+  background:#a56035; color:#ffff96;
+}
+.match-export:enabled {
+  background:#375021; color:#f8ffc4;
+  border-color:#293717; box-shadow:inset 0 1px #557834;
+}
+.filebutton input {
+  position:absolute; inset:0;
+  width:100%; opacity:0;
+  cursor:pointer;
+}
+.filebutton:focus-within {outline:2px solid #ffff96; outline-offset:2px}
+.matchworkspace {
+  display:grid; grid-template-columns:minmax(156px,216px) minmax(320px,1fr) minmax(185px,225px);
+  gap:10px; align-items:start;
+}
+.matchlibrary,.matchinspector,.matchstage {min-width:0; padding:10px}
+.matchlibrary h2,.matchinspector h2 {font-size:20px; margin-bottom:7px}
+.matchsearch {display:grid; gap:4px}
+.assetsearch,.matchtransform input:not([type="checkbox"]) {
+  width:100%; min-width:0;
+  padding:4px 6px;
+}
+.matchfilter,.matchlock {
+  display:flex; align-items:center;
+  gap:5px; margin:7px 0;
+}
+.matchassets,.matchlayers {
+  display:grid; gap:4px;
+  max-height:calc(100vh - 205px); overflow:auto;
+  scrollbar-width:thin; scrollbar-color:#ca8c60 #653721;
+}
+.matchassets button,.matchlayers button {
+  display:flex; align-items:center;
+  gap:6px; width:100%;
+  min-height:36px; text-align:left;
+  color:#fff3df; background:#64371f;
+  border:1px solid #5c321d; border-radius:5px;
+  padding:4px 5px; overflow-wrap:anywhere;
+}
+.matchassets button:hover,.matchlayers button:hover,.matchlayers button[aria-pressed="true"] {
+  background:#ad663b; border-color:#f4c179;
+}
+.matchassets img {
+  width:40px; height:29px;
+  flex:none; object-fit:contain;
+  background:#55301e; border-radius:3px;
+}
+.matchlayers button[data-hidden="true"] {color:#ddba99}
+.matchstage {display:grid; gap:7px}
+.matchtoolbar {justify-content:space-between; align-items:end}
+.matchtoolbar label {display:grid; gap:3px}
+.savedreference {max-width:150px; min-height:30px; padding:2px 4px}
+.referencealpha {width:106px; height:26px; margin:2px 0}
+.matchboard {
+  position:relative; min-width:0;
+  height:clamp(360px,calc(100vh - 174px),960px); overflow:hidden;
+  border:1px solid #3c2015; border-radius:6px;
+  background:#27231f;
+}
+.matchcanvas {
+  display:block; width:100%;
+  height:100%; touch-action:none;
+  cursor:crosshair;
+}
+.matchcanvas.panning {cursor:grab}
+.matchcanvas.dragging {cursor:grabbing}
+.matchcanvas:focus-visible {outline-offset:-3px}
+.match-empty {
+  position:absolute; inset:50% auto auto 50%;
+  transform:translate(-50%,-50%); white-space:nowrap;
+}
+.matchfoot {justify-content:space-between; font-size:13px}
+.matchdimensions {white-space:nowrap}
+.matchcrop summary {cursor:pointer}
+.cropform {
+  display:flex; flex-wrap:wrap;
+  align-items:end; gap:5px;
+  margin-top:5px;
+}
+.cropform label {display:grid; gap:3px}
+.cropform input {width:70px; padding:4px 5px}
+.matchtransform {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px; padding:0;
+  margin:0; border:0;
+}
+.matchtransform label:not(.matchlock) {display:grid; gap:2px}
+.matchlabel,.matchlock {grid-column:1/-1}
+.matchworld {color:#ffe2ad; font-size:13px}
+.matchlayerhead {margin-top:14px}
+.matchlayers {max-height:32vh}
+.matchlayeractions {margin-top:8px; gap:4px}
+.matchlayeractions .matchbutton {min-height:28px; padding:2px 6px}
+.no-selection,.matchassets p {color:#ffe0bc}
+
+/*//////////////////////////////////////////////////////////////////////*/
+
+@media (max-width:1000px) {
+  .matchworkspace {grid-template-columns:minmax(140px,180px) minmax(0,1fr)}
+  .matchstage {grid-column:2}
+  .matchinspector {grid-column:2}
+  .matchlibrary {grid-row:1/3}
+}
+@media (max-width:640px) {
+  .matchmast {gap:6px}
+  .matchmast h1 {flex:1; text-align:right}
+  .matchfiles {width:100%; margin-left:0}
+  .matchworkspace {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .matchstage {grid-column:1/-1; grid-row:1}
+  .matchlibrary {grid-column:1; grid-row:2}
+  .matchinspector {grid-column:2; grid-row:2}
+  .matchboard {height:clamp(300px,51vh,420px)}
+  .matchassets,.matchlayers {max-height:330px}
+  .matchtoolbar {gap:4px}
+  .matchzoom,.matchfiles {gap:4px}
+  .matchtoolbar .matchbutton,.matchfiles .matchbutton {min-height:32px; padding-inline:5px}
+}
