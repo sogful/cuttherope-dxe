@@ -513,8 +513,12 @@ void MyBaseLayer::handleScroll(float x, float y) {
 
 void MyBaseLayer::nh_handleKeypress(LevelKeys key, bool down) {
     Log.d("gjbgl", "Handle key press");
-    if (key == LevelKeys::leftMouse)
-        updateworldmouseitems(getMousePos());
+    if (key == LevelKeys::leftMouse) {
+        const auto position = getMousePos();
+        updateworldmouseitems(position);
+        m_fields->updateItemIdWithSimpleKey(this, LevelKeys::mouseX, std::lrint(position.x));
+        m_fields->updateItemIdWithSimpleKey(this, LevelKeys::mouseY, std::lrint(position.y));
+    }
     m_fields->spawnGroupKeys({key, down});
 }
 
