@@ -77,7 +77,9 @@ def outlineshape(text, language):
 
 
 @lru_cache(maxsize=1024)
-def meshrows(text, size, maxwidth, language):
+def meshrows(text, size, maxwidth, language, styled):
+    from shapely.affinity import translate
+
     shape = outlineshape(text, language)
     if shape.is_empty:
         raise ValueError(f"these menu characters have an empty outline: {text!r}")
@@ -89,30 +91,45 @@ def meshrows(text, size, maxwidth, language):
         reference_height = max(height, sample_top - sample_bottom)
     else:
         reference_height = height
-    scale = min(size / reference_height, maxwidth / (xmax - xmin))
-    origin = complex(-(xmin + xmax) * scale / 2, (ymin + ymax) * scale / 2)
+    stroke = reference_height * 0.045 if styled else 0
+    shadow_x = reference_height * 0.026 if styled else 0
+    shadow_y = reference_height * 0.049 if styled else 0
+    scale = min(size / reference_height, maxwidth / (xmax - xmin + 2 * stroke + shadow_x))
+    origin = complex(-(xmin + xmax + shadow_x) * scale / 2, (ymin + ymax + shadow_y) * scale / 2)
     tolerance = 0.26 if height * scale >= 15 else 0.32
-    shape = shape.simplify(tolerance / scale, preserve_topology=True)
+    if styled:
+        tolerance = 0.40 if size >= 20 else 0.60
+    face = shape.simplify(tolerance / scale, preserve_topology=True)
+    layers = [(False, face)]
+    if styled:
+        outline = face.buffer(stroke, quad_segs=2)
+        silhouette = outline.union(translate(outline, xoff=shadow_x, yoff=shadow_y))
+        tolerance = 0.52 if size >= 20 else 0.64
+        silhouette = silhouette.simplify(tolerance / scale, preserve_topology=True)
+        layers.insert(0, (True, silhouette))
 
     _, _, _, objects = vectorbackend()
     rows = []
-    for line in objects(shape, scale, origin, 1):
-        fields = line.rstrip(";").split(",")
-        keys = map(int, fields[::2])
-        values = (float(value) if "." in value else int(value) for value in fields[1::2])
-        row = dict(zip(keys, values, strict=True))
-        angle = round(row[6], 2)
-        if angle:
-            row[6] = angle
-        else:
-            del row[6]
-        for key in (128, 129):
-            row[key] = round(row[key], 5) or row[key]
-        rows.append(row)
+    for backing, layer in layers:
+        for line in objects(layer, scale, origin, 1):
+            fields = line.rstrip(";").split(",")
+            keys = map(int, fields[::2])
+            values = (float(value) if "." in value else int(value) for value in fields[1::2])
+            row = dict(zip(keys, values, strict=True))
+            angle = round(row[6], 2)
+            if angle:
+                row[6] = angle
+            else:
+                del row[6]
+            for key in (128, 129):
+                row[key] = round(row[key], 5) or row[key]
+            if styled:
+                row[25] = 89 if backing else 90
+            rows.append((backing, row))
     return tuple(rows)
 
 
-def textrows(text, x, y, size, colour=255, maxwidth=math.inf, language=None):
+def textrows(text, x, y, size, colour=255, maxwidth=math.inf, language=None, outline_colour=None):
     text = unicodedata.normalize("NFC", text.strip())
     if not text:
         return []
@@ -124,7 +141,8 @@ def textrows(text, x, y, size, colour=255, maxwidth=math.inf, language=None):
     return [
         {
             **row, 2: round(x + row[2], 3), 3: round(y + row[3], 3),
-            21: colour, 22: colour, 64: 1, 67: 1, 96: 1,
+            21: outline_colour if backing else colour, 22: outline_colour if backing else colour,
+            64: 1, 67: 1, 96: 1,
         }
-        for row in meshrows(text, size, maxwidth, language)
+        for backing, row in meshrows(text, size, maxwidth, language, outline_colour is not None)
     ]

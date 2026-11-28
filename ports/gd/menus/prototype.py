@@ -27,7 +27,7 @@ camera_width = 569
 camera_height = 320
 camera_bottom = 46
 windows_art_scale = camera_width / 2560
-ink = "34231b"
+ink = "24180f"
 cream = "fff4da"
 swatches = ("e54456","fd8457","fbd55c","61d781","41b8e1","4e72bf","8a66c8")
 
@@ -71,8 +71,9 @@ class demo:
         self.g.rect(camera_width/2,center+self.park[scene],camera_width,camera_height,
                     self.g.tint("201913",opacity),(self.viewgroup(scene),),1)
 
-    def label(self,scene,text,x,y,size=11,width=220,locale=True,extra=(),color=ink):
+    def label(self,scene,text,x,y,size=11,width=220,locale=True,extra=(),color=cream):
         foreground = self.g.tint(color)
+        outline = self.g.tint(ink)
         level = self.viewgroup(scene)
         marks = tuple(self.g.group(group) for group in extra)
         for code in self.locales if locale else (None,):
@@ -81,8 +82,8 @@ class demo:
             language = (self.g.group("locale/"+code),) if code else ()
             groups = ".".join(map(str,(level,*language,*marks)))
             for row in self.textrows(word,x,y+self.park[scene]+hidden,size,
-                                     colour=foreground,maxwidth=width,language=code):
-                self.g.objects.append({**row,57:groups,24:7,25:90,121:1,134:1})
+                                     colour=foreground,maxwidth=width,language=code,outline_colour=outline):
+                self.g.objects.append({**row,57:groups,24:7,121:1,134:1})
 
     def sprite(self,scene,key,x,y,width,height,extra=(),z=5,order=4):
         frame = self.catalog[key]
@@ -107,7 +108,6 @@ class demo:
                 })
 
     def button(self,scene,text,x,y,w,h,action,localized=True,caption=True,art=None):
-        color = ink
         area = w-10
         if art:
             frame = self.catalog[art]
@@ -115,14 +115,13 @@ class demo:
             w = frame["width"]*scale
             h = frame["height"]*scale
             area = w-14
-            color = cream
             self.sprite(scene,art,x,y,w,h)
         if caption:
             size = min(16.5,h*.43) if art else min(13,h*.38)
-            self.label(scene,text,x,y,size,area,localized,color=color)
+            self.label(scene,text,x,y,size,area,localized)
         self.hitboxes[scene].append((text,x-w/2,y-h/2,x+w/2,y+h/2,action))
 
-    def heading(self,scene,text,back=None,color=ink):
+    def heading(self,scene,text,back=None,color=cream):
         self.label(scene,text,282,321,20,265,color=color)
         if back:
             self.hitboxes[scene].append(("back",94,305,124,335,back))
