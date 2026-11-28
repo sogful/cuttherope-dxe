@@ -68,10 +68,11 @@ def prepare():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=("prepare", "launch"))
+    parser.add_argument("--interactive", action="store_true", help="open the isolated game on the current desktop")
     args = parser.parse_args()
     verify(executable, binaryhash)
     if args.action == "prepare":
         prepare()
     else:
         from background import run
-        run()
+        run(args.interactive)

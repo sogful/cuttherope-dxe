@@ -34,7 +34,7 @@ def send(command):
     probe = game / "probe"
     owner = json.loads((port.parents[1] / ".claude/gd/background.json").read_text())
     pid = int((probe / "ready.txt").read_text())
-    if owner["pid"] != pid or owner["desktop"] != "ctrgeometrydash":
+    if owner["pid"] != pid or owner.get("desktop") not in {"ctrgeometrydash", "default"}:
         raise RuntimeError("The fixture probe belongs to a different session")
     if not processpath(pid).samefile(game / "ctrgeometrydash.exe"):
         raise RuntimeError("The fixture probe belongs to a different executable")
@@ -51,7 +51,7 @@ def send(command):
             dictionary = list(doc.find("dict"))
             fields = {key.text: value.text for key, value in zip(dictionary[::2], dictionary[1::2])}
             name = fields["k2"]
-            if name not in {"One rope test", "Two rope test", "Swipe test", "Checkpoint test"}:
+            if name not in {"One rope test", "Two rope test", "Swipe test", "Checkpoint test", "Cardboard menus"}:
                 raise ValueError("Unknown fixture name")
             encoded = fields["k4"].encode("ascii")
             gzip.decompress(base64.urlsafe_b64decode(encoded + b"==="))
@@ -69,7 +69,7 @@ def send(command):
         temp = probe / "command.tmp"
         temp.write_text(command, encoding="utf-8")
         os.replace(temp, marker)
-        deadline = time.monotonic() + 20
+        deadline = time.monotonic() + (120 if command == "play Cardboard menus" else 20)
         while time.monotonic() < deadline:
             try:
                 reply = result.read_text(encoding="utf-8", errors="replace")

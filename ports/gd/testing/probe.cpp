@@ -18,7 +18,7 @@ class probe : public CCObject
     std::chrono::steady_clock::time_point start;
     static bool fixture(GJGameLevel *l)
     {
-        return l && (l->m_levelName == "Swipe test" || l->m_levelName == "Checkpoint test" ||
+        return l && (l->m_levelName == "Cardboard menus" || l->m_levelName == "Swipe test" || l->m_levelName == "Checkpoint test" ||
                      l->m_levelName == "Two rope test" || l->m_levelName == "One rope test");
     }
     static void fontsample(std::ostream &out)
@@ -106,7 +106,8 @@ class probe : public CCObject
         DWORD bytes = 0;
         if (!GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, desktopname,
                                        sizeof(desktopname), &bytes) ||
-            wcscmp(desktopname, L"ctrgeometrydash"))
+            (wcscmp(desktopname, L"ctrgeometrydash") &&
+             (_wcsicmp(desktopname, L"default") || !GetEnvironmentVariableW(L"CTR_MENU_PLAYTEST", nullptr, 0))))
             return;
         folder = path.parent_path() / "probe";
         fs::create_directories(folder);
@@ -197,7 +198,7 @@ class probe : public CCObject
                 auto file = folder / (level->m_levelName + ".k4");
                 std::error_code error;
                 auto size = fs::file_size(file, error);
-                if (error || !size || size > 1000000)
+                if (error || !size || size > (level->m_levelName == "Cardboard menus" ? 16000000u : 1000000u))
                     break;
                 std::string encoded;
                 std::ifstream input(file);
@@ -242,12 +243,13 @@ class probe : public CCObject
             play->pauseGame(false);
             out << "paused";
         }
-        else if (command.rfind("mouse-", 0) == 0 && play && play->m_level && play->m_level->m_levelName == "Swipe test")
+        else if (command.rfind("mouse-", 0) == 0 && play && play->m_level &&
+                 (play->m_level->m_levelName == "Swipe test" || play->m_level->m_levelName == "Cardboard menus"))
         {
             std::istringstream parameters(command);
             std::string action;
             int x, y;
-            if (parameters >> action >> x >> y && x >= 0 && x < 500 && y >= 0 && y < 300 &&
+            if (parameters >> action >> x >> y && x >= -100 && x <= 650 && y >= -150 && y <= 400 &&
                 (action == "mouse-down" || action == "mouse-up"))
             {
                 auto view = CCEGLView::sharedOpenGLView();

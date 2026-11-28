@@ -28,7 +28,7 @@ def displays():
     return result
 
 
-def run():
+def run(interactive=False):
     from gameprofile import prepare
     from pycaw.pycaw import AudioUtilities
 
@@ -40,7 +40,12 @@ def run():
     before = displays()
     user = ctypes.WinDLL("user32", use_last_error=True)
     user.CreateDesktopW.restype = ctypes.c_void_p
-    desktop = user.CreateDesktopW("ctrgeometrydash", None, None, 0, 0x1ff, None)
+    name = "default" if interactive else "ctrgeometrydash"
+    if interactive:
+        user.OpenDesktopW.restype = ctypes.c_void_p
+        desktop = user.OpenDesktopW(name, 0, False, 0x0041)
+    else:
+        desktop = user.CreateDesktopW(name, None, None, 0, 0x1ff, None)
     if not desktop:
         raise ctypes.WinError(ctypes.get_last_error())
     job = win32job.CreateJobObject(None, f"ctrgeometrydash-{os.getpid()}")
@@ -48,10 +53,11 @@ def run():
     limits["BasicLimitInformation"]["LimitFlags"] |= win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
     win32job.SetInformationJobObject(job, win32job.JobObjectExtendedLimitInformation, limits)
     startup = win32process.STARTUPINFO()
-    startup.lpDesktop = "winsta0\\ctrgeometrydash"
+    startup.lpDesktop = "winsta0\\" + name
+    environment = {**os.environ, "CTR_MENU_PLAYTEST": "1"} if interactive else None
     process, thread, pid, _ = win32process.CreateProcess(
         str(executable), None, None, None, False,
-        win32con.CREATE_SUSPENDED | win32process.BELOW_NORMAL_PRIORITY_CLASS, None, str(game), startup)
+        win32con.CREATE_SUSPENDED | win32process.BELOW_NORMAL_PRIORITY_CLASS, environment, str(game), startup)
     try:
         win32job.AssignProcessToJobObject(job, process)
         win32process.ResumeThread(thread)
@@ -71,7 +77,8 @@ def run():
                 if not user.AdjustWindowRectEx(ctypes.byref(rect), style, False, extra):
                     return True
                 win32gui.SetWindowPos(hwnd, 0, 0, 0, rect.right-rect.left, rect.bottom-rect.top,
-                                      win32con.SWP_NOACTIVATE | win32con.SWP_NOZORDER)
+                                      win32con.SWP_NOACTIVATE | win32con.SWP_NOZORDER |
+                                      (win32con.SWP_NOMOVE if interactive else 0))
                 sized.add(hwnd)
                 return True
             callback = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_ssize_t)(size)
@@ -83,7 +90,7 @@ def run():
                     if not volume.GetMute():
                         volume.SetMute(1, None)
                     muted = bool(volume.GetMute())
-            status = {"pid": pid, "desktop": "ctrgeometrydash", "muted": muted,
+            status = {"pid": pid, "desktop": name, "muted": muted,
                       "clients": [win32gui.GetClientRect(hwnd)[2:] for hwnd in sized if win32gui.IsWindow(hwnd)]}
             if status != last:
                 (cache / "background.json").write_text(json.dumps(status), encoding="ascii")
