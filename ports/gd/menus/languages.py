@@ -7,10 +7,11 @@ import unicodedata
 
 repository = Path(__file__).resolve().parents[3]
 language_source = Path("src/CutTheRopeDX.Core/Framework/LanguageHelper.cs")
-font_source = Path("ports/gd/game/Resources/bigFont.fnt")
 
 sources = {
     "play": "PLAY",
+    "reset": "RESET",
+    "reset_prompt": "RESET_TEXT",
     "settings": "OPTIONS",
     "language": "LANGUAGE",
     "restart": "REPLAY",
@@ -75,7 +76,7 @@ def menulabels(root=repository):
         }
         labels.update(back=back, pause=pause, previous=previous, test=test, musicon=musicon)
         result[code] = {
-            key: unicodedata.normalize("NFC", value.replace("*", "").strip())
+            key: unicodedata.normalize("NFC", value.replace("*", "").replace("\n"," ").strip())
             for key, value in labels.items()
         }
     return result
@@ -86,13 +87,13 @@ def menulabels(root=repository):
 
 def labelglyphs(labels, font=None):
     characters = {char for value in labels for char in value if not char.isspace()}
-    native = {chr(i) for i in range(32, 127)}
+    native = set()
     if font is not None:
         charset = font.read_text(encoding="utf-8-sig")
         available = {chr(int(code)) for code in re.findall(r"^char\s+id=(\d+)", charset, re.M)}
         if not available:
             raise ValueError(f"no bitmap characters found in {font}")
-        native &= available
+        native = {chr(i) for i in range(32, 127)} & available
     return {"native": "".join(sorted(characters & native)), "outline": "".join(sorted(characters - native))}
 
 
@@ -101,13 +102,12 @@ def labelglyphs(labels, font=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="list glyphs used by the language picker and its menu labels")
-    parser.add_argument("--font", type=Path)
+    parser.add_argument("--font", type=Path, help="compare coverage against a bitmap font descriptor")
     args = parser.parse_args()
-    font = args.font or repository / font_source
     options = languageoptions()
     labels = menulabels()
     inventory = labelglyphs(
         [*options.values(), *(value for values in labels.values() for value in values.values())],
-        font if font.is_file() or args.font else None,
+        args.font,
     )
     print(json.dumps({"options": options, "labels": labels, "glyphs": inventory}, indent=2))
