@@ -257,9 +257,10 @@ def install(level):
 
 
 class variations:
-    def __init__(self, root, level):
+    def __init__(self, root, level, installlevel=True):
         self.root = root
         self.level = level
+        self.installlevel = installlevel
         self.batches = OrderedDict()
         self.lock = threading.Lock()
 
@@ -361,7 +362,7 @@ class variations:
                 raise
             self.batches.clear()
             try:
-                installed = install(level)
+                installed = install(level) if self.installlevel else None
             except (ImportError, OSError, ValueError, StopIteration, xml.ParseError):
                 installed = False
             return {"revision": revision, "station": geometry, "objects": frame["objects"], "objectcount": count,

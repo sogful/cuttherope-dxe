@@ -35,7 +35,7 @@ function cached(path, loader) {
   return cache.get(path)
 }
 function stationfor(frame) {
-  return cached("/data/" + (frame.geometry || "stations/" + frame.station + ".json"),json)
+  return cached("data/" + (frame.geometry || "stations/" + frame.station + ".json"),json)
 }
 function picture(path) {
   return cached(path,async url => {
@@ -79,7 +79,7 @@ function library(keep) {
     row.setAttribute("aria-current",String(selected?.name === name))
     row.title = name
     const thumb = document.createElement("img")
-    thumb.className = "thumb"; thumb.src = "/data/" + items[0].source; thumb.loading = "lazy"; thumb.alt = ""
+    thumb.className = "thumb"; thumb.src = "data/" + items[0].source; thumb.loading = "lazy"; thumb.alt = ""
     const label = document.createElement("span")
     label.className = "sheetname"; label.textContent = title(name)
     const count = document.createElement("span")
@@ -147,12 +147,12 @@ async function preview() {
   showcounts(frame,changes,changes ? undefined : variations.active()?.objects ?? frame.objects)
   try {
     const [station,image,engine] = await Promise.all([stationfor(frame),
-      picture("/data/" + (changes ? frame.delta : frame.source)),enginepromise])
+      picture("data/" + (changes ? frame.delta : frame.source)),enginepromise])
     if (tick !== generation) return
     renderer = engine
     lastdraw = {frame,station,image,changes}
     paint()
-    if (playing) {clearTimeout(timer); timer = setTimeout(advance,175)}
+    if (playing) {clearTimeout(timer); timer = setTimeout(advance,frame.duration ? frame.duration*1000 : 175)}
   } catch (error) {
     if (tick === generation) {halt(); $("framedetails").textContent = error.message}
   }
@@ -210,7 +210,7 @@ async function downloadasset(mode) {
   for (const control of controls) control.disabled = true
   status.textContent = "exporting " + mode + "..."
   try {
-    const response = await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},
+    const response = await fetch("api/export",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({id:frame.id,revision:catalog.revision,mode,...variations.selection()})})
     if (!response.ok) {
       const {error} = await response.json().catch(() => ({}))
@@ -281,12 +281,17 @@ function bind() {
   for (const stage of document.querySelectorAll(".stage")) resize.observe(stage)
 }
 async function start() {
-  const [data,records] = await Promise.all([json("/data/index.json"),json("/api/issues")])
+  if (location.pathname === "/splash/") {
+    const link = document.querySelector(".collectionlink")
+    link.href = "/"
+    link.textContent = "Cardboard Box"
+  }
+  const [data,records] = await Promise.all([json("data/index.json"),json("api/issues")])
   catalog = data
   syncnotice = history.state?.gallery === catalog.revision ? history.state.frame : null
   enginepromise = createrenderer("/atlas/")
   variations = variationpanel({
-    engine:() => enginepromise, station:stationfor, source:frame => picture("/data/" + frame.source), preview:paint, stop:halt,
+    engine:() => enginepromise, station:stationfor, source:frame => picture("data/" + frame.source), preview:paint, stop:halt,
     canapply:() => !feedback.dirty(),
     accepted:(result,geometry) => {
       const {issue,revision,station,objectcount,objects,installed} = result
@@ -299,7 +304,7 @@ async function start() {
         if (frame.station === selected.station) frame.geometry = path
       }
       selected.objects = objects ?? selected.layers.reduce((sum,id) => sum + geometry.layers[id].length,0)
-      cache.set("/data/" + path,Promise.resolve(geometry))
+      cache.set("data/" + path,Promise.resolve(geometry))
       variations.setframe(selected,revision)
       history.replaceState(syncnotice ? {gallery:revision,frame:syncnotice} : null,"")
       library(selected)

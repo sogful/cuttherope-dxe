@@ -1,5 +1,6 @@
 import argparse
 import gzip
+import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -39,16 +40,9 @@ def themeasset(name):
 
 
 def prepare():
-    assets = textures / "assets.json"
-    inputs = [here / "export.py", assets, textures / "cardboard.gdlvl", *textures.glob("*.py")]
-    for stem, frames in json.loads(assets.read_text()).items():
-        base = repo / "content/images" / stem
-        inputs.append(base.with_suffix(".png"))
-        if frames != "image":
-            inputs.append(base.with_suffix(".json"))
-    inputs.extend((repo / "content/maps").glob("1_*.xml"))
     index = data / "index.json"
-    if not index.is_file() or any(p.stat().st_mtime_ns > index.stat().st_mtime_ns for p in inputs):
+    level = textures / "cardboard.gdlvl"
+    if not index.is_file() or json.loads(index.read_bytes())["revision"] != hashlib.sha256(level.read_bytes()).hexdigest():
         subprocess.run([sys.executable, str(here / "export.py"), "--output", str(data)], check=True)
     return {frame["id"] for frame in json.loads(index.read_bytes())["frames"]}
 
@@ -99,6 +93,12 @@ class store:
 
 
 class handler(BaseHTTPRequestHandler):
+    def collection(self):
+        path = unquote(urlsplit(self.path).path)
+        name = "splash" if path.startswith("/splash/") else ""
+        records, service = self.server.collections[name]
+        return path.removeprefix("/splash") if name else path, records, service
+
     def local(self):
         port = self.server.server_port
         hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
@@ -133,7 +133,8 @@ class handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         if not self.local():
             return
-        if urlsplit(self.path).path != "/api/issues":
+        path, records, _ = self.collection()
+        if path != "/api/issues":
             return self.reply(404, {"error": "Unknown route"})
         if self.headers.get_content_type() != "application/json":
             return self.reply(415, {"error": "Send a JSON issue record"})
@@ -142,7 +143,7 @@ class handler(BaseHTTPRequestHandler):
             if length <= 0 or length > 100000:
                 return self.reply(413, {"error": "Invalid request size"})
             payload = json.loads(self.rfile.read(length))
-            status, result = self.server.records.update(payload)
+            status, result = records.update(payload)
         except (ValueError, KeyError, TypeError) as error:
             return self.reply(400, {"error": str(error)})
         except OSError:
@@ -152,7 +153,7 @@ class handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.local():
             return
-        route = urlsplit(self.path).path
+        route, records, service = self.collection()
         if route not in {"/api/variations", "/api/variations/select", "/api/export"}:
             return self.reply(404, {"error": "Unknown route"})
         if self.headers.get_content_type() != "application/json":
@@ -163,9 +164,9 @@ class handler(BaseHTTPRequestHandler):
                 return self.reply(413, {"error": "Invalid request size"})
             payload = json.loads(self.rfile.read(length))
             if route == "/api/variations":
-                result = self.server.variants.generate(payload)
+                result = service.generate(payload)
             elif route == "/api/export":
-                filename, contents = assetlevel(self.server.variants, payload)
+                filename, contents = assetlevel(service, payload)
                 self.send_response(200)
                 self.send_header("Content-Type", "application/octet-stream")
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
@@ -178,7 +179,7 @@ class handler(BaseHTTPRequestHandler):
                     pass
                 return
             else:
-                result = self.server.variants.select(payload, self.server.records)
+                result = service.select(payload, records)
         except conflict as error:
             return self.reply(409, {"error": str(error)})
         except (ValueError, KeyError, TypeError) as error:
@@ -195,14 +196,15 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local():
             return
-        path = unquote(urlsplit(self.path).path).strip("/")
+        path, records, service = self.collection()
+        path = path.strip("/")
         if path == "api/issues":
-            return self.reply(200, {"issues": self.server.records.issues})
+            return self.reply(200, {"issues": records.issues})
         if not path:
             path = "index.html"
         prefix, _, name = path.partition("/")
         if prefix == "data":
-            base = data
+            base = service.root
         elif prefix == "references" and name in captures:
             base = references
         elif prefix == "atlas":
@@ -240,7 +242,12 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=4178)
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
-        server.records = store(private / "issues.json", prepare())
-        server.variants = variations(data, textures / "cardboard.gdlvl")
+        from splashdata import splashgallery
+        extra, index = splashgallery(private)
+        server.collections = {
+            "": (store(private / "issues.json", prepare()), variations(data, textures / "cardboard.gdlvl")),
+            "splash": (store(extra.parent / "issues.json", {f["id"] for f in index["frames"]}),
+                       variations(extra, extra.parent / "splash.gdlvl", installlevel=False)),
+        }
         print(f"Texture review at http://127.0.0.1:{server.server_port}/", flush=True)
         server.serve_forever()

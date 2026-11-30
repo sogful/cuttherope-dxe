@@ -188,11 +188,12 @@ def triggers(sprite, offsets, layer_groups, step_groups, x=0, y=420, delay=0.17)
         if offset and i in active_layers:
             emit(901, 51, group, 29, -offset, 10, 0)
             emit(1049, 51, group, 56, 0)
-    emit(1268, 51, step_groups[1], 63, delay)
+    delays = [delay]*len(sprite.states) if isinstance(delay,(int,float)) else delay
+    emit(1268, 51, step_groups[1], 63, delays[0])
     for i, state in enumerate(sprite.states):
         old, new = set(sprite.states[i - 1]), set(state)
         for active, changed in [(0, old - new), (1, new - old)]:
             for item in sorted(changed):
                 emit(1049, 51, layer_groups[item], 56, active, step=step_groups[i])
-        emit(1268, 51, step_groups[(i + 1) % len(step_groups)], 63, delay, step=step_groups[i])
+        emit(1268, 51, step_groups[(i + 1) % len(step_groups)], 63, delays[i], step=step_groups[i])
     return result

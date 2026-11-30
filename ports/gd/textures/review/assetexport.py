@@ -52,7 +52,8 @@ def assetlevel(service, request):
     sprite = SimpleNamespace(height=frame["height"], layers=groups, states=states)
     offsets = placement(sprite, factor)
     steps = range(max(groups, default=0)+1, max(groups, default=0)+1+len(states))
-    control = triggers(sprite, offsets, groups, steps)
+    control = triggers(sprite, offsets, groups, steps, delay=[f["duration"] for f in frames]
+                       if all("duration" in f for f in frames) else .17)
     top = 75 + frame["height"] * factor
     rows = []
     for group, offset in zip(groups, offsets, strict=True):

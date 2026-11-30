@@ -51,7 +51,7 @@ export function reviews(initial, changed) {
     errors.delete(id)
     const item = pending.get(id)
     try {
-      const response = await fetch("/api/issues", {method:"PUT",headers:{"Content-Type":"application/json"},
+      const response = await fetch("api/issues", {method:"PUT",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({...item,id,revision:records.get(id)?.revision || 0})})
       if (response.status === 409) {
         const current = await response.json()

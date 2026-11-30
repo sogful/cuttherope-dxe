@@ -99,7 +99,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
     status.textContent = "Generating " + requested + " variations..."
     try {
       const [result,base,image,view] = await Promise.all([
-        post("/api/variations",{id:selected.id,revision,count:requested},current.signal),
+        post("api/variations",{id:selected.id,revision,count:requested},current.signal),
         station(selected),source(selected),engine()
       ])
       if (request !== current) return
@@ -112,7 +112,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
         if (exhausted) return []
         current.signal.throwIfAborted()
         status.textContent = "Finding more distinct variations..."
-        const extra = await post("/api/variations",{id:selected.id,revision,batch:result.batch,
+        const extra = await post("api/variations",{id:selected.id,revision,batch:result.batch,
           count:Math.min(requested,Math.ceil(missing*1.5))},current.signal)
         exhausted = extra.exhausted
         return entries(extra.variants)
@@ -175,7 +175,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
     update()
     status.textContent = "Saving the variation..."
     try {
-      const result = await post("/api/variations/select",{id,revision,batch,variation:choice.id})
+      const result = await post("api/variations/select",{id,revision,batch,variation:choice.id})
       accepted(result,choice.geometry)
     } catch (error) {
       status.textContent = error.message
