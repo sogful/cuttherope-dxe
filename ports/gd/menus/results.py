@@ -126,55 +126,64 @@ class resultpanel(roundbuilder):
         demo,g = self.demo,self.g
         value = "results/"+name
         paint = value+" paint"
-        width = 2*round(size*.29)
+        proportional = name=="score"
+        radii = [round(size*.29)]*10
+        if proportional:
+            if demo.font6:
+                from .fontatlas import nativeadvance
+                advances = [nativeadvance(c)*size/28 for c in "0123456789"]
+            else:
+                from .menutext import outlineshape,vectorbackend
+                digits = "0123456789"
+                _,top,_,bottom = outlineshape(digits,None).bounds
+                face = vectorbackend()[1][0][1]
+                advances = [p.x()*size/(bottom-top) for p in face.advancesForGlyphIndexes(face.glyphIndexesForString(digits))]
+            radii = [max(1,round(width/2)) for width in advances]
         for i in range(count):
             slot = f"{value} place {i}"
-            gx = x+((count-1)/2-i)*width
+            groups = [group]
+            for j in range(count):
+                if j!=i:
+                    groups.append(f"{value} {'left' if i>j else 'right'} of {j}")
             g.spawn(paint,slot)
-            self.calc(slot,slot+" high",value,factor=10**-i,rounding=2)
-            self.calc(slot,slot+" carry",value,factor=10**(-i-1),rounding=2)
+            self.calc(slot,slot+" high",value,factor=10**i,divide=True,rounding=2)
+            self.calc(slot,slot+" carry",slot+" high",factor=10,divide=True,rounding=2)
             self.calc(slot,slot+" base",slot+" carry",factor=10)
             self.calc(slot,slot+" digit",slot+" high",2,slot+" base")
-            if i<minimum:
-                g.spawn(slot,slot+" paint")
-            else:
-                g.compare(slot,value,10**i-1,slot+" paint",1)
-                g.compare(slot,value,10**i,slot+" blank",2)
+            self.add(slot,slot+" digit")
+            if i>=minimum:
+                g.compare(slot,slot+" high",0,slot+" blank")
+                g.assign(slot+" blank",slot+" digit",0)
+            self.calc(slot,slot+" change",slot+" digit",2,slot+" previous",absolute=True)
+            update = slot+" update"
+            g.compare(slot,slot+" change",0,update,1)
+            g.assign(update,slot+" radius",0)
             for digit in range(10):
                 glyph = f"{slot} glyph {digit}"
-                demo.label(scene,str(digit),gx,y,size,width,False,(group,value+" glyphs",glyph),color="000000")
+                demo.label(scene,str(digit),x,y,size,size if proportional else 2*radii[digit],False,
+                           (*groups,glyph),color="000000")
                 self.alpha("boot/start",glyph,0)
                 hide,show = f"{slot} hide {digit}",f"{slot} show {digit}"
-                g.compare(slot+" paint",slot+" digit",digit,show)
-                g.compare(slot+" paint",slot+" digit",digit,hide,1)
-                g.compare(slot+" paint",slot+" digit",digit,hide,2)
+                g.compare(update,slot+" previous",digit+1,hide)
+                g.compare(update,slot+" digit",digit+1,show)
                 self.alpha(show,glyph,1)
                 self.alpha(hide,glyph,0)
-                if i>=minimum:
-                    self.alpha(slot+" blank",glyph,0)
-        for missing in range(count-minimum+1):
-            length = count-missing
-            target = f"{value} center {missing}"
-            select = f"{value} length {length}"
-            if length==count:
-                g.spawn(paint,select)
-            else:
-                g.compare(paint,value,10**length,select,2)
-            if length==minimum:
-                g.spawn(select,target)
-            else:
-                g.compare(select,value,10**(length-1)-1,target,1)
-            for old in range(count-minimum+1):
-                if old==missing:
-                    continue
-                shift = f"{target} from {old}"
-                g.compare(target,value+" centered",old,shift)
-                g.move(shift,value+" glyphs",(old-missing)*width/2,0)
-                g.assign(shift,value+" centered",missing)
+                g.assign(show,slot+" radius",radii[digit])
+            self.calc(update,slot+" offset",slot+" radius",2,slot+" old radius")
+            widths = {0,*radii}
+            for delta in sorted({a-b for a in widths for b in widths if a!=b}):
+                shift = f"{slot} shift {delta}"
+                g.compare(update,slot+" offset",delta,shift)
+                if i+1<count:
+                    g.move(shift,f"{value} left of {i}",-delta,0)
+                if i:
+                    g.move(shift,f"{value} right of {i}",delta,0)
+            self.calc(update,slot+" old radius",slot+" radius")
+            self.calc(update,slot+" previous",slot+" digit")
 
     def scores(self):
         g = self.g
-        self.digits("score",282,193,13,4,"results/score value")
+        self.digits("score",282,193,17.6,4,"results/score value")
         self.digits("unpaid",325,217,11.5,4,"results/star bonus")
         self.digits("minutes",316,217,11.5,2,"results/time bonus")
         self.demo.label(scene,":",322,217,11.5,4,False,("results/time bonus",),color="000000")

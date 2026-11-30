@@ -66,7 +66,7 @@ class demo:
         self.locales = list(self.languages)
         assert self.locales[0]=="en"
         self.park = {scene:3500+i*640 for i,scene in enumerate(screens)}
-        self.park.update(backdrop=11600,covers=12600,ribbons=13600,navigation=14600,shadow=0,logo=15600)
+        self.park.update(backdrop=11600,covers=12600,ribbons=13600,navigation=14600,shadow=2700,logo=15600)
         self.park["binding"] = self.park["loading dim"] = self.park["covers"]
         self.langpark = {code:18000+i*690 for i,code in enumerate(self.locales)}
         self.hitboxes = {scene:[] for scene in screens}
@@ -195,14 +195,16 @@ class demo:
         key = "bgr_01_cover#0"
         frame = self.catalog[key]
         width = camera_height*frame["width"]/frame["height"]
+        from .flaps import moving
+        still = self.g.group("art/still flaps")
         for side,direction in (("left",-1),("right",1)):
-            group = self.g.group("art/cover "+side)
             x = center+direction*width/2
             self.g.rect(x,middle+self.park["covers"],width+.2,camera_height,
-                        self.g.tint("de9b5e"),(self.viewgroup("covers"),group),-3,-1000)
-            self.sprite("covers",key,x,middle,width,camera_height,(group,),-3,rotation=180 if direction==1 else 0)
+                        self.g.tint("de9b5e"),(self.viewgroup("covers"),still),-3,-1000)
+            self.sprite("covers",key,x,middle,width,camera_height,(still,),-3,rotation=180 if direction==1 else 0)
+            moving(self,self.data/frame["source"],side,x,middle+self.park["covers"],width,camera_height)
             self.g.rect(x,middle+self.park["loading dim"],width+.2,camera_height,
-                        self.g.tint(ink),(self.viewgroup("loading dim"),group,
+                        self.g.tint(ink),(self.viewgroup("loading dim"),self.g.group("art/cover "+side),
                                           self.g.group("art/flap shade "+side)),-1,-900)
             self.g.rect(center+direction*width,middle+self.park["covers"],.1,.1,self.g.tint(ink,0),
                         (self.viewgroup("covers"),self.g.group("art/hinge "+side)))
@@ -216,21 +218,8 @@ class demo:
             self.sprite("binding",f"menu_level_ui#{index}",x,y,width,height,
                         (self.g.group("art/cover tape "+side),),1)
         self.placed("ribbons",self.matches("home","menu_bgr#1")[0],-1)
-        shadow = self.g.group("art/shadow pivot")
-        self.g.rect(center,middle,.1,.1,self.g.tint(ink,0),(self.viewgroup("shadow"),shadow),-1)
-        key = "menu_bgr_shadow#0"
-        frame = self.catalog[key]
-        scale = 2*camera_height/1440
-        halfpixel = scale/2
-        dx = (frame["width"]%2)*halfpixel
-        dy = (frame["height"]%2)*halfpixel
-        x = center+(dx-dy)/math.sqrt(2)
-        y = middle-(dx+dy)/math.sqrt(2)
-        parts = self.g.group("art/rotating shadow")
-        self.sprite("shadow",key,x,y,scale*frame["width"],scale*frame["height"],(parts,),1,-1500,45)
-        self.g.trigger("shadow/turn",1346,{51:parts,71:shadow,69:1,10:75})
-        self.g.spawn("boot/start","shadow/turn",.04)
-        self.g.spawn("shadow/turn","shadow/turn",75)
+        from .shadow import curtain
+        curtain(self,center,middle,2*camera_height/1440)
 
     def route(self,source,target,action=None):
         node = action or f"{source}/open {target}"
@@ -397,7 +386,7 @@ class demo:
             identities = tuple(self.g.group(group) for group in groups)
             self.sprite(scene,"menu_level_ui#0",x,y+offset,42.23,43.56,identities,3)
             self.markedstars(index,x,y,identities,offset)
-            self.label(scene,str(index),x+1,y+3+offset,12.2,24,False,groups)
+            self.label(scene,str(index),x+.5,y+3+offset,18.4,28,False,groups)
         self.startotal(scene,523,352)
         self.back(scene,self.route(scene,"box"))
 
@@ -416,7 +405,19 @@ class demo:
         for key,row,icon,mark in zip(("sound","music"),self.matches(scene,"menu_options_packed#0"),
                 ("menu_options_packed#2","menu_options_packed#3"),self.matches(scene,"menu_options_packed#4"),strict=True):
             self.control(scene,row,key,f"settings/{key}",False)
+            start = len(self.g.objects)
             self.placed(scene,self.matches(scene,icon)[0],5)
+            for part in self.g.objects[start:]:
+                alpha = part[21]
+                tint = ("audio icon",key,alpha)
+                if tint not in self.g.tints:
+                    channel = 350+len(self.g.tints)
+                    self.g.tints[tint] = channel
+                    self.g.colors[channel] = (128,0,0,alpha/510)
+                    for mode,red in ((0,128),(1,255)):
+                        self.g.trigger(f"settings/{key} {mode} apply",899,
+                                       {23:channel,7:red,8:0,9:0,10:0,35:(alpha/255 if mode else alpha/510)})
+                part[21] = self.g.tints[tint]
             self.placed(scene,mark,7,(self.g.group(f"art/{key} off"),))
 
     def drawsettings(self):
@@ -513,7 +514,7 @@ class demo:
         self.sprite("loading","menu_level_ui#9",194,123,185.6,175.4,(self.g.group("art/loading cutter"),))
         self.sprite("loading","menu_level_ui#8",275,343,68.2,90.45,(self.g.group("art/tape roll"),))
         self.g.toggle("boot/start","art/tape roll",False)
-        self.label("loading","loading",284.5,206,10,92)
+        self.label("loading","loading",284.5,206,17.3,132)
         from .gameplay import drawgameplay
         drawgameplay(self)
         self.shade("pause",.5,"1a1a1a")
@@ -650,6 +651,8 @@ class demo:
         self.g.text(f"inf_inp:2 worldMouseX {self.g.item('mouse x')}",700,1570)
         self.g.text(f"inf_inp:2 worldMouseY {self.g.item('mouse y')}",700,1545)
         self.g.text(f"inf_inp:1 leftMouse 1 {self.g.group('input/click')}",700,1520)
+        from .splash import opening
+        opening(self)
         self.g.labels(lambda event:event.split("/")[0])
         return self.g
 
