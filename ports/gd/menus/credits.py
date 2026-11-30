@@ -59,12 +59,7 @@ def drawcredits(demo):
     step = 2
     steps = math.ceil((83-y)/step)
     item = demo.g.item("credits scroll")
-    if demo.font6:
-        for text,y,size in lines:
-            demo.label(scene,text,284.5,y,size,277,False,(group,),color="000000")
-        swaps = {}
-    else:
-        swaps = creditglyphs(demo,lines,group,step)
+    swaps = creditglyphs(demo,lines,group,step)
     demo.g.compare("about/tick","scene",6,"about/check scroll")
     for position,moves in swaps.items():
         place = f"about/set letters {position}"
@@ -99,44 +94,56 @@ def drawcredits(demo):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def creditglyphs(demo,lines,scrollgroup,step):
+def dxpositions(text,y,size):
     _,faces,_,_ = vectorbackend()
     _,font = faces[0]
     ref = outlineshape("Ag",None).bounds
     height = ref[3]-ref[1]
     number = outlineshape("0123456789",None).bounds
     digitheight = number[3]-number[1]
+    glyphs = font.glyphIndexesForString(text)
+    advances = [p.x() for p in font.advancesForGlyphIndexes(glyphs)]
+    width = sum(advances)
+    scale = min(size/height,277/width)
+    left = 284.5-width*scale/2
+    bounds = outlineshape(text,None).bounds
+    baseline = y+(bounds[1]+bounds[3])*scale/2
+    for char,advance in zip(text,advances,strict=True):
+        if not char.isspace():
+            xmin,ymin,xmax,ymax = outlineshape(char,None).bounds
+            x = left+(xmin+xmax)*scale/2
+            center = baseline-(ymin+ymax)*scale/2
+            reference = digitheight if char.isdecimal() else height
+            yield char,x,center,max(reference,ymax-ymin)*scale
+        left += advance*scale
+
+
+def creditglyphs(demo,lines,scrollgroup,step):
+    from .fontatlas import emheight, glyphs, positions
+
     slots = {}
     swaps = {}
     count = 0
     for text,y,size in lines:
-        glyphs = font.glyphIndexesForString(text)
-        advances = [p.x() for p in font.advancesForGlyphIndexes(glyphs)]
-        width = sum(advances)
-        scale = min(size/height,277/width)
-        left = 284.5-width*scale/2
-        bounds = outlineshape(text,None).bounds
-        baseline = y+(bounds[1]+bounds[3])*scale/2
-        for char,advance in zip(text,advances,strict=True):
-            if not char.isspace():
-                xmin,ymin,xmax,ymax = outlineshape(char,None).bounds
-                x = left+(xmin+xmax)*scale/2
-                center = baseline-(ymin+ymax)*scale/2
-                key = char,scale
-                copies = slots.setdefault(key,[])
-                reuse = next((s for s in copies if s["y"]-center > 344),None)
-                if reuse is None:
-                    count += 1
-                    name = f"art/credit letter {count}"
-                    reference = digitheight if char.isdecimal() else height
-                    demo.label("about",char,x,center,max(reference,ymax-ymin)*scale,277,False,
-                               (scrollgroup,name),color="000000")
-                    copies.append({"name":name,"startx":x,"starty":center,"x":x,"y":center})
-                else:
-                    threshold = math.ceil((377-reuse["y"])/step)
-                    dx = round(x-reuse["startx"])-round(reuse["x"]-reuse["startx"])
-                    dy = round(center-reuse["starty"])-round(reuse["y"]-reuse["starty"])
-                    swaps.setdefault(threshold,[]).append((reuse["name"],dx,dy))
-                    reuse.update(x=x,y=center)
-            left += advance*scale
+        if demo.font6:
+            if any(char not in glyphs("-uhd") for char in text):
+                demo.label("about",text,284.5,y,size,277,False,(scrollgroup,),color="000000")
+                continue
+            letters = ((ch,x,cy,scale*emheight) for ch,x,cy,scale in positions(text,284.5,y,size,277))
+        else:
+            letters = dxpositions(text,y,size)
+        for char,x,center,height in letters:
+            copies = slots.setdefault((char,height),[])
+            reuse = next((s for s in copies if s["y"]-center > 344),None)
+            if reuse is None:
+                count += 1
+                name = f"art/credit letter {count}"
+                demo.label("about",char,x,center,height,277,False,(scrollgroup,name),color="000000")
+                copies.append({"name":name,"startx":x,"starty":center,"x":x,"y":center})
+            else:
+                threshold = math.ceil((377-reuse["y"])/step)
+                dx = round(x-reuse["startx"])-round(reuse["x"]-reuse["startx"])
+                dy = round(center-reuse["starty"])-round(reuse["y"]-reuse["starty"])
+                swaps.setdefault(threshold,[]).append((reuse["name"],dx,dy))
+                reuse.update(x=x,y=center)
     return swaps

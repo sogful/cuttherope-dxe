@@ -10,7 +10,9 @@ root = Path(__file__).resolve().parents[3]
 center = (284,206)
 
 
-def splitcaption(text, width, size, language):
+def splitcaption(text, width, size, language, font6=False):
+    from .fontatlas import emheight, glyphs, layout
+
     sample = outlineshape(font_samples.get(language,"Ag"),language).bounds
     unit = size/(sample[3]-sample[1])
     words = text.replace("*","").split()
@@ -21,8 +23,13 @@ def splitcaption(text, width, size, language):
     current = ""
     for piece in pieces:
         candidate = glue.join((current,piece)) if current else piece
-        bounds = outlineshape(candidate,language).bounds
-        if current and (bounds[2]-bounds[0])*unit>width:
+        if font6 and all(char in glyphs("-uhd") for char in candidate):
+            bounds = layout(candidate)[1]
+            span = (bounds[2]-bounds[0])*size/emheight
+        else:
+            bounds = outlineshape(candidate,language).bounds
+            span = (bounds[2]-bounds[0])*unit
+        if current and span>width:
             lines.append(current)
             current = piece
         else:
@@ -35,7 +42,34 @@ def splitcaption(text, width, size, language):
 #//////////////////////////////////////////////////////////////////////#
 
 
+def placeletters(demo,line,x,y,size,width,marks,slots,letters,load,unload):
+    from .fontatlas import emheight, positions
+
+    g = demo.g
+    for char,px,py,factor in positions(line,x,y,size,width):
+        letter = (marks[-1],char,round(factor,8))
+        slot = (*letter,letters[letter])
+        letters[letter] += 1
+        if slot not in slots:
+            name = f"{marks[0]} ink {len(slots)+1}"
+            slots[slot] = name,px,py
+            ink = (demo.viewgroup("rainbow"),*(g.group(mark) for mark in (*marks,name)))
+            groups = ".".join(map(str,ink))
+            for row in demo.inkrows(char,px,py,factor*emheight,g.tint("000000")):
+                g.objects.append({**row,57:groups,24:6,121:1,134:1})
+            g.toggle("boot/start",name,False)
+        name,ox,oy = slots[slot]
+        dx,dy = round(px-ox),round(py-oy)
+        g.toggle(load,name,True)
+        g.toggle(unload,name,False)
+        if dx or dy:
+            g.move(load,name,dx,dy)
+            g.move(unload,name,-dx,-dy)
+
+
 def buildtutorials(builder):
+    from .fontatlas import glyphs
+
     demo,g = builder.demo,builder.g
     locales = {code:json.loads((root/f"content/locales/{code}.json").read_bytes()).get("TUTORIAL_TEXTS",{})
                for code in demo.locales}
@@ -56,8 +90,11 @@ def buildtutorials(builder):
         g.toggle(init,group,True)
         g.toggle(clear,group,False)
         positions = {}
+        slots = {}
         for code in demo.locales:
             ordinal = collections.Counter()
+            letters = collections.Counter()
+            load,unload = f"tutorial/show {index} {code}",f"tutorial/hide {index} {code}"
             fallback = "zh" if code=="zh_tw" else "en"
             nodes = bylocale.get(code) or bylocale.get(fallback) or bylocale["en"]
             for node in nodes:
@@ -73,12 +110,16 @@ def buildtutorials(builder):
                     text = locales[code].get(key) or locales["en"][key]
                     span = min(float(node.get("width")),max(1,width-float(node.get("x"))))*scale
                     fontsize = 11*scale/(2/3)
-                    lines = splitcaption(text,span,fontsize,code)
+                    lines = splitcaption(text,span,fontsize,code,demo.font6)
                     groups = (demo.viewgroup("rainbow"),g.group("locale/"+code),*(g.group(mark) for mark in marks))
                     hidden = demo.langpark[code] if code!="en" else 0
                     for number,line in enumerate(lines):
                         cy = y-(number+.5)*fontsize*1.12+demo.park["rainbow"]+hidden
-                        for row in demo.textrows(line,x+span/2,cy,fontsize,g.tint("000000"),span,code):
+                        if demo.font6 and len(demo.locales)>1 and all(ch in glyphs("-uhd") for ch in line):
+                            placeletters(demo,line,x+span/2,cy-hidden,fontsize,span,marks,
+                                         slots,letters,load,unload)
+                            continue
+                        for row in demo.inkrows(line,x+span/2,cy,fontsize,g.tint("000000"),span,code):
                             g.objects.append({**row,57:".".join(map(str,groups)),24:6,121:1,134:1})
                     continue
                 frame = int(node.tag[8:])-1
@@ -97,13 +138,12 @@ def buildtutorials(builder):
                     positions[key] = x,y
                     g.toggle("boot/start",name,False)
                 dx,dy = (round(a-b) for a,b in zip((x,y),positions[key],strict=True))
-                load,unload = f"tutorial/show {index} {code}",f"tutorial/hide {index} {code}"
                 g.toggle(load,name,True)
                 g.toggle(unload,name,False)
                 if dx or dy:
                     g.move(load,name,dx,dy)
                     g.move(unload,name,-dx,-dy)
-            if ordinal:
+            if ordinal or letters:
                 codeindex = demo.locales.index(code)
                 g.compare(init,"language",codeindex,load)
                 g.compare(clear,"tutorial/language",codeindex,unload)

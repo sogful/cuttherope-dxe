@@ -2,9 +2,9 @@ from functools import lru_cache
 import math
 import os
 from pathlib import Path
-import re
 import sys
 import unicodedata
+from .fontatlas import glyphs as nativeglyphs
 
 
 repository = Path(__file__).resolve().parents[3]
@@ -156,17 +156,6 @@ def textrows(text, x, y, size, colour=255, maxwidth=math.inf, language=None, out
 
 
 #//////////////////////////////////////////////////////////////////////#
-
-
-@lru_cache(maxsize=1)
-def nativeglyphs():
-    descriptor = repository / "ports/gd/game/Resources/gjFont05.fnt"
-    glyphs = {}
-    for line in descriptor.read_text(encoding="utf-8-sig").splitlines():
-        if line.startswith("char id="):
-            fields = dict((key, int(value)) for key, value in re.findall(r"(\w+)=(-?\d+)", line))
-            glyphs[chr(fields["id"])] = fields
-    return glyphs
 
 
 def nativefontrows(text, x, y, size, colour=255, maxwidth=math.inf, language=None, outline_colour=None):

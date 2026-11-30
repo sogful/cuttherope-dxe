@@ -76,7 +76,7 @@ class roundbuilder:
         self.g.compare("game/pause request","game/active",1,self.demo.route(scene,"pause"))
         self.sprite("hud_ui#0",505,354,21,22,z=5)
         self.demo.button(scene,"restart",505,353,25,26,"game/restart request",caption=False)
-        self.g.compare("game/restart request","game/active",1,self.demo.route(scene,"loading"))
+        self.g.compare("game/restart request","game/active",1,"rainbow/restart")
 
     def map(self,index):
         g = self.g
@@ -261,11 +261,14 @@ class roundbuilder:
         g.spawn(node,"game/contacts")
         for name,op,limit in [("posx",1,318),("posx",2,-318),("posy",1,200),("posy",2,-192)]:
             g.compare("game/contacts",name,limit,"game/lost",op)
-        for kind,trigger in (("lost",self.demo.route(scene,"loading")),("fed",self.demo.route(scene,"results"))):
+        for kind,trigger,delay in (("lost","rainbow/restart",1),("popped","rainbow/restart",1.3),
+                                   ("fed",self.demo.route(scene,"results"),125/60)):
             event = "game/"+kind
             g.compare(event,"game/active",1,event+" commit")
             g.assign(event+" commit","game/active",0)
-            g.spawn(event+" commit",trigger,.24 if kind=="fed" else 0)
+            g.spawn(event+" commit",trigger,delay)
+        g.toggle("game/popped commit","game/candy",False)
+        g.toggle("game/popped commit","game/floating bubble",False)
         g.toggle("game/fed commit","game/candy",False)
         g.toggle("game/fed commit","game/floating bubble",False)
         g.toggle("game/fed commit","game/pose idle",False)
@@ -355,7 +358,7 @@ class roundbuilder:
                 self.calc(event,out,"pr1",1 if out=="wide" else 2,"pr2",.01,True)
             self.calc(event,"wide","wide",2,slot+"half")
             g.compare(event,"wide",7,event+" strip",2)
-            g.compare(event+" strip","thin",11,"game/lost",2)
+            g.compare(event+" strip","thin",11,"game/popped",2)
 
     def input(self):
         g = self.g

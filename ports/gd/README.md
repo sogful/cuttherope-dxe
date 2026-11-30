@@ -6,10 +6,12 @@ from the repository root, build either level using the reviewed sprite data in `
 
 ```powershell
 python -m ports.gd.menus.prototype cardboard-menus.gdlvl
-python -m ports.gd.menus.prototype cardboard-font6.gdlvl --font6
+python -m ports.gd.menus.prototype cardboard-dx-font.gdlvl --dx-font
 ```
 
-the first build uses the DX fonts. the comparison uses GD font 6 for supported captions. both use Infinite Inputs for the mouse. the level's triggers handle physics, rope cutting and menu navigation.
+the main build uses Geometry Dash font 6 (GoodDog Old) for white captions. dark captions use editable shapes traced from the same font's ink. the generator reads `gjFont05.fnt`, `gjFont05-uhd.fnt` and `gjFont05-uhd.png` from the isolated game's Resources folder. localized captions outside the atlas use the shipped DX fonts. the comparison uses the outlined DX fonts throughout.
+
+both builds use Infinite Inputs for the mouse. the level's triggers handle physics, rope cutting and menu navigation.
 
 ## isolated game
 

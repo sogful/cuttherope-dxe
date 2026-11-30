@@ -30,8 +30,52 @@ def parkroundsprites(demo):
 
 
 def parkcaptions(demo):
-    if len(demo.locales) == 1:
-        return
+    if len(demo.locales) > 1:
+        parktranslations(demo)
+    graph = demo.g
+    scenes = {demo.viewgroup(name) for name in demo.park}
+    dense = {demo.viewgroup(name) for name in ("results","quit")}
+    counts = {}
+    banks = {}
+    shifts = {}
+    for row in graph.objects:
+        if 57 not in row:
+            continue
+        groups = str(row[57])
+        scene = int(groups.split(".",1)[0])
+        caption = row[1] in (693,914) and 43 not in row
+        if scene not in scenes or not (caption or scene in dense):
+            continue
+        cell = int(row[2]//500),int(row[3]//500)
+        count = counts.get(cell,0)
+        counts[cell] = count+1
+        key = *cell,count//150
+        if key not in banks:
+            index = len(banks)
+            dx = 44000+600*(index%35)-500*cell[0]
+            dy = 14000+600*(index//35)-500*cell[1]
+            membership = []
+            for axis,offset in ((28,dx),(29,dy)):
+                if not offset:
+                    continue
+                shift = axis,offset
+                if shift not in shifts:
+                    group = graph.group(f"caption positions/{axis} {offset}")
+                    graph.trigger("boot/start",901,{51:group,axis:-offset,10:0})
+                    shifts[shift] = group
+                membership.append(str(shifts[shift]))
+            banks[key] = dx,dy,".".join(membership)
+        dx,dy,extra = banks[key]
+        row[2] += dx
+        row[3] += dy
+        if extra:
+            row[57] = groups+"."+extra
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def parktranslations(demo):
     graph = demo.g
     scenes = {demo.viewgroup(name):name for name in demo.hitboxes}
     languages = {graph.groups["locale/"+code]:code for code in demo.locales}
@@ -51,6 +95,9 @@ def parkcaptions(demo):
                 memberships[groups] = None
                 continue
             code = next((languages[i] for i in ids if i in languages),None)
+            if scene=="quit" and code is not None:
+                memberships[groups] = None
+                continue
             chapter = next((chapters[i] for i in ids if i in chapters),0)
             page = f"tutorial {chapter}" if chapter else scene
             key = page,code
