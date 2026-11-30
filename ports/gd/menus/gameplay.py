@@ -1,7 +1,7 @@
 import math
 from pathlib import Path
 import xml.etree.ElementTree as xml
-from . import presentation, ropes, roundcontacts, trails
+from . import presentation, ropes, roundcontacts, roundlayers, trails
 
 root = Path(__file__).resolve().parents[3]
 scene = "rainbow"
@@ -77,7 +77,7 @@ class roundbuilder:
                 half = (11+size*12)*scale/(2/3)
                 angle = int(entry.get("angle",0))
                 group = f"game/level {index} {slot}"
-                presentation.quad(self,"obj_spikes",7+size,(group,),3,center[0]+x,center[1]+y,
+                presentation.quad(self,"obj_spikes",7+size,(group,),roundlayers.spike,center[0]+x,center[1]+y,
                                   scale=scale/3,angle=angle)
                 g.toggle("boot/start",group,False)
                 g.toggle(init,group,True)
@@ -276,9 +276,7 @@ class roundbuilder:
         g.spawn("boot/start","game/clock",.15)
         g.spawn("game/clock","game/clock",.0333)
         g.compare("game/clock","scene",8,"game/while playing")
-        g.compare("game/while playing","menu transition",0,"game/check cover")
-        g.compare("game/check cover","box opening",0,"game/check active")
-        g.compare("game/check active","game/active",1,node)
+        g.compare("game/while playing","game/active",1,node)
 
     def distance(self,node,slot):
         prefix = slot+" contact "
@@ -350,7 +348,7 @@ class roundbuilder:
             g.assign("boot/start","game/mouse origin "+axis,round(value))
         release = g.group("game/release")
         g.text(f"inf_inp:1 leftMouse 0 {release}",700,1495)
-        g.compare("input/ready","scene",8,"game/press gate")
+        g.compare("input/click","scene",8,"game/press gate")
         g.compare("game/press gate","game/active",1,"game/allow pointer")
         g.compare("game/allow pointer","viewport/input",1,"game/press")
         g.compare("game/release","game/drag",1,"game/sample")

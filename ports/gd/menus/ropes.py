@@ -78,6 +78,8 @@ def material(g,slot):
 
 
 def strand(builder, slot):
+    from . import roundlayers
+
     demo,g = builder.demo,builder.g
     scene = "rainbow"
     for sample,channel in enumerate(material(g,slot),1):
@@ -92,7 +94,7 @@ def strand(builder, slot):
         groups = (demo.viewgroup(scene),*(g.group(key) for key in keys))
         assert len(groups)<=10
         diameter = 1.76/50
-        g.object(497,284,206+demo.park[scene],{21:channel,22:channel,24:2,25:0,57:".".join(map(str,groups)),
+        g.object(497,284,206+demo.park[scene],{21:channel,22:channel,24:roundlayers.firstrope+2*slot,25:0,57:".".join(map(str,groups)),
                  64:1,67:1,96:1,121:1,128:diameter,129:diameter,134:1})
 
 

@@ -84,6 +84,8 @@ def arrow(mask):
 
 
 def restart(builder,x,y,scale):
+    from . import roundlayers
+
     demo = builder.demo
     source = demo.catalog["hud_ui#0"]
     with Image.open(demo.data/source["source"]) as image:
@@ -105,4 +107,4 @@ def restart(builder,x,y,scale):
         if mask.any():
             color = ink(np.median(composited[mask],axis=0))
             rows.extend((*shape,color,1) for shape in arrow(mask))
-    stamp(builder,rows,"restart face",x,y,w,h,scale,(),5)
+    stamp(builder,rows,"restart face",x,y,w,h,scale,(),roundlayers.hud)

@@ -18,11 +18,13 @@ def burst(g,node,marker):
 
 
 def buildtrail(builder):
+    from . import roundlayers
+
     g,demo = builder.g,builder.demo
     view = demo.viewgroup("rainbow")
     y = 206+demo.park["rainbow"]
     group = g.group("trail/white particle")
-    g.object(2065,284,y,{**particles(),57:f"{view}.{group}",24:5,25:100})
+    g.object(2065,284,y,{**particles(),57:f"{view}.{group}",24:roundlayers.cuttrail,25:100})
     for sample in range(1,17):
         marker = f"trail/point {sample}"
         groups = (view,g.group(marker),g.group("trail/origin"),

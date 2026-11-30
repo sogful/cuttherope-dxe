@@ -1,0 +1,16 @@
+support = 0
+target = 1
+tutorialtext = 2
+tutorialsign = 3
+bubbleback = 4
+bubblefront = 5
+spike = 6
+hookback = 7
+hookradius = 8
+firstrope = 9
+starhalo = 23
+star = 24
+candy = 25
+attachedbubble = 28
+cuttrail = 29
+hud = 30

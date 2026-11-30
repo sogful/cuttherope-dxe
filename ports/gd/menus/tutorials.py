@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import xml.etree.ElementTree as xml
 
+from . import roundlayers
 from .menutext import font_samples, outlineshape
 
 
@@ -11,7 +12,7 @@ center = (284,206)
 
 
 def splitcaption(text, width, size, language, font6=False):
-    from .fontatlas import emheight, glyphs, layout
+    from .fontatlas import covered, emheight, layout
 
     sample = outlineshape(font_samples.get(language,"Ag"),language).bounds
     unit = size/(sample[3]-sample[1])
@@ -23,7 +24,7 @@ def splitcaption(text, width, size, language, font6=False):
     current = ""
     for piece in pieces:
         candidate = glue.join((current,piece)) if current else piece
-        if font6 and all(char in glyphs("-uhd") for char in candidate):
+        if font6 and covered(candidate):
             bounds = layout(candidate)[1]
             span = (bounds[2]-bounds[0])*size/emheight
         else:
@@ -56,7 +57,7 @@ def placeletters(demo,line,x,y,size,width,marks,slots,letters,load,unload):
             ink = (demo.viewgroup("rainbow"),*(g.group(mark) for mark in (*marks,name)))
             groups = ".".join(map(str,ink))
             for row in demo.inkrows(char,px,py,factor*emheight,g.tint("000000")):
-                g.objects.append({**row,57:groups,24:6,121:1,134:1})
+                g.objects.append({**row,57:groups,24:roundlayers.tutorialtext,121:1,134:1})
             g.toggle("boot/start",name,False)
         name,ox,oy = slots[slot]
         dx,dy = round(px-ox),round(py-oy)
@@ -68,7 +69,7 @@ def placeletters(demo,line,x,y,size,width,marks,slots,letters,load,unload):
 
 
 def buildtutorials(builder):
-    from .fontatlas import glyphs
+    from .fontatlas import covered
 
     demo,g = builder.demo,builder.g
     locales = {code:json.loads((root/f"content/locales/{code}.json").read_bytes()).get("TUTORIAL_TEXTS",{})
@@ -115,12 +116,12 @@ def buildtutorials(builder):
                     hidden = demo.langpark[code] if code!="en" else 0
                     for number,line in enumerate(lines):
                         cy = y-(number+.5)*fontsize*1.43-fontsize*.4+demo.park["rainbow"]+hidden
-                        if demo.font6 and len(demo.locales)>1 and all(ch in glyphs("-uhd") for ch in line):
+                        if demo.font6 and len(demo.locales)>1 and covered(line):
                             placeletters(demo,line,x+span/2,cy-hidden,fontsize,span,marks,
                                          slots,letters,load,unload)
                             continue
                         for row in demo.inkrows(line,x+span/2,cy,fontsize,g.tint("000000"),span,code):
-                            g.objects.append({**row,57:".".join(map(str,groups)),24:6,121:1,134:1})
+                            g.objects.append({**row,57:".".join(map(str,groups)),24:roundlayers.tutorialtext,121:1,134:1})
                     continue
                 frame = int(node.tag[8:])-1
                 if frame==9:
@@ -134,7 +135,7 @@ def buildtutorials(builder):
                     sprite = f"tutorial_signs#{frame}"
                     art = demo.catalog[sprite]
                     factor = scale/3
-                    builder.sprite(sprite,x,y,art["width"]*factor,art["height"]*factor,(*marks,name),4,angle)
+                    builder.sprite(sprite,x,y,art["width"]*factor,art["height"]*factor,(*marks,name),roundlayers.tutorialsign,angle)
                     positions[key] = x,y
                     g.toggle("boot/start",name,False)
                 dx,dy = (round(a-b) for a,b in zip((x,y),positions[key],strict=True))

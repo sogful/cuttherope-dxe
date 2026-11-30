@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import ropes
+from . import ropes, roundlayers
 
 
 images = Path(__file__).resolve().parents[3] / "content/images"
@@ -68,9 +68,9 @@ def cycle(builder,name,frames,draw):
 
 def characters(builder):
     def target(frame,pose,group):
-        quad(builder,"char_animations",frame,("game/target","game/pose "+pose,group),3)
+        quad(builder,"char_animations",frame,("game/target","game/pose "+pose,group),roundlayers.target)
 
-    quad(builder,"char_supports",0,("game/target",),1)
+    quad(builder,"char_supports",0,("game/target",),roundlayers.support)
     cycle(builder,"idle",(0,2,4,6,8,10,12,14,16,18),
           lambda frame,group:target(frame,"idle",group))
     cycle(builder,"mouth",(32,34,36,38,40),lambda frame,group:target(frame,"open",group))
@@ -93,13 +93,13 @@ def stars(builder):
     frames = (1,3,5,7,9,11,13,15,17)
     def draw(i,group):
         for n in range(3):
-            quad(builder,"obj_star_idle",frames[(i+3*n)%len(frames)],(f"game/star{n}",group),3)
+            quad(builder,"obj_star_idle",frames[(i+3*n)%len(frames)],(f"game/star{n}",group),roundlayers.star)
     cycle(builder,"stars",range(len(frames)),draw)
     for n in range(3):
         star = builder.demo.catalog["obj_star_idle#0"]
         levelart.stamp(builder,levelart.glow(builder.demo.data/star["source"]),
                        f"star halo {n}",*center,star["width"],star["height"],unit,
-                       (f"game/star{n}","viewport/world"),1)
+                       (f"game/star{n}","viewport/world"),roundlayers.starhalo)
         x,y = (n+.5)*86*unit,366-87*unit/2
         hudstar(builder,n,x,y)
 
@@ -116,7 +116,7 @@ def hudstar(builder,n,x,y):
     g.trigger(item+" step",1817,{80:g.item(item),77:1})
     for i,frame in enumerate((1,3,5,7,9,11)):
         group = f"{item} image {i}"
-        quad(builder,"hud_ui",frame,(group,),5,x,y,restore=False)
+        quad(builder,"hud_ui",frame,(group,),roundlayers.hud,x,y,restore=False)
         g.toggle("game/initialize",group,i==0)
         if i:
             change = f"{item} step {i}"
@@ -139,8 +139,8 @@ def hooks(builder,slots,readmap):
             group = f"hook art/{n} base {base}"
             if group not in drawn:
                 drawn.add(group)
-                quad(builder,"obj_hook",base,(slot,group),2)
-                quad(builder,"obj_hook",base+1,(slot,group),3)
+                quad(builder,"obj_hook",base,(slot,group),roundlayers.hookback)
+                quad(builder,"obj_hook",base+1,(slot,group),roundlayers.firstrope+2*n+1)
                 g.toggle("boot/start",group,False)
             g.toggle(init,group,True)
             g.toggle(clear,group,False)
@@ -158,7 +158,7 @@ def hooks(builder,slots,readmap):
                     x,y = (math.cos(a)+math.cos(b))*extent/2,(math.sin(a)+math.sin(b))*extent/2
                     g.rect(center[0]+x,center[1]+builder.demo.park["rainbow"]+y,
                            2*extent*math.sin((b-a)/2),scale,g.tint("3380e6"),
-                           groups,z=1,angle=-90-math.degrees((a+b)/2))
+                           groups,z=roundlayers.hookradius,angle=-90-math.degrees((a+b)/2))
                 g.toggle("boot/start",ring,False)
             g.toggle(init,ring,True)
             g.toggle(clear,ring,False)
@@ -183,30 +183,30 @@ def build(builder,slots,segments,readmap):
     characters(builder)
     stars(builder)
     mass = f"game/draw{segments}"
-    for frame,z in enumerate((3,4,5)):
-        quad(builder,"candies/obj_candy_01_new",frame,(mass,"game/candy"),z,scale=unit*.71)
-    quad(builder,"obj_bubble",0,(mass,"game/floating bubble"),6)
+    for frame in range(3):
+        quad(builder,"candies/obj_candy_01_new",frame,(mass,"game/candy"),roundlayers.candy+frame,scale=unit*.71)
+    quad(builder,"obj_bubble",0,(mass,"game/floating bubble"),roundlayers.attachedbubble)
     for n in range(slots["bubble"]):
         group = (f"game/bubble{n}",)
-        quad(builder,"obj_bubble",n+1,group,2)
+        quad(builder,"obj_bubble",n+1,group,roundlayers.bubbleback)
         orb = f"animation/bubble {n}"
-        quad(builder,"obj_bubble",0,(*group,orb),3)
+        quad(builder,"obj_bubble",0,(*group,orb),roundlayers.bubblefront)
         g.toggle("game/initialize",orb,True)
     hooks(builder,slots["grab"],readmap)
-    edge = 569-8*unit
+    edge = 569-31-8*unit
     top = 366-8*unit
-    for key,index,action in (("pause",12,"game/pause request"),("restart",0,"game/restart request")):
+    for key,index,action in (("pause",12,"hud/pause request"),("restart",0,"game/restart request")):
         art = builder.demo.catalog[f"hud_ui#{index}"]
         w,h = art["width"]*unit,art["height"]*unit
         x,y = edge-w/2,top-h/2
         if index==0:
             levelart.restart(builder,x,y,unit)
         else:
-            quad(builder,"hud_ui",index,("animation/hud buttons",),5,x,y,restore=False)
+            quad(builder,"hud_ui",index,("animation/hud buttons",),roundlayers.hud,x,y,restore=False)
         builder.demo.button("rainbow",key,x,y,w+2,h+2,action,caption=False)
         edge -= w+8*unit
     g.trigger("boot/start",1007,{51:g.group("animation/hud buttons"),35:.67,10:0})
-    g.compare("game/pause request","game/active",1,builder.demo.route("rainbow","pause"))
+    g.compare("hud/pause request","game/active",1,builder.demo.route("rainbow","pause"))
     g.compare("game/restart request","game/active",1,"rainbow/restart")
 
 
