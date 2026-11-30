@@ -49,15 +49,15 @@ def glyphshape(char):
     return shape
 
 
-@lru_cache(maxsize=128)
-def glyphmesh(char):
+@lru_cache(maxsize=256)
+def glyphmesh(char, detail=1, corner=0):
     from ports.gd.allium.trace import objects
 
     shape = glyphshape(char)
     x1,y1,x2,y2 = shape.bounds
     origin = complex(-(x1+x2)/2,(y1+y2)/2)
     result = []
-    for line in objects(shape.simplify(1, preserve_topology=True),1,origin,1):
+    for line in objects(shape.simplify(detail, preserve_topology=True),1,origin,1,corner):
         parts = line.rstrip(";").split(",")
         row = dict(zip(parts[::2],parts[1::2]))
         result.append(tuple(float(row[key]) for key in ("2","3","6","128","129")))
@@ -94,14 +94,14 @@ def positions(text,x,y,size,maxwidth):
         yield char,x+(cx-(left+right)/2)*scale,y-(cy-(top+bottom)/2)*scale,scale
 
 
-def inkrows(text,x,y,size,colour=255,maxwidth=math.inf,language=None,outline_colour=None):
+def inkrows(text,x,y,size,colour=255,maxwidth=math.inf,language=None,outline_colour=None,detail=1,corner=0):
     from .menutext import textrows
 
     if not all(char in glyphs("-uhd") for char in text):
         return textrows(text,x,y,size,colour,maxwidth,language,outline_colour)
     rows = []
     for char,cx,cy,scale in positions(text,x,y,size,maxwidth):
-        for px,py,angle,sx,sy in glyphmesh(char):
+        for px,py,angle,sx,sy in glyphmesh(char,detail,corner):
             rows.append({1:693,2:round(cx+px*scale,4),3:round(cy+py*scale,4),6:round(angle,3),
                          21:colour,22:colour,64:1,67:1,96:1,128:round(sx*scale,7),129:round(sy*scale,7)})
     return rows

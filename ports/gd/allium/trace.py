@@ -34,9 +34,43 @@ def outline(fontpath, text, tracking=0):
     return unary_union([face for face in faces if path.contains(QPointF(*face.representative_point().coords[0]))])
 
 
-def objects(shape, scale, origin, color):
+def rightobject(foot, first, second, color):
+    if (first.conjugate() * second).imag > 0:
+        first, second = second, first
+    center = foot + (first + second) / 2
+    angle = -math.degrees(math.atan2(-first.imag, -first.real))
+    return f"1,693,2,{center.real:.6f},3,{center.imag:.6f},6,{angle:.6f},128,{abs(first)/30:.8f},129,{abs(second)/30:.8f},21,{color},22,{color};"
+
+
+def fitright(points, tolerance):
+    best = None
+    for i, start in enumerate(points):
+        for direction in (-1, 1):
+            end = points[(i + direction) % 3]
+            tip = points[(i - direction) % 3]
+            axis = end - start
+            local = (tip - start) / axis
+            if not -1 < local.real < 1:
+                continue
+            corner = min(0, local.real)
+            height = local.imag / (1 - max(0, local.real))
+            foot = start + corner * axis
+            second = 1j * height * axis
+            error = max(abs(foot-start), abs(foot+second-tip))
+            if error <= tolerance:
+                best = foot, end-foot, second
+                tolerance = error
+    return best
+
+
+def objects(shape, scale, origin, color, corner_tolerance=0):
     for triangle in constrained_delaunay_triangles(shape).geoms:
         points = [complex(x, -y) * scale + origin for x, y in list(triangle.exterior.coords)[:3]]
+        if corner_tolerance:
+            fitted = fitright(points, corner_tolerance * scale)
+            if fitted is not None:
+                yield rightobject(*fitted, color)
+                continue
         index = max(range(3), key=lambda i: abs(points[(i + 1) % 3] - points[i]))
         a, b, tip = [points[(index + i) % 3] for i in range(3)]
         edge = b - a
@@ -45,11 +79,7 @@ def objects(shape, scale, origin, color):
             first, second = end - foot, tip - foot
             if min(abs(first), abs(second)) < 0.00001:
                 continue
-            if (first.conjugate() * second).imag > 0:
-                first, second = second, first
-            center = foot + (first + second) / 2
-            angle = -math.degrees(math.atan2(-first.imag, -first.real))
-            yield f"1,693,2,{center.real:.6f},3,{center.imag:.6f},6,{angle:.6f},128,{abs(first)/30:.8f},129,{abs(second)/30:.8f},21,{color},22,{color};"
+            yield rightobject(foot, first, second, color)
 
 
 #//////////////////////////////////////////////////////////////////////#

@@ -1,3 +1,4 @@
+from functools import partial
 import json
 import math
 from pathlib import Path
@@ -5,6 +6,7 @@ import textwrap
 import xml.etree.ElementTree as xml
 
 from .menutext import outlineshape, vectorbackend
+from .gameplay import roundbuilder
 
 
 root = Path(__file__).resolve().parents[3]
@@ -56,39 +58,9 @@ def drawcredits(demo):
                 y -= 15
         y -= 10
 
-    step = 2
-    steps = math.ceil((83-y)/step)
-    item = demo.g.item("credits scroll")
-    swaps = creditglyphs(demo,lines,group,step)
-    demo.g.compare("about/tick","scene",6,"about/check scroll")
-    for position,moves in swaps.items():
-        place = f"about/set letters {position}"
-        restore = f"about/restore letters {position}"
-        demo.g.compare("about/check scroll","credits scroll",position-1,place)
-        demo.g.compare("about/rewind","credits scroll",position-1,restore,1)
-        for name,x,y in moves:
-            demo.g.move(place,name,x,y)
-            demo.g.move(restore,name,-x,-y)
-    demo.g.compare("about/check scroll","credits scroll",steps,"about/scroll",2)
-    demo.g.move("about/scroll",group,0,step)
-    demo.g.trigger("about/scroll",1817,{80:item,77:1})
-    demo.g.spawn("about/scroll","about/tick",.31)
-    demo.g.trigger("about/rewind",1616,{51:demo.g.group("about/tick")})
-    for i in reversed(range(steps.bit_length())):
-        offset = 1 << i
-        check = f"about/rewind bit {i}"
-        restore = f"about/restore offset {offset}"
-        demo.g.compare(check,"credits scroll",offset-1,restore,1)
-        demo.g.move(restore,group,0,-step*offset)
-        demo.g.trigger(restore,1817,{80:item,77:-offset})
-        if i:
-            demo.g.spawn(check,f"about/rewind bit {i-1}",.04)
-    demo.g.spawn("about/rewind",f"about/rewind bit {steps.bit_length()-1}",.04)
-    for node,(source,target) in demo.g.routes.items():
-        if target == scene:
-            demo.g.spawn(node,"about/tick",1.5)
-        if source == scene:
-            demo.g.spawn(node,"about/rewind")
+    band = 16
+    swaps = creditglyphs(demo,lines,group,band)
+    creditroll(demo.g).build(group,83-y,band,swaps)
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -119,11 +91,12 @@ def dxpositions(text,y,size):
 
 
 def creditglyphs(demo,lines,scrollgroup,step):
-    from .fontatlas import emheight, glyphs, positions
+    from .fontatlas import emheight, glyphs, inkrows, positions
 
     slots = {}
     swaps = {}
     count = 0
+    render = partial(inkrows,detail=2.7,corner=4) if demo.font6 else None
     for text,y,size in lines:
         if demo.font6:
             if any(char not in glyphs("-uhd") for char in text):
@@ -134,11 +107,11 @@ def creditglyphs(demo,lines,scrollgroup,step):
             letters = dxpositions(text,y,size)
         for char,x,center,height in letters:
             copies = slots.setdefault((char,height),[])
-            reuse = next((s for s in copies if s["y"]-center > 344),None)
+            reuse = next((s for s in copies if s["y"]-center > 344+step),None)
             if reuse is None:
                 count += 1
                 name = f"art/credit letter {count}"
-                demo.label("about",char,x,center,height,277,False,(scrollgroup,name),color="000000")
+                demo.label("about",char,x,center,height,277,False,(scrollgroup,name),color="000000",render=render)
                 copies.append({"name":name,"startx":x,"starty":center,"x":x,"y":center})
             else:
                 threshold = math.ceil((377-reuse["y"])/step)
@@ -147,3 +120,95 @@ def creditglyphs(demo,lines,scrollgroup,step):
                 swaps.setdefault(threshold,[]).append((reuse["name"],dx,dy))
                 reuse.update(x=x,y=center)
     return swaps
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+class creditroll(roundbuilder):
+    def __init__(self,graph):
+        self.g = graph
+
+    def build(self,group,limit,band,swaps):
+        g = self.g
+        scroll = "credits scroll"
+        previous = "credits previous"
+        mode = "credits mode"
+        grab = "about/grab"
+        sample = "about/read pointer"
+        advance = "about/advance"
+        reset = "about/rewind"
+        swap = "about/update letters"
+        for node,(source,target) in g.routes.items():
+            if target=="about":
+                g.assign(node,mode,1)
+                g.assign(node,"credits limit",limit)
+                g.spawn(node,"about/tick",.25)
+            if source=="about":
+                g.spawn(node,reset)
+
+        g.compare("input/ready","scene",6,grab)
+        self.calc(grab,"credits pickup",scroll,2,"mouse y")
+        g.assign(grab,mode,2)
+        g.compare("game/release",mode,2,"about/release")
+        g.spawn("about/release",sample)
+        g.assign("about/release",mode,0)
+        g.compare("about/tick","scene",6,"about/frame")
+        g.spawn("about/frame","about/tick",1/30)
+        g.compare("about/frame",mode,1,"about/check end")
+        g.compare("about/frame",mode,2,sample)
+        g.compare("about/check end",scroll,limit,advance,2)
+        g.trigger(advance,1817,{80:g.item(scroll),77:1})
+
+        self.calc(sample,scroll,"mouse y",1,"credits pickup")
+        self.calc(sample,"credits distance",scroll,absolute=True)
+        self.calc(sample,scroll,scroll,1,"credits distance",.5)
+        self.calc(sample,"credits distance",scroll,2,"credits limit")
+        self.calc(sample,"credits distance","credits distance",absolute=True)
+        self.calc(sample,scroll,scroll,1,"credits limit")
+        self.calc(sample,scroll,scroll,2,"credits distance",.5)
+        self.calc(sample,"credits pickup",scroll,2,"mouse y")
+        g.trigger(reset,1616,{51:g.group("about/tick")})
+        g.assign(reset,mode,0)
+        g.assign(reset,scroll,0)
+        for node in (advance,sample,reset):
+            g.spawn(node,"about/position")
+        applied = "credits painted"
+        decide = "about/choose move"
+        g.compare("about/position","credits moving",0,decide)
+        self.calc(decide,"credits change",scroll,2,applied)
+        self.calc(decide,"credits distance","credits change",absolute=True)
+        self.calc(decide,"credits blocks","credits distance",factor=32,rounding=2,divide=True)
+        for label,sign,test in (("up",1,1),("down",-1,2)):
+            gate = "about/move "+label
+            g.compare(decide,"credits change",0,gate,test)
+            g.assign(gate,"credits moving",1)
+            for large,maximum in ((False,31),(True,limit//32)):
+                queue = gate+(" by blocks" if large else " by units")
+                g.compare(gate,"credits blocks",0,queue,1 if large else 0)
+                for i in range(1,maximum+1):
+                    amount = sign*i*(32 if large else 1)
+                    move = f"about/shift {amount}"
+                    g.compare(queue,"credits blocks" if large else "credits distance",i,move)
+                    self.calc(move,previous,applied)
+                    g.move(move,group,0,amount)
+                    g.trigger(move,1817,{80:g.item(applied),77:amount})
+                    g.spawn(move,swap)
+                    g.spawn(move,"about/finish move",.012)
+        g.assign("about/finish move","credits moving",0)
+        g.spawn("about/finish move","about/position")
+
+        self.calc(swap,"credits old band",previous,factor=band,rounding=2,divide=True)
+        self.calc(swap,"credits band",applied,factor=band,rounding=2,divide=True)
+        self.calc(swap,"credits band change","credits band",2,"credits old band")
+        for label,sign,comparison in (("forward",1,1),("backward",-1,2)):
+            gate = "about/letters "+label
+            g.compare(swap,"credits band change",0,gate,comparison)
+            for boundary,moves in swaps.items():
+                check = f"{gate} {boundary}"
+                place = check+" place"
+                upper,lower = ("credits band","credits old band") if sign==1 else ("credits old band","credits band")
+                g.compare(gate,upper,boundary-1,check,1)
+                g.compare(check,lower,boundary,place,2)
+                for name,x,y in moves:
+                    g.move(place,name,x*sign,y*sign)

@@ -24,14 +24,14 @@ shared_art = {
     "logo": {"home","quit","about"},
     "navigation": navigation_screens,
 }
-originx = 15
-originy = -136
+originx = 915.5
+originy = 604
 statepark = 1200
 camera_width = 569
 camera_height = 320
 camera_bottom = 46
-pointeroriginx = 0
-pointeroriginy = -camera_bottom
+pointeroriginx = originx
+pointeroriginy = originy+90
 ink = "000000"
 cream = "ffffff"
 
@@ -84,10 +84,11 @@ class demo:
         self.g.rect(camera_width/2,center+self.park[scene],camera_width,camera_height,
                     self.g.tint(color,opacity),(self.viewgroup(scene),),9 if scene=="quit" else 1,-1000)
 
-    def label(self,scene,text,x,y,size=11,width=220,locale=True,extra=(),color=cream,prefix="",suffix="",formatvalue=None):
+    def label(self,scene,text,x,y,size=11,width=220,locale=True,extra=(),color=cream,prefix="",suffix="",formatvalue=None,render=None):
         foreground = self.g.tint(color)
         outline = self.g.tint(ink) if color!=ink else None
-        render = self.inkrows if color==ink else self.textrows
+        if render is None:
+            render = self.inkrows if color==ink else self.textrows
         level = self.viewgroup(scene)
         marks = tuple(self.g.group(group) for group in extra)
         for code in self.locales if locale else (None,):
@@ -240,9 +241,16 @@ class demo:
         self.placed("ribbons",self.matches("home","menu_bgr#1")[0],-1)
         shadow = self.g.group("art/shadow pivot")
         self.g.rect(center,middle,.1,.1,self.g.tint(ink,0),(self.viewgroup("shadow"),shadow),-1)
-        row = self.matches("home","menu_bgr_shadow#0")[0]
+        key = "menu_bgr_shadow#0"
+        frame = self.catalog[key]
+        scale = 2*camera_height/1440
+        halfpixel = scale/2
+        dx = (frame["width"]%2)*halfpixel
+        dy = (frame["height"]%2)*halfpixel
+        x = center+(dx-dy)/math.sqrt(2)
+        y = middle-(dx+dy)/math.sqrt(2)
         parts = self.g.group("art/rotating shadow")
-        self.sprite("shadow",row[0],center,middle,row[3],row[4],(parts,),1,-1500,45)
+        self.sprite("shadow",key,x,y,scale*frame["width"],scale*frame["height"],(parts,),1,-1500,45)
         self.g.trigger("shadow/turn",1346,{51:parts,71:shadow,69:1,10:75})
         self.g.spawn("boot/start","shadow/turn",.04)
         self.g.spawn("shadow/turn","shadow/turn",75)
@@ -619,6 +627,8 @@ class demo:
         self.g.object(1268,0,420,{51:self.g.group("boot/start"),63:.01})
         self.g.trigger("boot/start",2899,{161:1,162:1,165:1,195:1,532:1})
         self.g.trigger("boot/start",3605,{417:1,432:0})
+        from .camera import frame
+        frame(self.g,originx+camera_width/2,originy+camera_bottom+camera_height/2,camera_width,camera_height)
         self.g.assign("boot/start","scene",states["home"])
         self.g.assign("boot/start","level",1)
         self.g.assign("boot/start","stars",3)
@@ -662,8 +672,8 @@ class demo:
                 row[2] += originx
                 row[3] += originy
                 row[20] = scenery[primary]
-        self.g.text(f"inf_inp:2 mouseX {self.g.item('mouse x')}",700,1570)
-        self.g.text(f"inf_inp:2 mouseY {self.g.item('mouse y')}",700,1545)
+        self.g.text(f"inf_inp:2 worldMouseX {self.g.item('mouse x')}",700,1570)
+        self.g.text(f"inf_inp:2 worldMouseY {self.g.item('mouse y')}",700,1545)
         self.g.text(f"inf_inp:1 leftMouse 1 {self.g.group('input/click')}",700,1520)
         self.g.labels(lambda event:event.split("/")[0])
         return self.g
