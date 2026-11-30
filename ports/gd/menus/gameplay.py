@@ -207,7 +207,7 @@ class roundbuilder:
             carry = "float remainder "+axis
             self.calc(damp,"float scaled","velocity",factor=1024*(1-1/(14*1.4))**2)
             self.calc(damp,"float scaled","float scaled",1,carry)
-            self.calc(damp,"velocity","float scaled",factor=1/1024)
+            self.calc(damp,"velocity","float scaled",factor=1024,divide=True)
             self.calc(damp,"float whole","velocity",factor=1024)
             self.calc(damp,carry,"float scaled",2,"float whole")
             for reset in ("game/initialize","game/pop bubble"):
@@ -318,7 +318,7 @@ class roundbuilder:
                     g.assign(hit,state,0)
                     g.assign(hit,"game/float",1)
                     self.calc(hit,"game/acceleration","game/buoyancy")
-                    g.toggle(hit,"game/"+slot,False)
+                    g.toggle(hit,f"animation/bubble {n}",False)
                     g.toggle(hit,"game/floating bubble",True)
         for n in range(3):
             g.compare("game/paint stars","stars",n,f"game/show star {n}",1)

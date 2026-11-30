@@ -5,13 +5,13 @@
 from the repository root, build either level using the reviewed sprite data in `.claude/gd/textures/review/data`.
 
 ```powershell
-python -m ports.gd.menus.prototype cardboard-menus.gdlvl
+python -m ports.gd.menus.prototype cardboard-box.gdlvl
 python -m ports.gd.menus.prototype cardboard-dx-font.gdlvl --dx-font
 ```
 
 the main build uses Geometry Dash font 6 (GoodDog Old) for white captions. dark captions use editable shapes traced from the same font's ink. the generator reads `gjFont05.fnt`, `gjFont05-uhd.fnt` and `gjFont05-uhd.png` from the isolated game's Resources folder. localized captions outside the atlas use the shipped DX fonts. the comparison uses the outlined DX fonts throughout.
 
-both builds use Infinite Inputs for the mouse. the level's triggers handle physics, rope cutting and menu navigation.
+both builds read the 25 Cardboard Box rooms from `content/maps/1_*.xml`. Infinite Inputs supplies the mouse position and button events. the level's triggers move the candy, attach and cut ropes, collect stars, float bubbles and check spikes and Om Nom. drag across a rope to cut it, or select click-to-cut in options. click a floating candy to pop its bubble.
 
 ## isolated game
 
