@@ -16,9 +16,13 @@ class probe : public CCObject
     std::ofstream trace;
     int frames = 0;
     std::chrono::steady_clock::time_point start;
+    static bool menu(GJGameLevel *level)
+    {
+        return level && (level->m_levelName == "Cardboard menus" || level->m_levelName == "Cardboard font 6");
+    }
     static bool fixture(GJGameLevel *l)
     {
-        return l && (l->m_levelName == "Cardboard menus" || l->m_levelName == "Swipe test" || l->m_levelName == "Checkpoint test" ||
+        return l && (menu(l) || l->m_levelName == "Swipe test" || l->m_levelName == "Checkpoint test" ||
                      l->m_levelName == "Two rope test" || l->m_levelName == "One rope test");
     }
     static void fontsample(std::ostream &out)
@@ -90,7 +94,7 @@ class probe : public CCObject
         if (!play || !play->m_effectManager || !fixture(play->m_level))
             return;
         for (auto const &[id, value] : play->m_effectManager->m_itemCountMap)
-            if (id > 0 && id < 120)
+            if (id > 0)
                 out << " " << id << "=" << value;
     }
 
@@ -198,7 +202,7 @@ class probe : public CCObject
                 auto file = folder / (level->m_levelName + ".k4");
                 std::error_code error;
                 auto size = fs::file_size(file, error);
-                if (error || !size || size > (level->m_levelName == "Cardboard menus" ? 16000000u : 1000000u))
+                if (error || !size || size > (menu(level) ? 16000000u : 1000000u))
                     break;
                 std::string encoded;
                 std::ifstream input(file);
@@ -244,7 +248,7 @@ class probe : public CCObject
             out << "paused";
         }
         else if (command.rfind("mouse-", 0) == 0 && play && play->m_level &&
-                 (play->m_level->m_levelName == "Swipe test" || play->m_level->m_levelName == "Cardboard menus"))
+                 (play->m_level->m_levelName == "Swipe test" || menu(play->m_level)))
         {
             std::istringstream parameters(command);
             std::string action;
@@ -301,6 +305,9 @@ class probe : public CCObject
             {
                 auto pos = play->m_player1->getRealPosition();
                 out << "\nplayer " << pos.x << "," << pos.y;
+                out << " attempt " << play->m_attempts << " dead " << play->m_player1->m_isDead;
+                out << " started " << play->m_started << " paused " << play->m_isPaused;
+                out << " time " << play->m_gameState.m_levelTime << " speed " << play->m_gameState.m_timeWarp;
                 out << " checkpoint " << bool(play->m_activatedCheckpoint);
                 out << " checkpoint count " << (play->m_checkpointArray ? play->m_checkpointArray->count() : 0);
                 for (int group : {10, 20, 21})
