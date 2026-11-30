@@ -108,13 +108,13 @@ def buildtutorials(builder):
                 if node.tag=="tutorialText":
                     key = node.get("text")
                     text = locales[code].get(key) or locales["en"][key]
-                    span = min(float(node.get("width")),max(1,width-float(node.get("x"))))*scale
-                    fontsize = 11*scale/(2/3)
+                    span = min(float(node.get("width"))*scale,569-x)
+                    fontsize = 12*scale/(2/3)
                     lines = splitcaption(text,span,fontsize,code,demo.font6)
                     groups = (demo.viewgroup("rainbow"),g.group("locale/"+code),*(g.group(mark) for mark in marks))
                     hidden = demo.langpark[code] if code!="en" else 0
                     for number,line in enumerate(lines):
-                        cy = y-(number+.5)*fontsize*1.12+demo.park["rainbow"]+hidden
+                        cy = y-(number+.5)*fontsize*1.43-fontsize*.4+demo.park["rainbow"]+hidden
                         if demo.font6 and len(demo.locales)>1 and all(ch in glyphs("-uhd") for ch in line):
                             placeletters(demo,line,x+span/2,cy-hidden,fontsize,span,marks,
                                          slots,letters,load,unload)

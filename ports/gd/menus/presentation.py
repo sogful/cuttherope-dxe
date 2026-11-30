@@ -1,0 +1,215 @@
+import math
+from functools import cache
+import json
+from pathlib import Path
+
+from PIL import Image
+
+from . import ropes
+
+
+images = Path(__file__).resolve().parents[3] / "content/images"
+center = (284,206)
+unit = 2/9
+
+
+@cache
+def atlas(name):
+    frames = json.loads((images/(name+".json")).read_bytes())["frames"]
+    origins = []
+    with Image.open(images/(name+".png")) as image:
+        alpha = image.getchannel("A")
+        for frame in frames:
+            rect = frame["frame"]
+            x,y,w,h = (rect[k] for k in ("x","y","w","h"))
+            bounds = alpha.crop((x,y,x+w,y+h)).getbbox() or (0,0,0,0)
+            trim,size = frame["spriteSourceSize"],frame["sourceSize"]
+            origins.append((trim["x"]+bounds[0]-size["w"]/2,
+                            trim["y"]+bounds[1]-size["h"]/2))
+    return origins
+
+
+def quad(builder,name,index,groups,z,x=center[0],y=center[1],scale=unit,angle=0,restore=True):
+    key = f"{name}#{index}"
+    frame = builder.demo.catalog[key]
+    width,height = frame["width"],frame["height"]
+    if restore:
+        with Image.open(builder.demo.data/frame["source"]) as source:
+            bounds = source.getchannel("A").getbbox() or (0,0,0,0)
+        ox,oy = atlas(name)[index]
+        dx = (ox-bounds[0]+width/2)*scale
+        dy = -(oy-bounds[1]+height/2)*scale
+        c,s = math.cos(math.radians(angle)),math.sin(math.radians(angle))
+        x,y = x+dx*c+dy*s,y-dx*s+dy*c
+    if name!="hud_ui":
+        groups = (*groups,"viewport/world")
+    builder.sprite(key,x,y,width*scale,height*scale,groups,z,angle)
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def cycle(builder,name,frames,draw):
+    g = builder.g
+    step = f"animation/{name}"
+    g.compare("animation/advance",step,len(frames)-1,step+" wrap")
+    g.assign(step+" wrap",step,-1)
+    g.trigger("animation/advance",1817,{80:g.item(step),77:1})
+    for i,frame in enumerate(frames):
+        group = f"{step} image {i}"
+        draw(frame,group)
+        g.toggle("game/initialize",group,i==0)
+        event = f"{step} step {i}"
+        g.compare("animation/advance",step,i,event)
+        g.toggle(event,f"{step} image {(i-1)%len(frames)}",False)
+        g.toggle(event,group,True)
+    g.assign("game/initialize",step,0)
+
+
+def characters(builder):
+    def target(frame,pose,group):
+        quad(builder,"char_animations",frame,("game/target","game/pose "+pose,group),3)
+
+    quad(builder,"char_supports",0,("game/target",),1)
+    cycle(builder,"idle",(0,2,4,6,8,10,12,14,16,18),
+          lambda frame,group:target(frame,"idle",group))
+    cycle(builder,"mouth",(32,34,36,38,40),lambda frame,group:target(frame,"open",group))
+    g = builder.g
+    frames = (28,29,30,31,30,29,28)
+    for frame in sorted(set(frames)):
+        group = f"animation/chew image {frame}"
+        target(frame,"bite",group)
+        g.toggle("game/initialize",group,frame==28)
+    for i,(previous,current) in enumerate(zip(frames,frames[1:]),1):
+        change = f"animation/chew {i}"
+        g.spawn("game/fed commit",change,i*.08)
+        g.toggle(change,f"animation/chew image {previous}",False)
+        g.toggle(change,f"animation/chew image {current}",True)
+
+
+def stars(builder):
+    frames = (1,3,5,7,9,11,13,15,17)
+    def draw(i,group):
+        for n in range(3):
+            quad(builder,"obj_star_idle",frames[(i+3*n)%len(frames)],(f"game/star{n}",group),3)
+    cycle(builder,"stars",range(len(frames)),draw)
+    for n in range(3):
+        quad(builder,"obj_star_idle",0,(f"game/star{n}",),1)
+        x,y = (n+.5)*86*unit,366-87*unit/2
+        hudstar(builder,n,x,y)
+
+
+def hudstar(builder,n,x,y):
+    g = builder.g
+    item = f"animation/hud {n}"
+    flip = item+" flip"
+    g.assign("game/initialize",item,-1)
+    g.compare(f"game/show star {n}",item,-1,flip)
+    g.assign(flip,item,0)
+    g.compare("animation/advance",item,-1,item+" playing",1)
+    g.compare(item+" playing",item,5,item+" step",2)
+    g.trigger(item+" step",1817,{80:g.item(item),77:1})
+    for i,frame in enumerate((1,3,5,7,9,11)):
+        group = f"{item} image {i}"
+        quad(builder,"hud_ui",frame,(group,),5,x,y,restore=False)
+        g.toggle("game/initialize",group,i==0)
+        if i:
+            change = f"{item} step {i}"
+            g.compare(item+" step",item,i,change)
+            g.toggle(change,f"{item} image {i-1}",False)
+            g.toggle(change,group,True)
+
+
+def hooks(builder,slots,readmap):
+    g = builder.g
+    drawn = set()
+    for level in range(1,26):
+        scale,parts = readmap(level)
+        grabs = [entry for entry,_,_ in parts if entry.tag=="grab"]
+        init,clear = f"level data/load {level}",f"level data/clear {level}"
+        for n,entry in enumerate(grabs):
+            radius = float(entry.get("radius",-1))
+            base = 4 if radius>=0 else 2*(n%2)
+            slot = f"game/grab{n}"
+            group = f"hook art/{n} base {base}"
+            if group not in drawn:
+                drawn.add(group)
+                quad(builder,"obj_hook",base,(slot,group),2)
+                quad(builder,"obj_hook",base+1,(slot,group),3)
+                g.toggle("boot/start",group,False)
+            g.toggle(init,group,True)
+            g.toggle(clear,group,False)
+            if radius<0:
+                continue
+            ring = f"hook art/{n} radius {radius*scale:.3f}"
+            fade = g.group(f"hook art/{n} fade")
+            if ring not in drawn:
+                drawn.add(ring)
+                groups = (builder.demo.viewgroup("rainbow"),g.group(slot),g.group(ring),fade,g.group("viewport/world"))
+                count = max(8,round(radius*3/4))
+                extent = radius*scale
+                for i in range(count):
+                    a,b = (2*math.pi*(i+j)/count for j in (0,.5))
+                    x,y = (math.cos(a)+math.cos(b))*extent/2,(math.sin(a)+math.sin(b))*extent/2
+                    g.rect(center[0]+x,center[1]+builder.demo.park["rainbow"]+y,
+                           2*extent*math.sin((b-a)/2),scale,g.tint("3380e6"),
+                           groups,z=1,angle=-90-math.degrees((a+b)/2))
+                g.toggle("boot/start",ring,False)
+            g.toggle(init,ring,True)
+            g.toggle(clear,ring,False)
+            g.trigger(init,1007,{51:fade,35:1,10:0})
+    for n in range(slots):
+        g.trigger(f"contact/take grab{n}",1007,{51:g.group(f"hook art/{n} fade"),35:0,10:2/3})
+        ropes.strand(builder,n)
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def build(builder,slots,segments,readmap):
+    g = builder.g
+    backdrop(builder)
+    g.spawn("boot/start","animation/clock",.1)
+    g.spawn("animation/clock","animation/clock",.1)
+    g.compare("animation/clock","scene",8,"animation/in game")
+    g.compare("animation/in game","game/active",1,"animation/advance")
+    characters(builder)
+    stars(builder)
+    mass = f"game/draw{segments}"
+    for frame,z in enumerate((3,4,5)):
+        quad(builder,"candies/obj_candy_01_new",frame,(mass,"game/candy"),z,scale=unit*.71)
+    quad(builder,"obj_bubble",0,(mass,"game/floating bubble"),6)
+    for n in range(slots["bubble"]):
+        group = (f"game/bubble{n}",)
+        quad(builder,"obj_bubble",n+1,group,2)
+        quad(builder,"obj_bubble",0,group,3)
+    hooks(builder,slots["grab"],readmap)
+    edge = 569-8*unit
+    top = 366-8*unit
+    for key,index,action in (("pause",12,"game/pause request"),("restart",0,"game/restart request")):
+        art = builder.demo.catalog[f"hud_ui#{index}"]
+        w,h = art["width"]*unit,art["height"]*unit
+        x,y = edge-w/2,top-h/2
+        quad(builder,"hud_ui",index,("animation/hud buttons",),5,x,y,restore=False)
+        builder.demo.button("rainbow",key,x,y,w+2,h+2,action,caption=False)
+        edge -= w+8*unit
+    g.trigger("boot/start",1007,{51:g.group("animation/hud buttons"),35:.67,10:0})
+    g.compare("game/pause request","game/active",1,builder.demo.route("rainbow","pause"))
+    g.compare("game/restart request","game/active",1,"rainbow/restart")
+
+
+def backdrop(builder):
+    upper,extra = "viewport/upper cardboard","viewport/lower cardboard"
+    base = "backgrounds/bgr_01_p1#image"
+    builder.sprite(base,284.5,206,569,320,(upper,"viewport/world"),-3)
+    builder.sprite(base,284.5,46,569,320,(extra,"viewport/world"),-3)
+    key = "backgrounds/bgr_01_p2#image"
+    seam = builder.demo.catalog[key]
+    pack = json.loads((images.parent/"ctroriginal_packs.json").read_bytes())[0]
+    y = 206+320-(pack["boxBackgroundP2Y"]+seam["height"]/2)*unit
+    builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,"viewport/world"),-1)
+    g = builder.g
+    g.toggle("boot/start",extra,False)
+    for node,direction in (("level data/load 15",1),("level data/clear 15",-1)):
+        g.move(node,upper,0,direction*160)
+        g.toggle(node,extra,direction==1)

@@ -1,7 +1,7 @@
 import math
 from pathlib import Path
 import xml.etree.ElementTree as xml
-from . import ropes, trails
+from . import presentation, ropes, roundcontacts, trails
 
 root = Path(__file__).resolve().parents[3]
 scene = "rainbow"
@@ -16,7 +16,7 @@ def readmap(index):
     doc = xml.parse(root / f"content/maps/1_{index}.xml")
     size = doc.find("./layer/map")
     width, height = (int(size.get(key)) for key in ("width", "height"))
-    scale = min(320 / height, 569 / width)
+    scale = min(320 / min(height,480),569 / width)
     parts = []
     for entry in doc.find("./layer[@name='Objects']"):
         if entry.tag.startswith("tutorial"):
@@ -48,35 +48,7 @@ class roundbuilder:
         self.demo.sprite(scene,key,x,y,w,h,tuple(self.g.group(group) for group in groups),z=z,rotation=rotation)
 
     def art(self):
-        self.sprite("backgrounds/bgr_01_p1#image",284.5,206,569,320,z=-3)
-        self.sprite("char_supports#0",center[0],center[1]-24,65,67,("game/target",),1)
-        for frame,pose in ((8,"idle"),(32,"open"),(28,"bite")):
-            key = f"char_animations#{frame}"
-            art = self.demo.catalog[key]
-            self.sprite(key,*center,art["width"]*.222,art["height"]*.222,("game/target","game/pose "+pose),3)
-        for n in range(slots["star"]):
-            group = f"game/star{n}"
-            self.sprite("obj_star_idle#0",*center,51,49,(group,),1)
-            self.sprite(f"obj_star_idle#{(7,15,13)[n]}",*center,18,18,(group,),3)
-            self.sprite("hud_ui#1",10+n*19,356,18,18,z=4)
-            self.sprite("menu_results#13",10+n*19,356,17,17,(f"game/hudstar{n}",),5)
-        mass = f"game/draw{segments}"
-        self.sprite("candies/obj_candy_01_new#0",*center,29,30,(mass,"game/candy"),4)
-        self.sprite("candies/obj_candy_01_new#1",*center,18,18,(mass,"game/candy"),5)
-        self.sprite("obj_bubble#0",*center,37,37,(mass,"game/floating bubble"),5)
-        for n in range(slots["bubble"]):
-            self.sprite("obj_bubble#0",*center,32,32,(f"game/bubble{n}",),3)
-        for n in range(slots["grab"]):
-            group = f"game/grab{n}"
-            self.sprite("obj_hook#0",*center,27,28,(group,),2)
-            self.sprite("obj_hook#1",*center,8,8,(group,),3)
-            ropes.strand(self,n)
-        self.sprite("hud_ui#12",540,354,47,22,z=5)
-        self.demo.button(scene,"pause",539,353,51,26,"game/pause request",caption=False)
-        self.g.compare("game/pause request","game/active",1,self.demo.route(scene,"pause"))
-        self.sprite("hud_ui#0",505,354,21,22,z=5)
-        self.demo.button(scene,"restart",505,353,25,26,"game/restart request",caption=False)
-        self.g.compare("game/restart request","game/active",1,"rainbow/restart")
+        presentation.build(self,slots,segments,readmap)
 
     def map(self,index):
         g = self.g
@@ -87,6 +59,8 @@ class roundbuilder:
         g.assign(init,"game/layout",index)
         g.assign(init,"game/gravity",-max(1,round(6*scale/(2/3))))
         g.assign(init,"game/buoyancy",max(1,round(4*scale/(2/3))))
+        dimensions = xml.parse(root / f"content/maps/1_{index}.xml").find("./layer/map")
+        roundcontacts.bounds(g,init,scale,precision,int(dimensions.get("width")),int(dimensions.get("height")))
         counts = dict.fromkeys(slots,0)
         spikes = 0
         for entry,x,y in parts:
@@ -103,17 +77,16 @@ class roundbuilder:
                 half = (11+size*12)*scale/(2/3)
                 angle = int(entry.get("angle",0))
                 group = f"game/level {index} {slot}"
-                self.sprite(f"obj_spikes#{7+size}",center[0]+x,center[1]+y,2*half,21*scale/(2/3),
-                            (group,),3,angle)
+                presentation.quad(self,"obj_spikes",7+size,(group,),3,center[0]+x,center[1]+y,
+                                  scale=scale/3,angle=angle)
                 g.toggle("boot/start",group,False)
                 g.toggle(init,group,True)
                 g.toggle(clear,group,False)
                 g.assign(init,slot+"active",1)
                 g.assign(clear,slot+"active",0)
-                for axis,value,dirvalue in zip(axes,(x,y),(math.cos(math.radians(angle)),-math.sin(math.radians(angle)))):
+                for axis,value in zip(axes,(x,y)):
                     g.assign(init,slot+axis,value)
-                    g.assign(init,slot+axis+"dir",round(100*dirvalue))
-                g.assign(init,slot+"half",round(half))
+                roundcontacts.spikegeometry(g,init,slot,size,angle,scale,precision)
                 self.path(index,slot,group,entry,x,y,scale,init,clear)
                 continue
             slot = kind
@@ -122,7 +95,8 @@ class roundbuilder:
                 counts[kind] += 1
             group = "game/"+slot
             g.move(init,group,x,y)
-            g.move(clear,group,-x,-y)
+            if not entry.get("path"):
+                g.move(clear,group,-x,-y)
             g.toggle(init,group,True)
             g.toggle(clear,group,False)
             for axis,value in zip(axes,(x,y)):
@@ -134,7 +108,7 @@ class roundbuilder:
                 g.assign(init,slot+"state",1 if attach<0 else 2)
                 g.assign(clear,slot+"state",0)
                 g.assign(init,slot+"radius",max(precision,round((length+35)*scale*precision)))
-                g.assign(init,slot+"capture",max(1,round((max(attach,0)*scale)**2)))
+                g.assign(init,slot+"capture",max(1,round(((max(attach,0)+14)*scale)**2)))
                 g.toggle(init,f"game/rope{n}",attach<0)
                 g.toggle(clear,f"game/rope{n}",False)
                 for axis,value in zip(axes,(x,y)):
@@ -169,32 +143,31 @@ class roundbuilder:
         g.assign(init,prefix,0)
         g.compare("game/contacts","game/layout",index,prefix)
         g.trigger(prefix,1817,{80:g.item(prefix),77:1})
+        movements = {}
+        rewinds = {}
         for i,point in enumerate(points):
             previous = points[i-1]
-            if point==previous:
-                continue
-            node = f"{prefix} frame {i}"
-            g.compare(prefix,prefix,len(points) if i==0 else i,node)
-            g.move(node,group,point[0]-previous[0],point[1]-previous[1])
-            g.assign(node,slot+"x",x+point[0])
-            g.assign(node,slot+"y",y+point[1])
+            dx,dy = point[0]-previous[0],point[1]-previous[1]
+            if dx or dy:
+                if (dx,dy) not in movements:
+                    moved = f"{prefix} move {dx} {dy}"
+                    movements[dx,dy] = moved
+                    g.move(moved,group,dx,dy)
+                    for axis,amount in zip(axes,(dx,dy)):
+                        if amount:
+                            g.trigger(moved,1817,{80:g.item(slot+axis),77:amount})
+                g.compare(prefix,prefix,len(points) if i==0 else i,movements[dx,dy])
+            home = (0,0) if slot.startswith("spike") else (x,y)
+            undo = -home[0]-point[0],-home[1]-point[1]
+            if undo!=(0,0):
+                if undo not in rewinds:
+                    rewound = f"{prefix} return {len(rewinds)}"
+                    rewinds[undo] = rewound
+                    g.move(rewound,group,*undo)
+                g.compare(clear,prefix,i,rewinds[undo])
         reset = prefix+" loop"
         g.compare(prefix,prefix,len(points),reset)
         g.assign(reset,prefix,0)
-        for axis in axes:
-            origin = x if axis=="x" else y
-            g.assign(clear,"path origin",origin)
-            self.calc(clear,"path bits","path origin",2,slot+axis)
-            self.calc(clear,"path bits","path bits",1,"game/bias")
-            g.move(clear,group,-512 if axis=="x" else 0,-512 if axis=="y" else 0)
-            for bit in range(10):
-                self.calc(clear,"half","path bits",factor=.5,rounding=2)
-                self.calc(clear,"even","half",factor=2)
-                self.calc(clear,"bit","path bits",2,"even")
-                node = f"{prefix} rewind {axis}{bit}"
-                g.compare(clear,"bit",1,node)
-                g.move(node,group,1<<bit if axis=="x" else 0,1<<bit if axis=="y" else 0)
-                self.calc(clear,"path bits","half")
 
     def drawaxis(self,dest,axis,weight):
         self.position(self.tick,dest,axis,axis,weight/precision)
@@ -230,7 +203,15 @@ class roundbuilder:
         for axis in axes:
             self.calc(node,"velocity",axis,2,"last"+axis)
             self.g.compare(node,"game/float",1,"game/damp "+axis)
-            self.calc("game/damp "+axis,"velocity","velocity",factor=13/14)
+            damp = "game/damp "+axis
+            carry = "float remainder "+axis
+            self.calc(damp,"float scaled","velocity",factor=1024*(1-1/(14*1.4))**2)
+            self.calc(damp,"float scaled","float scaled",1,carry)
+            self.calc(damp,"velocity","float scaled",factor=1/1024)
+            self.calc(damp,"float whole","velocity",factor=1024)
+            self.calc(damp,carry,"float scaled",2,"float whole")
+            for reset in ("game/initialize","game/pop bubble"):
+                g.assign(reset,carry,0)
             self.calc(node,"last"+axis,axis)
             self.calc(node,axis,axis,1,"velocity")
         self.calc(node,"y","y",1,"game/acceleration")
@@ -254,13 +235,15 @@ class roundbuilder:
                 self.calc(solve,"fix","d"+axis,3,"excess")
                 self.calc(solve,"fix","fix",4,"length")
                 self.calc(solve,axis,axis,2,"fix")
+        ropes.followcandy(self,f"game/draw{segments}")
         for axis in axes:
             self.drawaxis(f"game/draw{segments}",axis,1)
-            ropes.projectcandy(self,axis,precision)
             self.calc(node,"pos"+axis,axis,factor=precision,divide=True)
         g.spawn(node,"game/contacts")
-        for name,op,limit in [("posx",1,318),("posx",2,-318),("posy",1,200),("posy",2,-192)]:
-            g.compare("game/contacts",name,limit,"game/lost",op)
+        for axis in axes:
+            self.calc("game/contacts","outside "+axis,axis,absolute=True)
+            self.calc("game/contacts","outside "+axis,"outside "+axis,2,"kill "+axis)
+            g.compare("game/contacts","outside "+axis,0,"game/lost",1)
         for kind,trigger,delay in (("lost","rainbow/restart",1),("popped","rainbow/restart",1.3),
                                    ("fed",self.demo.route(scene,"results"),125/60)):
             event = "game/"+kind
@@ -293,7 +276,9 @@ class roundbuilder:
         g.spawn("boot/start","game/clock",.15)
         g.spawn("game/clock","game/clock",.0333)
         g.compare("game/clock","scene",8,"game/while playing")
-        g.compare("game/while playing","game/active",1,node)
+        g.compare("game/while playing","menu transition",0,"game/check cover")
+        g.compare("game/check cover","box opening",0,"game/check active")
+        g.compare("game/check active","game/active",1,node)
 
     def distance(self,node,slot):
         prefix = slot+" contact "
@@ -305,27 +290,31 @@ class roundbuilder:
 
     def contacts(self):
         g = self.g
+        g.assign("game/contacts","bubble taken this step",0)
         for kind in ("star","bubble","grab"):
             for n in range(slots[kind]):
                 slot = kind+str(n)
                 event,hit = f"contact/{slot}",f"contact/take {slot}"
                 state = slot+("state" if kind=="grab" else "active")
                 g.compare("game/contacts",state,2 if kind=="grab" else 1,event)
-                distance = self.distance(event,slot)
                 if kind=="grab":
+                    distance = self.distance(event,slot)
                     self.calc(event,"reach",distance,2,slot+"capture")
                     g.compare(event,"reach",1,hit,2)
                     g.assign(hit,state,1)
                     g.toggle(hit,f"game/rope{n}",True)
                 elif kind=="star":
-                    g.compare(event,distance,15*15,hit,2)
+                    roundcontacts.relative(self,event,slot,precision)
+                    roundcontacts.rectangle(self,event,"star",hit)
                     g.assign(hit,state,0)
                     g.toggle(hit,"game/"+slot,False)
                     g.trigger(hit,1817,{80:g.item("stars"),77:1})
                     g.spawn(hit,"game/paint stars",.01)
                 else:
-                    g.compare(event,distance,18*18,event+" near",2)
-                    g.compare(event+" near","game/float",0,hit)
+                    roundcontacts.relative(self,event,slot,precision)
+                    roundcontacts.rectangle(self,event,"bubble",event+" near")
+                    g.compare(event+" near","bubble taken this step",0,hit)
+                    g.assign(hit,"bubble taken this step",1)
                     g.assign(hit,state,0)
                     g.assign(hit,"game/float",1)
                     self.calc(hit,"game/acceleration","game/buoyancy")
@@ -337,28 +326,22 @@ class roundbuilder:
         mouth = "contact/target"
         g.compare("game/contacts","game/active",1,mouth)
         distance = self.distance(mouth,"target")
-        g.compare(mouth,distance,44*44,"game/open mouth",2)
-        g.compare(mouth,distance,48*48,"game/close mouth",1)
+        self.calc(mouth,"mouth distance",distance,2,"mouth reach squared")
+        g.compare(mouth,"mouth distance",0,"game/open mouth",2)
+        g.compare(mouth,"mouth distance",0,"game/outside mouth",1)
+        g.assign("game/open mouth","mouth away ticks",0)
+        g.trigger("game/outside mouth",1817,{80:g.item("mouth away ticks"),77:1})
+        g.compare("game/outside mouth","mouth away ticks",29,"game/close mouth",1)
         for pose,opened in (("open",1),("close",0)):
             change = "game/"+pose+" mouth"
             g.compare(change,"game/mouth",1-opened,change+" now")
             g.assign(change+" now","game/mouth",opened)
             g.toggle(change+" now","game/pose open",bool(opened))
             g.toggle(change+" now","game/pose idle",not opened)
-        g.compare(mouth,distance,17*17,"game/fed",2)
+        roundcontacts.relative(self,mouth,"target",precision)
+        roundcontacts.rectangle(self,mouth,"mouth","game/fed")
         for n in range(2):
-            slot = f"spike{n}"
-            event = "contact/"+slot
-            g.compare("game/contacts",slot+"active",1,event)
-            for axis in axes:
-                self.calc(event,"d"+axis,"pos"+axis,2,slot+axis)
-            for out,a,b in (("wide","x","y"),("thin","y","x")):
-                self.calc(event,"pr1","d"+a,3,slot+"xdir")
-                self.calc(event,"pr2","d"+b,3,slot+"ydir")
-                self.calc(event,out,"pr1",1 if out=="wide" else 2,"pr2",.01,True)
-            self.calc(event,"wide","wide",2,slot+"half")
-            g.compare(event,"wide",7,event+" strip",2)
-            g.compare(event+" strip","thin",11,"game/popped",2)
+            roundcontacts.spikes(self,f"spike{n}",precision)
 
     def input(self):
         g = self.g
@@ -368,28 +351,31 @@ class roundbuilder:
         release = g.group("game/release")
         g.text(f"inf_inp:1 leftMouse 0 {release}",700,1495)
         g.compare("input/ready","scene",8,"game/press gate")
-        g.compare("game/press gate","game/active",1,"game/press")
+        g.compare("game/press gate","game/active",1,"game/allow pointer")
+        g.compare("game/allow pointer","viewport/input",1,"game/press")
         g.compare("game/release","game/drag",1,"game/sample")
         g.assign("game/release","game/drag",0)
         g.compare("game/contacts","game/drag",1,"game/sample")
         for node in ("game/sample","game/press"):
             for axis in axes:
                 self.calc(node,"pointer"+axis,"mouse "+axis,2,"game/mouse origin "+axis)
+            self.calc(node,"pointery","pointery",2,"viewport/offset")
         for axis in axes:
             self.calc("game/press","previous"+axis,"pointer"+axis)
         g.assign("game/press","game/drag",1)
         g.assign("game/press","trail armed",1)
         g.compare("game/press","game/float",1,"game/test pop")
         for axis in axes:
-            self.calc("game/test pop","d"+axis,"pointer"+axis,2,"pos"+axis)
-            self.calc("game/test pop","s"+axis,"d"+axis,3,"d"+axis)
-        self.calc("game/test pop","pop distance","sx",1,"sy")
-        g.compare("game/test pop","pop distance",22*22,"game/pop bubble",2)
+            self.calc("game/test pop","pointer fixed "+axis,"pointer"+axis,factor=precision)
+            self.calc("game/test pop","contact "+axis,"pointer fixed "+axis,2,axis)
+        roundcontacts.rectangle(self,"game/test pop","pop","game/pop bubble")
         g.toggle("game/pop bubble","game/floating bubble",False)
         g.assign("game/pop bubble","game/float",0)
         self.calc("game/pop bubble","game/acceleration","game/gravity")
         g.assign("game/sample","cut mode",0)
         g.assign("game/tap","cut mode",1)
+        g.assign("game/sample","cut accepted",0)
+        g.assign("game/tap","cut accepted",0)
         for n in range(slots["grab"]):
             ropes.cutting(self,n)
         trails.buildtrail(self)
@@ -410,3 +396,5 @@ def drawgameplay(demo):
     builder.contacts()
     builder.input()
     builder.tutorial()
+    from . import viewport
+    viewport.build(builder)

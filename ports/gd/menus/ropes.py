@@ -2,7 +2,6 @@ import math
 
 
 steps = 256
-bits = range(8)
 
 
 def project(value, bit):
@@ -63,19 +62,18 @@ def place(g, init, clear, slot, x, y):
             g.move(clear,group,-dx,-dy)
 
 
-def projectcandy(builder, axis, precision):
-    node = builder.tick
-    for bit in bits:
-        builder.calc(node,f"strand bit {bit}",axis,factor=precision*(steps>>bit),divide=True)
+def followcandy(builder, dest):
+    g = builder.g
+    reference = g.group("rope/tail reference")
+    g.rect(0,800,.1,.1,g.tint("000000",0),(reference,g.group(dest)))
+    event = "rope/follow tail"
+    g.spawn("boot/start",event)
     for part in amounts(4):
         if part==steps:
             continue
-        digitsused = weights(part)
-        src = f"strand bit {digitsused[0]}"
-        if len(digitsused)==2:
-            builder.calc(node,"strand sum",src,1,f"strand bit {digitsused[1]}")
-            src = "strand sum"
-        builder.position(node,f"rope/candy {part}",axis,src,1)
+        g.trigger(event,1347,{51:g.group(f"rope/candy {part}"),71:reference,
+                              72:part/steps,73:part/steps,10:600})
+    g.spawn(event,event,600)
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -115,8 +113,11 @@ def cutting(builder, slot):
     name = f"grab{slot}"
     event,hit = f"cut/test {slot}",f"cut/release {slot}"
     for gate in ("game/sample","game/tap"):
-        g.compare(gate,name+"state",1,event)
+        check = f"{gate} hook {slot}"
+        g.compare(gate,"cut accepted",0,check)
+        g.compare(check,name+"state",1,event)
     g.assign(hit,name+"state",0)
+    g.assign(hit,"cut accepted",1)
     g.toggle(hit,f"game/rope{slot}",False)
     g.assign(event,"cut found",0)
     for axis in ("x","y"):
