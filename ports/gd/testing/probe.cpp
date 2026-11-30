@@ -283,26 +283,34 @@ class probe : public CCObject
             play->pauseGame(false);
             out << "paused";
         }
-        else if (command.rfind("mouse-", 0) == 0 && play && play->m_level &&
+        else if ((command.rfind("mouse-", 0) == 0 || command.rfind("screen-", 0) == 0) && play && play->m_level &&
                  (play->m_level->m_levelName == "Swipe test" || menu(play->m_level)))
         {
             std::istringstream parameters(command);
             std::string action;
             int x, y;
-            if (parameters >> action >> x >> y && x >= -100 && x <= 650 && y >= -150 && y <= 400 &&
-                (action == "mouse-down" || action == "mouse-up"))
+            bool screen = command.rfind("screen-", 0) == 0;
+            if (parameters >> action >> x >> y &&
+                (screen ? x >= 0 && x <= 1000 && y >= 0 && y <= 1000 :
+                          x >= -4096 && x <= 4096 && y >= -4096 && y <= 4096) &&
+                (action.ends_with("-down") || action.ends_with("-up") || action.ends_with("-move")))
             {
                 auto view = CCEGLView::sharedOpenGLView();
-                auto desired = play->m_objectLayer->convertToWorldSpace(CCPoint(x, y));
+                auto size = dir->getWinSize();
+                auto desired = screen ? CCPoint(size.width * x / 1000.f, size.height * y / 1000.f)
+                                      : play->m_objectLayer->convertToWorldSpace(CCPoint(x, y));
                 auto current = geode::cocos::getMousePos();
                 view->m_fMouseX += (desired.x - current.x) * view->getScaleX();
                 view->m_fMouseY -= (desired.y - current.y) * view->getScaleY();
                 auto point = play->m_objectLayer->convertToNodeSpace(geode::cocos::getMousePos());
-                MouseInputData event(MouseInputData::Button::Left,
-                                     action == "mouse-down" ? MouseInputData::Action::Press
-                                                            : MouseInputData::Action::Release,
-                                     view->getPlatformTimestamp(), static_cast<KeyboardModifier>(0));
-                MouseInputEvent().send(event);
+                if (!action.ends_with("-move"))
+                {
+                    MouseInputData event(MouseInputData::Button::Left,
+                                         action.ends_with("-down") ? MouseInputData::Action::Press
+                                                                : MouseInputData::Action::Release,
+                                         view->getPlatformTimestamp(), static_cast<KeyboardModifier>(0));
+                    MouseInputEvent().send(event);
+                }
                 out << action << " at " << point.x << "," << point.y;
             }
         }
@@ -322,13 +330,40 @@ class probe : public CCObject
             play->handleButton(false, button, true);
             out << "sent " << command;
         }
-        else if (command == "resize")
+        else if (command == "restart" && play && fixture(play->m_level))
+        {
+            play->resetLevelFromStart();
+            out << "restarted";
+        }
+        else if (command == "resize" || command.rfind("resize ", 0) == 0)
         {
             auto view = CCEGLView::sharedOpenGLView();
-            view->resizeWindow(800, 450);
-            view->setFrameSize(800, 450);
-            view->updateWindow(800, 450);
-            out << "resized";
+            int width = 800;
+            int height = 450;
+            std::istringstream arguments(command.substr(6));
+            if ((command == "resize" || (arguments >> width >> height)) &&
+                width >= 320 && width <= 1600 && height >= 240 && height <= 900)
+            {
+                view->resizeWindow(width, height);
+                view->setFrameSize(width, height);
+                view->updateWindow(width, height);
+                out << "resized " << width << "x" << height;
+            }
+        }
+        else if (command.rfind("group ", 0) == 0 && play && fixture(play->m_level))
+        {
+            int id = 0;
+            std::istringstream arguments(command.substr(6));
+            while (arguments >> id && id >= 1 && id <= 9999)
+            {
+                auto objects = play->getGroup(id);
+                if (!objects || !objects->count())
+                    continue;
+                auto object = static_cast<GameObject *>(objects->objectAtIndex(0));
+                auto point = object->getRealPosition();
+                out << id << " " << point.x << "," << point.y << " angle " << object->getRotation()
+                    << " time " << play->m_gameState.m_levelTime << "\n";
+            }
         }
         else
         {
@@ -346,6 +381,10 @@ class probe : public CCObject
                 out << " time " << play->m_gameState.m_levelTime << " speed " << play->m_gameState.m_timeWarp;
                 out << " checkpoint " << bool(play->m_activatedCheckpoint);
                 out << " checkpoint count " << (play->m_checkpointArray ? play->m_checkpointArray->count() : 0);
+                auto layer = play->m_objectLayer;
+                auto corner = layer->convertToNodeSpace(CCPoint(0, 0));
+                auto opposite = layer->convertToNodeSpace(CCPoint(size.width, size.height));
+                out << "\nviewport " << corner.x << "," << corner.y << " " << opposite.x << "," << opposite.y;
                 for (int group : {10, 20, 21})
                 {
                     auto objects = play->getGroup(group);
