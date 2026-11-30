@@ -20,11 +20,7 @@ def drawcredits(demo):
     strings = json.loads((root / "content/locales/en.json").read_bytes())
     desktop = root / "src/CutTheRopeDX.Desktop/CutTheRopeDX.Desktop.csproj"
     version = xml.parse(desktop).findtext(".//VersionPrefix")
-    heading, blurb = strings["ABOUT_FANWORK_MAIN"].replace("%versionNo%",version).strip().split("\n\n")
-    original, home = strings["ABOUT_FANWORK_PROJECT_NOTE"].strip().split("\n\n")
-    logo = Path(__file__).with_name("creditslogo.json")
-    demo.catalog["credits logo"] = {"width":146,"height":128,"geometry":str(logo),"layers":[1]}
-    demo.sprite(scene,"credits logo",282,297,73,64,(mark,))
+    heading = "Cut the Rope DX ver. "+version
 
     lines = []
 
@@ -32,14 +28,17 @@ def drawcredits(demo):
         lines.append((text,y,size))
 
     line(heading,252)
-    for i,part in enumerate(textwrap.wrap(blurb,55)):
-        line(part,218-i*17)
-    line(strings["ABOUT_FANWORK_PROJECT_WEBSITE"],178)
-    line(original,140)
-    line(home,106)
-    line(strings["ABOUT_FANWORK_CTRH_WEBSITE"],84)
-    y = 49
-    for key in ("ABOUT_FANWORK_LEAD","ABOUT_FANWORK_TEAM","ABOUT_FANWORK_MEMBERS"):
+    line("A fan-made port of Cut the Rope DX for Geometry Dash.",221)
+    line("https://github.com/sogful/cuttherope-dxe",204)
+    line("For more fun, visit https://ctrhome.github.io",187)
+    line("and https://candies.monster!",170)
+    line("Originally developed and published by ZeptoLab.",136)
+    line("Cut the Rope DX credits",102)
+    line("https://github.com/yell0wsuit/cuttherope-dx/",85)
+    y = 51
+    line("Project lead: yell0wsuit",y)
+    y -= 27
+    for key in ("ABOUT_FANWORK_TEAM","ABOUT_FANWORK_MEMBERS"):
         for part in strings[key].strip().splitlines():
             if part:
                 line(part,y)
@@ -60,7 +59,12 @@ def drawcredits(demo):
     step = 2
     steps = math.ceil((83-y)/step)
     item = demo.g.item("credits scroll")
-    swaps = creditglyphs(demo,lines,group,step)
+    if demo.font6:
+        for text,y,size in lines:
+            demo.label(scene,text,284.5,y,size,277,False,(group,),color="000000")
+        swaps = {}
+    else:
+        swaps = creditglyphs(demo,lines,group,step)
     demo.g.compare("about/tick","scene",6,"about/check scroll")
     for position,moves in swaps.items():
         place = f"about/set letters {position}"

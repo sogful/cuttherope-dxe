@@ -16,8 +16,11 @@ navigation_screens = {"box","levels","settings","language","about","reset"}
 shared_art = {
     "backdrop": set(screens)-{"rainbow","pause","levels","results","loading"},
     "covers": {"levels","results","loading"},
+    "binding": {"levels","loading"},
+    "loading dim": {"loading"},
     "ribbons": {"home","quit"},
-    "bands": {"rainbow","pause"},
+    "shadow": {"home","quit","box","levels","settings","language","reset","about"},
+    "logo": {"home","quit","about"},
     "navigation": navigation_screens,
 }
 originx = 15
@@ -26,9 +29,10 @@ statepark = 1200
 camera_width = 569
 camera_height = 320
 camera_bottom = 46
+pointeroriginx = 0
+pointeroriginy = -camera_bottom
 ink = "000000"
 cream = "ffffff"
-swatches = ("e54456","fd8457","fbd55c","61d781","41b8e1","4e72bf","8a66c8")
 
 
 def locales():
@@ -41,7 +45,7 @@ def locales():
 
 
 class demo:
-    def __init__(self,data,bootstrap=False):
+    def __init__(self,data,bootstrap=False,font6=False):
         self.g = graph()
         self.data = data
         catalog = json.loads((data/"index.json").read_bytes())
@@ -49,12 +53,17 @@ class demo:
         self.stationcache = {}
         self.placements = json.loads(Path(__file__).with_name("placements.json").read_bytes())
         self.languages,self.translations,self.textrows = locales()
+        self.font6 = font6
+        if font6:
+            from .menutext import nativefontrows
+            self.textrows = nativefontrows
         if bootstrap:
             self.languages = {"en":self.languages["en"]}
         self.locales = list(self.languages)
         assert self.locales[0]=="en"
         self.park = {scene:3500+i*640 for i,scene in enumerate(screens)}
-        self.park.update(backdrop=11600,covers=12600,ribbons=13600,navigation=14600,bands=15600)
+        self.park.update(backdrop=11600,covers=12600,ribbons=13600,navigation=14600,shadow=0,logo=15600)
+        self.park["binding"] = self.park["loading dim"] = self.park["covers"]
         self.langpark = {code:18000+i*690 for i,code in enumerate(self.locales)}
         self.hitboxes = {scene:[] for scene in screens}
         self.g.item("scene")
@@ -196,18 +205,36 @@ class demo:
         scene = "backdrop"
         center = camera_width/2
         self.sprite(scene,"menu_bgr#0",center,camera_bottom+camera_height/2,camera_width,camera_height,z=-3)
-        self.g.rect(center,camera_bottom+camera_height/2+self.park["covers"],camera_width,camera_height,
-                    self.g.tint("de9b5e"),(self.viewgroup("covers"),),-3,-1000)
-        for row in self.matches("levels","bgr_01_cover#0"):
-            self.placed("covers",row,-3)
-        for scene in ("home","box","levels","settings","language"):
-            self.placed(scene,self.matches(scene,"menu_bgr_shadow#0")[0],-1)
-        self.placed("ribbons",self.matches("home","menu_bgr#1")[0],1)
-        stripe = camera_height/len(swatches)
-        for i,color in enumerate(swatches):
-            y = camera_bottom+camera_height-stripe*(i+.5)
-            self.g.rect(center,y+self.park["bands"],camera_width,stripe,
-                        self.g.tint(color),(self.viewgroup("bands"),),-3)
+        middle = camera_bottom+camera_height/2
+        key = "bgr_01_cover#0"
+        frame = self.catalog[key]
+        width = camera_height*frame["width"]/frame["height"]
+        for side,direction in (("left",-1),("right",1)):
+            group = self.g.group("art/cover "+side)
+            x = center+direction*width/2
+            self.g.rect(x,middle+self.park["covers"],width+.2,camera_height,
+                        self.g.tint("de9b5e"),(self.viewgroup("covers"),group),-3,-1000)
+            self.sprite("covers",key,x,middle,width,camera_height,(group,),-3,rotation=180 if direction==1 else 0)
+            self.g.rect(x,middle+self.park["loading dim"],width+.2,camera_height,
+                        self.g.tint(ink,.15),(self.viewgroup("loading dim"),group),-1,-900)
+        source = json.loads((root/"content/images/menu_level_ui.json").read_bytes())["frames"]
+        scale = camera_height/1440
+        for index,side in ((6,"left"),(7,"right")):
+            region = source[index]["spriteSourceSize"]
+            width,height = region["w"]*scale,region["h"]*scale
+            x = center+(region["x"]+region["w"]/2-1280)*scale
+            y = camera_bottom+camera_height-80*scale-height/2
+            self.sprite("binding",f"menu_level_ui#{index}",x,y,width,height,
+                        (self.g.group("art/cover "+side),),1)
+        self.placed("ribbons",self.matches("home","menu_bgr#1")[0],-1)
+        shadow = self.g.group("art/shadow pivot")
+        self.g.rect(center,middle,.1,.1,self.g.tint(ink,0),(self.viewgroup("shadow"),shadow),-1)
+        row = self.matches("home","menu_bgr_shadow#0")[0]
+        parts = self.g.group("art/rotating shadow")
+        self.sprite("shadow",row[0],center,middle,row[3],row[4],(parts,),1,-1500,45)
+        self.g.trigger("shadow/turn",1346,{51:parts,71:shadow,69:1,10:75})
+        self.g.spawn("boot/start","shadow/turn",.04)
+        self.g.spawn("shadow/turn","shadow/turn",75)
 
     def route(self,source,target,action=None):
         node = action or f"{source}/open {target}"
@@ -215,26 +242,64 @@ class demo:
             assert self.g.routes[node]==(source,target)
             return node
         self.g.routes[node] = (source,target)
-        if target!="quit":
-            self.g.move(node,"art/"+source,0,self.park[source])
-            self.g.toggle(node,"art/"+source,False)
+        retain = (source,target) in (("home","quit"),("rainbow","pause"))
+        resume = (source,target) in (("quit","home"),("pause","rainbow"))
+        pages = {"home","box","levels","settings","language","about","reset"}
+        fadeout = source in pages and target in pages
+        if not retain:
+            leave = node
+            if fadeout:
+                leave = f"transition/park {source}"
+                self.g.assign(node,"menu transition",1)
+                self.g.trigger(node,1007,{51:self.viewgroup(source),35:0,10:.16})
+                self.g.spawn(node,leave,.18)
+                if leave not in self.g.pending:
+                    self.g.assign(leave,"menu transition",0)
+                    self.g.move(leave,"art/"+source,0,self.park[source])
+                    self.g.toggle(leave,"art/"+source,False)
+            else:
+                self.g.move(leave,"art/"+source,0,self.park[source])
+                self.g.toggle(leave,"art/"+source,False)
+        if source=="pause" and target!="rainbow":
+            self.g.move(node,"art/rainbow",0,self.park["rainbow"])
+            self.g.toggle(node,"art/rainbow",False)
         self.g.assign(node,"scene",states[target])
-        if source!="quit":
+        if not resume:
             self.g.toggle(node,"art/"+target,True)
             self.g.move(node,"art/"+target,0,-self.park[target])
-        if target in ("rainbow","box","levels","results","pause"):
+        if target not in ("rainbow","loading") and not resume:
+            self.g.trigger(node,1007,{51:self.viewgroup(target),35:0,10:0})
+            fade = f"transition/reveal {target}"
+            if fade not in self.g.pending:
+                self.g.trigger(fade,1007,{51:self.viewgroup(target),35:1,10:.17})
+            self.g.spawn(node,fade,.02)
+        if target in ("box","levels","results","pause"):
             self.g.spawn(node,f"{target}/refresh number",.04)
         if target=="loading":
             self.g.move(node,"art/loading cutter",0,278,.48)
         if source=="loading":
             self.g.move(node,"art/loading cutter",0,-278)
+            self.g.assign(node,"box opening",1)
+            for side,delta in (("left",-305),("right",305)):
+                self.g.edge(node,"art/cover "+side,901,{28:delta,29:0,10:.38,30:6},"open")
+                self.g.move("transition/park covers","art/cover "+side,-delta,0)
+            self.g.assign("transition/park covers","box opening",0)
+            self.g.spawn(node,"transition/park covers",.40)
+        if source=="about" or target=="about":
+            entering = target=="about"
+            axis = self.g.group("art/logo pivot")
+            self.g.trigger(node,2067,{51:self.g.group("art/logo ink"),71:axis,
+                                      150:.4,151:.4,153:int(not entering),154:int(not entering),10:0})
+            self.g.move(node,"art/logo",-2 if entering else 2,22 if entering else -22)
         for layer,scenes in shared_art.items():
             was_visible = source in scenes
             visible = target in scenes
             if was_visible != visible:
                 offset = -self.park[layer] if visible else self.park[layer]
-                self.g.move(node,"art/"+layer,0,offset)
-                self.g.toggle(node,"art/"+layer,visible)
+                event = "transition/park covers" if source=="loading" and layer in ("covers","binding","loading dim") else node
+                if offset:
+                    self.g.move(event,"art/"+layer,0,offset)
+                self.g.toggle(event,"art/"+layer,visible)
         return node
 
     def tilestar(self,x,y,group):
@@ -279,8 +344,13 @@ class demo:
 
     def drawhome(self):
         scene = "home"
-        self.placed(scene,self.matches(scene,"menu_logo_new#52")[0],3)
-        self.placed(scene,self.matches(scene,"menu_logo_new#0")[0],5)
+        scroll = self.g.group("art/credits scroll")
+        inkgroup = self.g.group("art/logo ink")
+        logo = self.matches(scene,"menu_logo_new#52")[0]
+        self.g.rect(logo[1],logo[2]+self.park["logo"],.1,.1,self.g.tint(ink,0),
+                    (self.viewgroup("logo"),scroll,self.g.group("art/logo pivot")),3)
+        self.placed("logo",logo,3,(inkgroup,scroll))
+        self.placed("logo",self.matches(scene,"menu_logo_new#0")[0],5,(inkgroup,scroll))
         play,options,quitbutton = self.matches(scene,"menu_buttons#0")
         self.control(scene,play,"play",self.route(scene,"box"))
         action = "home/settings"
@@ -303,8 +373,8 @@ class demo:
             self.placed(scene,self.matches(scene,sprite)[0],z,dx=-23 if sprite=="menu_results#13" else 0)
         _,x,y,w,h,_ = self.matches(scene,"menu_pack_selection#0")[0]
         self.label(scene,"cardboard",x,239,11,w-8,prefix="1. ")
-        self.label(scene,"total",495,352,11.5,46,formatvalue="prefix")
-        self.levelnumber(scene,521,352,11.5,"total stars",75)
+        self.label(scene,"total",501,352,11.5,29,formatvalue="prefix")
+        self.levelnumber(scene,520,352,11.5,"total stars",75)
         self.button(scene,"cardboard",x,y,w,h,self.route(scene,"levels"),caption=False)
         self.back(scene,self.route(scene,"home"))
 
@@ -313,8 +383,7 @@ class demo:
 
         self.levelstars = textrows("★",0,0,6,colour=self.g.tint("ffce45"))
         scene = "levels"
-        for key in ("menu_level_ui#6","menu_level_ui#7","menu_pack_ui#3"):
-            self.placed(scene,self.matches(scene,key)[0],1,dx=-23 if key=="menu_pack_ui#3" else 0)
+        self.placed(scene,self.matches(scene,"menu_pack_ui#3")[0],1,dx=-23)
         tiles = self.matches(scene,"menu_level_ui#0")+self.matches(scene,"menu_level_ui#1")
         tiles.sort(key=lambda row:(round((320-row[2])/57),row[1]))
         for index,row in enumerate(tiles,1):
@@ -405,7 +474,6 @@ class demo:
         scene = "reset"
         cancel = self.route(scene,"settings")
         self.back(scene,cancel)
-        self.placed(scene,self.matches("settings","menu_bgr_shadow#0")[0],-1)
         self.label(scene,"reset_prompt",284.5,250.4,19,410)
         action = "reset/confirm"
         self.g.assign(action,"level",1)
@@ -458,22 +526,13 @@ class demo:
 
         scene = "about"
         self.back(scene,self.route(scene,"settings"))
-        self.placed(scene,self.matches("settings","menu_bgr_shadow#0")[0],-1)
         drawcredits(self)
 
     def drawtest(self):
-        for key in ("menu_level_ui#6","menu_level_ui#7"):
-            self.placed("loading",self.matches("levels",key)[0],1)
         self.sprite("loading","menu_level_ui#9",194,123,185.6,175.4,(self.g.group("art/loading cutter"),))
         self.label("loading","loading",284.5,206,17,130)
-        self.label("rainbow","test",267,250,19)
-        self.levelnumber("rainbow",331,248,18)
-        for n in range(4):
-            event = f"rainbow/stars {n}"
-            self.g.assign(event,"stars",n)
-            self.button("rainbow",str(n),238+n*28,221,23,19,event,False,art="menu_level_ui#0")
-        self.button("rainbow","pause",213,192,104,29,self.route("rainbow","pause"),art="menu_buttons#3")
-        self.button("rainbow","finish",347,192,104,29,self.route("rainbow","results"),art="menu_buttons#3")
+        from .gameplay import drawgameplay
+        drawgameplay(self)
         self.shade("pause",.5,"1a1a1a")
         self.placed("pause",self.matches("pause","menu_pause#0")[0],3)
         self.label("pause","bestscore",499,353,10,66,color=ink,suffix=":")
@@ -555,13 +614,15 @@ class demo:
         self.g.assign(controls[1],"confetti ready",1)
 
     def wirehitboxes(self):
+        self.g.compare("input/click","menu transition",0,"input/check cover")
+        self.g.compare("input/check cover","box opening",0,"input/ready")
         for scene,targets in self.hitboxes.items():
-            self.g.compare("input/click","scene",states[scene],f"{scene}/hit dispatch")
+            self.g.compare("input/ready","scene",states[scene],f"{scene}/hit dispatch")
             for n,(label,left,bottom,right,top,action) in enumerate(targets):
                 event=f"{scene}/check {n+1:02}"
                 hit=f"{scene}/{n+1:02} {label}"
-                edges=((left+originx,"mouse x",1),(right+originx,"mouse x",2),
-                       (bottom+originy,"mouse y",1),(top+originy,"mouse y",2))
+                edges=((left+pointeroriginx,"mouse x",1),(right+pointeroriginx,"mouse x",2),
+                       (bottom+pointeroriginy,"mouse y",1),(top+pointeroriginy,"mouse y",2))
                 self.g.spawn(f"{scene}/hit dispatch",event)
                 self.g.compare(event,"scene",states[scene],hit)
                 contact = hit
@@ -604,25 +665,31 @@ class demo:
         self.drawabout()
         self.drawtest()
         self.drawresults()
-        for origin in ("levels","pause","results"):
+        for origin in ("levels","pause","results","rainbow"):
             self.g.spawn(f"{origin}/loading timer","loading/open rainbow",.5)
         for node,entries in list(self.g.pending.items()):
             if any(kind==1817 and props.get(80)==self.g.item("scene") and props.get(77)==states["loading"]
                    for kind,props in entries):
                 self.g.spawn(node, f"{node.split('/')[0]}/loading timer")
         self.route("loading","rainbow")
+        from .shelf import parkcaptions, parkroundsprites
+        parkroundsprites(self)
+        parkcaptions(self)
         self.wirehitboxes()
         scenery = {self.viewgroup(scene):i+1 for i,scene in enumerate((*screens,*shared_art))}
         for row in self.g.objects:
             primary = int(str(row.get(57, "0")).split(".")[0])
             if primary in scenery:
-                if row[1] in (914,1615):
+                if row[1]==1615 or (row[1]==914 and not self.font6):
                     raise ValueError("native GD text cannot be part of playable menu artwork")
+                if primary==self.viewgroup("rainbow"):
+                    row[25] = row.get(25,0)+1000*row.get(24,0)
+                    row[24] = -5
                 row[2] += originx
                 row[3] += originy
                 row[20] = scenery[primary]
-        self.g.text(f"inf_inp:2 worldMouseX {self.g.item('mouse x')}",700,1570)
-        self.g.text(f"inf_inp:2 worldMouseY {self.g.item('mouse y')}",700,1545)
+        self.g.text(f"inf_inp:2 mouseX {self.g.item('mouse x')}",700,1570)
+        self.g.text(f"inf_inp:2 mouseY {self.g.item('mouse y')}",700,1545)
         self.g.text(f"inf_inp:1 leftMouse 1 {self.g.group('input/click')}",700,1520)
         self.g.labels(lambda event:event.split("/")[0])
         return self.g
@@ -637,7 +704,12 @@ if __name__=="__main__":
     parser.add_argument("--data",type=Path,default=defaultdata)
     parser.add_argument("--fixture",action="store_true")
     parser.add_argument("--english-test",action="store_true")
+    parser.add_argument("--font6",action="store_true")
+    parser.add_argument("--name",help="level name shown in the local level list")
     args = parser.parse_args()
-    compiled=demo(args.data,args.english_test).build()
-    export(args.output,"Swipe test" if args.fixture else "Cardboard menus",compiled.objects,compiled.colors)
+    compiled=demo(args.data,args.english_test,args.font6).build()
+    title = "Cardboard font 6" if args.font6 else "Cardboard menus"
+    if args.fixture:
+        title = "Swipe test"
+    export(args.output,args.name or title,compiled.objects,compiled.colors,font=5 if args.font6 else None)
     print(f"{len(compiled.objects)} objects, {len(compiled.groups)} groups")

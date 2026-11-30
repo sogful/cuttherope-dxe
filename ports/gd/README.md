@@ -1,5 +1,18 @@
 # Geometry Dash
 
+## Cardboard Box
+
+from the repository root, build either level using the reviewed sprite data in `.claude/gd/textures/review/data`.
+
+```powershell
+python -m ports.gd.menus.prototype cardboard-menus.gdlvl
+python -m ports.gd.menus.prototype cardboard-font6.gdlvl --font6
+```
+
+the first build uses the DX fonts. the comparison uses GD font 6 for supported captions. both use Infinite Inputs for the mouse. the level's triggers handle physics, rope cutting and menu navigation.
+
+## isolated game
+
 Use Python 3.11 or newer on Windows and install 7-Zip. Run these commands in this directory with the paths to your installed game and its Steam depot manifest.
 
 ```powershell

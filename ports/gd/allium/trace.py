@@ -15,7 +15,7 @@ from shapely.ops import polygonize, unary_union
 #//////////////////////////////////////////////////////////////////////#
 
 
-def outline(fontpath, text):
+def outline(fontpath, text, tracking=0):
     fontid = QFontDatabase.addApplicationFont(str(fontpath.resolve()))
     families = QFontDatabase.applicationFontFamilies(fontid)
     if not families:
@@ -25,6 +25,8 @@ def outline(fontpath, text):
     font.setStyleName(face.styleName())
     font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
     font.setPixelSize(256)
+    if tracking:
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, tracking)
     path = QPainterPath()
     path.addText(0, 0, font, text)
     rings = [LineString([(p.x(), p.y()) for p in ring]) for ring in path.toSubpathPolygons() if len(ring) >= 4]

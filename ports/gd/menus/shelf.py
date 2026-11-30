@@ -1,0 +1,97 @@
+def parkroundsprites(demo):
+    graph = demo.g
+    scene = demo.viewgroup("rainbow")
+    slots = {}
+    for row in graph.objects:
+        linked = row.get(108)
+        if linked is None or str(row.get(57, "")).split(".", 1)[0] != str(scene):
+            continue
+        if linked not in slots:
+            index = len(slots)
+            dx = 1200 + 850 * (index % 12)
+            dy = 4500 + 650 * (index // 12)
+            slots[linked] = dx, dy
+            for event, direction in (("shelf/assemble", -1), ("shelf/return", 1)):
+                graph.trigger(event, 901, {51:linked, 28:direction*dx, 29:direction*dy, 10:0})
+        dx, dy = slots[linked]
+        row[2] += dx
+        row[3] += dy
+        row[57] = f"{row[57]}.{linked}"
+
+    for node, (source, target) in graph.routes.items():
+        playing = ("rainbow", "pause")
+        if target == "rainbow" and source not in playing:
+            graph.spawn(node, "shelf/assemble")
+        elif source in playing and target not in playing:
+            graph.spawn(node, "shelf/return")
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def parkcaptions(demo):
+    if len(demo.locales) == 1:
+        return
+    graph = demo.g
+    scenes = {demo.viewgroup(name):name for name in demo.hitboxes}
+    languages = {graph.groups["locale/"+code]:code for code in demo.locales}
+    chapters = {graph.groups[name]:n for n in range(1,26)
+                if (name := f"tutorial/level {n}") in graph.groups}
+    banks = {}
+    memberships = {}
+    pages = {}
+    for row in graph.objects:
+        if row[1] not in (693,914) or 43 in row or 57 not in row:
+            continue
+        groups = str(row[57])
+        if groups not in memberships:
+            ids = tuple(map(int,groups.split(".")))
+            scene = scenes.get(ids[0])
+            if scene is None:
+                memberships[groups] = None
+                continue
+            code = next((languages[i] for i in ids if i in languages),None)
+            chapter = next((chapters[i] for i in ids if i in chapters),0)
+            page = f"tutorial {chapter}" if chapter else scene
+            key = page,code
+            if key not in banks:
+                index = len(banks)
+                group = "caption shelf/"+page+" "+(code or "common")
+                dx = 1200+830*(index%28)
+                sourcey = demo.park[scene]+(demo.langpark[code] if code and code!="en" else 0)
+                dy = 19500+800*(index//28)-sourcey
+                banks[key] = graph.group(group),dx,dy
+                pages.setdefault(page,set()).add(code)
+            group,dx,dy = banks[key]
+            memberships[groups] = f"{groups}.{group}",dx,dy
+        entry = memberships[groups]
+        if entry:
+            row[57],dx,dy = entry
+            row[2] += dx
+            row[3] += dy
+
+    hooks = set()
+    for node,triggers in graph.pending.items():
+        for kind,fields in triggers:
+            scene = scenes.get(fields.get(51))
+            if kind!=901 or scene not in pages or fields.get(28)!=0:
+                continue
+            movement = fields.get(29)
+            if abs(movement)==demo.park[scene]:
+                action = "show" if movement<0 else "hide"
+                hooks.add((node,f"captions/{action} {scene}"))
+    for node,event in sorted(hooks):
+        graph.spawn(node,event)
+    for num in chapters.values():
+        page = f"tutorial {num}"
+        if page in pages:
+            graph.spawn(f"level data/load {num}","captions/show "+page)
+            graph.compare("shelf/return","game/layout",num,"captions/hide "+page)
+    for (page,code),(group,dx,dy) in banks.items():
+        for action,sign in (("show",-1),("hide",1)):
+            node = f"captions/{action} {page}"
+            if code is not None:
+                selected = node+" "+code
+                graph.compare(node,"language",demo.locales.index(code),selected)
+                node = selected
+            graph.trigger(node,901,{51:group,28:sign*dx,29:sign*dy,10:0})

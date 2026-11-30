@@ -2,6 +2,7 @@ from functools import lru_cache
 import math
 import os
 from pathlib import Path
+import re
 import sys
 import unicodedata
 
@@ -41,14 +42,14 @@ def vectorbackend():
 
 
 @lru_cache(maxsize=512)
-def outlineshape(text, language):
+def outlineshape(text, language, tracking=0):
     _, faces, outline, _ = vectorbackend()
     preferred = locale_fonts.get(language, 0)
     faces = faces[preferred:preferred + 1] + faces[:preferred] + faces[preferred + 1:]
     characters = {ord(character) for character in text if not character.isspace()}
     for path, face in faces:
         if all(face.supportsCharacter(character) for character in characters):
-            return outline(path, text)
+            return outline(path, text, tracking if path.name == outline_fonts[0] else 0)
 
     from itertools import groupby
     from shapely.affinity import translate
@@ -80,7 +81,7 @@ def outlineshape(text, language):
 def meshrows(text, size, maxwidth, language, styled):
     from shapely.affinity import translate
 
-    shape = outlineshape(text, language)
+    shape = outlineshape(text, language, -2 if styled else 0)
     if shape.is_empty:
         raise ValueError(f"these menu characters have an empty outline: {text!r}")
     xmin, ymin, xmax, ymax = shape.bounds
@@ -91,20 +92,24 @@ def meshrows(text, size, maxwidth, language, styled):
         reference_height = max(height, sample_top - sample_bottom)
     else:
         reference_height = height
-    stroke = reference_height * 0.045 if styled else 0
-    shadow_x = reference_height * 0.026 if styled else 0
-    shadow_y = reference_height * 0.049 if styled else 0
-    scale = min(size / reference_height, maxwidth / (xmax - xmin + 2 * stroke + shadow_x))
-    origin = complex(-(xmin + xmax + shadow_x) * scale / 2, (ymin + ymax + shadow_y) * scale / 2)
-    tolerance = 0.26 if height * scale >= 15 else 0.32
+    weight = reference_height * 0.009 if styled else 0
+    stroke = reference_height * 0.032 if styled else 0
+    shadow_x = reference_height * 0.022 if styled else 0
+    shadow_y = reference_height * 0.043 if styled else 0
     if styled:
-        tolerance = 0.40 if size >= 20 else 0.60
-    face = shape.simplify(tolerance / scale, preserve_topology=True)
+        size *= 1.042
+    scale = min(size / reference_height, maxwidth / (xmax - xmin + 2 * (stroke + weight) + shadow_x))
+    origin = complex(-(xmin + xmax + shadow_x) * scale / 2, (ymin + ymax + shadow_y) * scale / 2)
+    if styled:
+        origin += complex(size * .033, -size * .049)
+    tolerance = min(0.24, size * 0.014) if styled else min(0.23, size * 0.02)
+    face = shape.buffer(weight, quad_segs=2) if styled else shape
+    face = face.simplify(tolerance / scale, preserve_topology=True)
     layers = [(False, face)]
     if styled:
         outline = face.buffer(stroke, quad_segs=2)
         silhouette = outline.union(translate(outline, xoff=shadow_x, yoff=shadow_y))
-        tolerance = 0.52 if size >= 20 else 0.64
+        tolerance = min(0.31, size * 0.021)
         silhouette = silhouette.simplify(tolerance / scale, preserve_topology=True)
         layers.insert(0, (True, silhouette))
 
@@ -122,6 +127,8 @@ def meshrows(text, size, maxwidth, language, styled):
             else:
                 del row[6]
             for key in (128, 129):
+                if styled and not backing:
+                    row[key] += min(row[key] * .045, .003)
                 row[key] = round(row[key], 5) or row[key]
             if styled:
                 row[25] = 89 if backing else 90
@@ -146,3 +153,32 @@ def textrows(text, x, y, size, colour=255, maxwidth=math.inf, language=None, out
         }
         for backing, row in meshrows(text, size, maxwidth, language, outline_colour is not None)
     ]
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+@lru_cache(maxsize=1)
+def nativeglyphs():
+    descriptor = repository / "ports/gd/game/Resources/gjFont05.fnt"
+    glyphs = {}
+    for line in descriptor.read_text(encoding="utf-8-sig").splitlines():
+        if line.startswith("char id="):
+            fields = dict((key, int(value)) for key, value in re.findall(r"(\w+)=(-?\d+)", line))
+            glyphs[chr(fields["id"])] = fields
+    return glyphs
+
+
+def nativefontrows(text, x, y, size, colour=255, maxwidth=math.inf, language=None, outline_colour=None):
+    from .graph import encode
+
+    text = unicodedata.normalize("NFC", text.strip())
+    if not text:
+        return []
+    glyphs = nativeglyphs()
+    if any(char not in glyphs for char in text):
+        return textrows(text, x, y, size, colour, maxwidth, language, outline_colour)
+    advances = sum(glyphs[char]["xadvance"] for char in text)
+    scale = min(size / 28, maxwidth / max(1, advances))
+    return [{1:914, 2:x+3*scale, 3:y-1.6*scale, 21:colour, 25:90,
+             31:encode(text), 32:scale, 64:1, 67:1, 96:1}]
