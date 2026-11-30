@@ -70,6 +70,7 @@ content/**/*.wmv
 content/**/*.webp
 
 *.zip
+!ports/gd/textures/review/zeptolab.zip
 *.pyc
 
 src/CutTheRopeDX.Browser/wwwroot/content/
