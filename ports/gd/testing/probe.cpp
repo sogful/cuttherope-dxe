@@ -15,10 +15,15 @@ class probe : public CCObject
     fs::path folder;
     std::ofstream trace;
     int frames = 0;
+    fs::path filmfolder;
+    std::ofstream filmtimes;
+    int filmframe = 0;
+    int filmlength = 0;
     std::chrono::steady_clock::time_point start;
     static bool menu(GJGameLevel *level)
     {
-        return level && (level->m_levelName == "Cardboard menus" || level->m_levelName == "Cardboard font 6");
+        return level && (level->m_levelName == "Cardboard menus" || level->m_levelName == "Cardboard font 6" ||
+                         level->m_levelName == "Cardboard DX font");
     }
     static bool fixture(GJGameLevel *l)
     {
@@ -98,6 +103,23 @@ class probe : public CCObject
                 out << " " << id << "=" << value;
     }
 
+    static bool capture(CCScene *scene, fs::path const &path)
+    {
+        auto size = CCDirector::get()->getWinSize();
+        auto render = CCRenderTexture::create(int(size.width), int(size.height));
+        if (!render)
+            return false;
+        render->beginWithClear(0, 0, 0, 1);
+        scene->visit();
+        render->end();
+        auto image = render->newCCImage();
+        if (!image)
+            return false;
+        bool saved = image->saveToFile(path.string().c_str());
+        image->release();
+        return saved;
+    }
+
   public:
     void startprobe()
     {
@@ -131,6 +153,15 @@ class probe : public CCObject
         if (!scene)
             return;
         auto play = PlayLayer::get();
+        if (filmframe < filmlength)
+        {
+            if (play && fixture(play->m_level) && capture(scene, filmfolder / (std::to_string(filmframe) + ".png")))
+                filmtimes << filmframe++ << " " << play->m_gameState.m_levelTime << "\n";
+            else
+                filmlength = filmframe;
+            if (filmframe == filmlength)
+                filmtimes.close();
+        }
         if (trace && frames > 0)
         {
             trace << std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
@@ -151,17 +182,22 @@ class probe : public CCObject
         std::ostringstream out;
         if (command == "screen")
         {
-            auto size = dir->getWinSize();
-            auto render = CCRenderTexture::create(int(size.width), int(size.height));
-            if (render)
+            out << "saved " << capture(scene, folder / "screen.png");
+        }
+        else if (command.rfind("film ", 0) == 0 && play && fixture(play->m_level) && !filmtimes.is_open())
+        {
+            int length = 0;
+            std::istringstream arguments(command.substr(5));
+            if (arguments >> length && length >= 1 && length <= 240)
             {
-                render->beginWithClear(0, 0, 0, 1);
-                scene->visit();
-                render->end();
-                if (auto img = render->newCCImage())
+                filmfolder = folder / ("film-" + std::to_string(std::chrono::system_clock::now().time_since_epoch().count()));
+                fs::create_directories(filmfolder);
+                filmtimes.open(filmfolder / "frames.txt");
+                if (filmtimes)
                 {
-                    out << "saved " << img->saveToFile((folder / "screen.png").string().c_str());
-                    img->release();
+                    filmframe = 0;
+                    filmlength = length;
+                    out << filmfolder.filename().string();
                 }
             }
         }

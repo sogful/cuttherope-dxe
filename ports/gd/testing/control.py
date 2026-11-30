@@ -51,7 +51,8 @@ def send(command):
             dictionary = list(doc.find("dict"))
             fields = {key.text: value.text for key, value in zip(dictionary[::2], dictionary[1::2])}
             name = fields["k2"]
-            if name not in {"One rope test", "Two rope test", "Swipe test", "Checkpoint test", "Cardboard menus", "Cardboard font 6"}:
+            if name not in {"One rope test", "Two rope test", "Swipe test", "Checkpoint test",
+                            "Cardboard menus", "Cardboard font 6", "Cardboard DX font"}:
                 raise ValueError("Unknown fixture name")
             encoded = fields["k4"].encode("ascii")
             gzip.decompress(base64.urlsafe_b64decode(encoded + b"==="))
@@ -69,7 +70,8 @@ def send(command):
         temp = probe / "command.tmp"
         temp.write_text(command, encoding="utf-8")
         os.replace(temp, marker)
-        deadline = time.monotonic() + (120 if command in {"play Cardboard menus","play Cardboard font 6"} else 20)
+        deadline = time.monotonic() + (300 if command in {"play Cardboard menus","play Cardboard font 6",
+                                                          "play Cardboard DX font"} else 20)
         while time.monotonic() < deadline:
             try:
                 reply = result.read_text(encoding="utf-8", errors="replace")
@@ -87,7 +89,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=[
         "status", "tree", "screen", "click", "play", "update", "loadsave", "pause", "trace", "left", "right", "resize",
-        "mouse-down", "mouse-up", "fontsample",
+        "mouse-down", "mouse-up", "fontsample", "film",
     ])
     parser.add_argument("argument", nargs="*")
     args = parser.parse_args()
