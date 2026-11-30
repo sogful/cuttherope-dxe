@@ -73,11 +73,12 @@ def choreograph(demo):
     for side in ("left","right"):
         shade = "art/flap shade "+side
         alpha("boot/start",shade,.15)
-        for action,reverse,t in (("fold",False,flaptime),("unfold",True,flaptime),
+        for action,reverse,t in (("fold",False,flaptime),("unfold",True,flaptime),("close results",True,flaptime),
                                  ("fold now",False,0),("unfold now",True,0)):
             scale("doors/"+action,"art/cover "+side,"art/hinge "+side,.0125,1.1,t,reverse)
             scale("doors/"+action,"art/cover tape "+side,"art/hinge "+side,.0125,1.3,t,reverse)
-            alpha("doors/"+action,shade,.15 if reverse else (0 if side=="left" else .6),t)
+            opacity = .15 if reverse else (0 if side=="left" else .6)
+            alpha("doors/"+action,shade,0 if action=="close results" else opacity,t)
 
     def showdoors(node):
         for layer in ("covers","loading dim"):
@@ -113,6 +114,8 @@ def choreograph(demo):
             g.move(loader,"art/"+layer,0,-demo.park[layer])
             g.toggle(loader,"art/"+layer,True)
             alpha(loader,"art/"+layer,1)
+        for side in ("left","right"):
+            alpha(loader,"art/flap shade "+side,.15)
         g.toggle(loader,"art/loading cutter",False)
         g.toggle(loader,"art/tape roll",True)
         g.move(loader,"art/tape roll",0,-249,.22)
@@ -192,7 +195,7 @@ def choreograph(demo):
             done = after(node,flaptime+.02,"park round")
             deferpark(node,done,("rainbow",),("shelf/return","captions/hide rainbow"))
             g.spawn(node,"doors/fold now")
-            g.spawn(node,"doors/unfold",.012)
+            g.spawn(node,"doors/close results",.012)
             g.assign(done,"menu transition",0)
         elif source=="pause" and target in ("levels","home"):
             reseal(node,source,target)
