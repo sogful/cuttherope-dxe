@@ -182,7 +182,9 @@ def build(builder,slots,segments,readmap):
     for n in range(slots["bubble"]):
         group = (f"game/bubble{n}",)
         quad(builder,"obj_bubble",n+1,group,2)
-        quad(builder,"obj_bubble",0,group,3)
+        orb = f"animation/bubble {n}"
+        quad(builder,"obj_bubble",0,(*group,orb),3)
+        g.toggle("game/initialize",orb,True)
     hooks(builder,slots["grab"],readmap)
     edge = 569-8*unit
     top = 366-8*unit

@@ -42,8 +42,10 @@ def buildtrail(builder):
         builder.calc("trail/sample","trail length"+axis,"trail span"+axis,absolute=True)
     builder.calc("trail/sample","trail distance","trail lengthx",1,"trail lengthy")
     g.compare("trail/sample","trail distance",1,"trail/place",1)
+    builder.calc("trail/place","trail screen y","previousy",1,"viewport/offset")
     for axis in ("x","y"):
-        builder.position("trail/place","trail/origin",axis,"previous"+axis,1)
+        source = "trail screen y" if axis=="y" else "previousx"
+        builder.position("trail/place","trail/origin",axis,source,1)
         for bit in range(5):
             builder.position("trail/place",f"trail/step {bit}",axis,"trail span"+axis,(1<<bit)/16)
     g.compare("trail/place","trail distance",0,"trail/draw",1)
