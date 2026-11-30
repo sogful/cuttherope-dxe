@@ -84,15 +84,15 @@ class demo:
         self.g.rect(camera_width/2,center+self.park[scene],camera_width,camera_height,
                     self.g.tint(color,opacity),(self.viewgroup(scene),),9 if scene=="quit" else 1,-1000)
 
-    def label(self,scene,text,x,y,size=11,width=220,locale=True,extra=(),color=cream,prefix="",suffix="",formatvalue=None,render=None):
+    def label(self,scene,text,x,y,size=11,width=220,locale=True,extra=(),color=cream,prefix="",suffix="",formatvalue=None,render=None,codes=None,literal=False):
         foreground = self.g.tint(color)
         outline = self.g.tint(ink) if color!=ink else None
         if render is None:
             render = self.inkrows if color==ink else self.textrows
         level = self.viewgroup(scene)
         marks = tuple(self.g.group(group) for group in extra)
-        for code in self.locales if locale else (None,):
-            word = self.translations[code][text] if code else text
+        for code in ((self.locales if codes is None else codes) if locale else (None,)):
+            word = self.translations[code][text] if code and not literal else text
             if formatvalue is not None:
                 word = (word.replace("%d","").strip() if formatvalue=="prefix" else word % formatvalue)
             word = prefix+word+suffix
@@ -165,32 +165,9 @@ class demo:
     def navigation(self):
         self.placed("navigation",self.matches("settings","menu_extra_buttons#0")[0])
 
-    def levelnumber(self,scene,x,y,size,item="level",limit=25,color=cream):
-        refresh = f"{scene}/refresh number"
-        select = f"{scene}/select number"
-        self.g.spawn(refresh,select,.02)
-        for place,digits,position in (("ones",range(10),x),("tens",range(1,limit//10+1),x-size*.61)):
-            shown = f"{scene} {place} shown"
-            for digit in digits:
-                group = f"art/{scene} {place} {digit}"
-                park = f"{scene}/park {place} {digit}"
-                show = f"{scene}/show {place} {digit}"
-                self.label(scene,str(digit),position,y+statepark,size,size*.70,False,(group,),color=color)
-                self.g.toggle("boot/start",group,False)
-                self.g.compare(refresh,shown,digit+1,park)
-                self.g.move(park,group,0,statepark)
-                self.g.toggle(park,group,False)
-                self.g.assign(park,shown,0)
-                self.g.move(show,group,0,-statepark)
-                self.g.toggle(show,group,True)
-                self.g.assign(show,shown,digit+1)
-        for value in range(limit+1):
-            tens,ones = divmod(value,10)
-            present = f"{scene}/number {value}"
-            self.g.compare(select,item,value,present)
-            self.g.spawn(present,f"{scene}/show ones {ones}")
-            if tens:
-                self.g.spawn(present,f"{scene}/show tens {tens}")
+    def startotal(self,scene,right,y):
+        from .totals import build
+        build(self,scene,right,y,statepark)
 
     def score(self,scene,x,y,item):
         refresh = f"{scene}/refresh number"
@@ -291,45 +268,50 @@ class demo:
                 self.g.toggle(node,"art/"+layer,visible)
         return node
 
-    def tilestar(self,x,y,group):
-        groups = f"{self.viewgroup('levels')}.{group}"
-        for row in self.levelstars:
-            self.g.objects.append({
-                **row, 2:row[2]+x, 3:row[3]+y+self.park["levels"],
-                24:7, 25:27, 57:groups, 121:1, 134:1,
-            })
+    def markedstars(self,index,x,y,identities,offset):
+        from .presentation import atlas, unit
 
-    def markedstars(self,index):
-        _,x1,y1,x2,_,_ = self.hitboxes["levels"][index-1]
+        g = self.g
         event = f"results/mark {index:02}"
-        self.g.compare("results/mark level","level",index,event)
         best = f"level {index:02} best"
         test = f"pause/check best {index:02}"
-        self.g.compare("rainbow/open pause","level",index,test)
-        for score in range(4):
+        g.compare("results/mark level","level",index,event)
+        g.compare("rainbow/open pause","level",index,test)
+        groups = [f"art/level {index:02} rating {n}" for n in range(4)]
+        origins = atlas("menu_level_ui")
+        tile = self.catalog["menu_level_ui#0"]
+        for score,group in enumerate(groups):
             current = f"{test} {score}"
-            self.g.compare(test,best,score,current)
-            self.g.assign(current,"pause best",score)
-        self.g.assign("reset/confirm",best,0)
-        for n in range(1,4):
-            x = (x1+x2)/2+5.96+(n-2)*8
-            group = f"art/level {index:02} star {n}"
-            self.tilestar(x,y1+9+statepark,self.g.group(group))
-            self.g.toggle("boot/start",group,False)
-            update = f"results/mark {index:02} star {n}"
-            earned = f"level {index:02} star {n}"
-            self.g.compare(event,"stars",n-1,update,1)
-            self.g.compare(update,earned,0,update+" set")
-            self.g.assign(update+" set",earned,1)
-            self.g.trigger(update+" set",1817,{80:self.g.item("total stars"),77:1})
-            self.g.trigger(update+" set",1817,{80:self.g.item(best),77:1})
-            self.g.move(update+" set",group,0,-statepark)
-            self.g.toggle(update+" set",group,True)
-            clear = f"reset/clear {index:02} star {n}"
-            self.g.compare("reset/confirm",earned,1,clear)
-            self.g.assign(clear,earned,0)
-            self.g.move(clear,group,0,statepark)
-            self.g.toggle(clear,group,False)
+            g.compare(test,best,score,current)
+            g.assign(current,"pause best",score)
+            key = f"menu_level_ui#{2+score}"
+            frame = self.catalog[key]
+            dx = origins[2+score][0]-origins[0][0]+(frame["width"]-tile["width"])/2
+            dy = origins[2+score][1]-origins[0][1]+(frame["height"]-tile["height"])/2
+            hidden = (score+1)*statepark if score else 0
+            self.sprite("levels",key,x+dx*unit+hidden,y-dy*unit+offset,
+                        frame["width"]*unit,frame["height"]*unit,(*identities,g.group(group)),5)
+            if score:
+                g.toggle("boot/start",group,False)
+
+        def change(node,old,new):
+            g.toggle(node,groups[old],False)
+            g.move(node,groups[old],(old+1)*statepark,0)
+            g.move(node,groups[new],-(new+1)*statepark,0)
+            g.toggle(node,groups[new],True)
+            g.assign(node,best,new)
+
+        for score in range(1,4):
+            check = f"{event} score {score}"
+            g.compare(event,"stars",score,check)
+            for old in range(score):
+                node = f"{check} from {old}"
+                g.compare(check,best,old,node)
+                change(node,old,score)
+                g.trigger(node,1817,{80:g.item("total stars"),77:score-old})
+            clear = f"reset/clear {index:02} rating {score}"
+            g.compare("reset/confirm",best,score,clear)
+            change(clear,score,0)
 
     def drawhome(self):
         scene = "home"
@@ -376,15 +358,11 @@ class demo:
             self.placed(scene,self.matches(scene,sprite)[0],z,dx=-23 if sprite=="menu_results#13" else 0)
         _,x,y,w,h,_ = self.matches(scene,"menu_pack_selection#0")[0]
         self.label(scene,"cardboard",x,239,11,w-8,prefix="1. ")
-        self.label(scene,"total",501,352,11.5,29,formatvalue="prefix")
-        self.levelnumber(scene,520,352,11.5,"total stars",75)
+        self.startotal(scene,523,352)
         self.button(scene,"cardboard",x,y,w,h,self.route(scene,"levels"),caption=False)
         self.back(scene,self.route(scene,"home"))
 
     def drawlevels(self):
-        from .menutext import textrows
-
-        self.levelstars = textrows("★",0,0,6,colour=self.g.tint("ffce45"))
         scene = "levels"
         self.placed(scene,self.matches(scene,"menu_pack_ui#3")[0],1,dx=-23)
         tiles = self.matches(scene,"menu_level_ui#0")+self.matches(scene,"menu_level_ui#1")
@@ -418,12 +396,9 @@ class demo:
                     self.g.move(event,unlocked,0,-delta)
             identities = tuple(self.g.group(group) for group in groups)
             self.sprite(scene,"menu_level_ui#0",x,y+offset,42.23,43.56,identities,3)
-            self.sprite(scene,"menu_level_ui#2",x+5.96,y-13.29+offset,30.45,15.56,identities,5)
+            self.markedstars(index,x,y,identities,offset)
             self.label(scene,str(index),x+1,y+3+offset,12.2,24,False,groups)
-        for i in range(25):
-            self.markedstars(i+1)
-        self.label(scene,"/75",516,352,11.5,31,False)
-        self.levelnumber(scene,503,352,11.5,"total stars",75)
+        self.startotal(scene,523,352)
         self.back(scene,self.route(scene,"box"))
 
     def audiotoggle(self,key):

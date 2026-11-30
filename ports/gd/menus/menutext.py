@@ -77,10 +77,8 @@ def outlineshape(text, language, tracking=0):
 #//////////////////////////////////////////////////////////////////////#
 
 
-@lru_cache(maxsize=1024)
-def meshrows(text, size, maxwidth, language, styled):
-    from shapely.affinity import translate
-
+@lru_cache(maxsize=128)
+def meshmetrics(text, size, maxwidth, language, styled):
     shape = outlineshape(text, language, -2 if styled else 0)
     if shape.is_empty:
         raise ValueError(f"these menu characters have an empty outline: {text!r}")
@@ -98,10 +96,19 @@ def meshrows(text, size, maxwidth, language, styled):
     shadow_y = reference_height * 0.043 if styled else 0
     if styled:
         size *= 1.042
-    scale = min(size / reference_height, maxwidth / (xmax - xmin + 2 * (stroke + weight) + shadow_x))
+    width = xmax-xmin+2*(stroke+weight)+shadow_x
+    scale = min(size / reference_height, maxwidth / width)
     origin = complex(-(xmin + xmax + shadow_x) * scale / 2, (ymin + ymax + shadow_y) * scale / 2)
     if styled:
         origin += complex(size * .033, -size * .049)
+    return width*scale,shape,size,weight,stroke,shadow_x,shadow_y,scale,origin
+
+
+@lru_cache(maxsize=1024)
+def meshrows(text, size, maxwidth, language, styled):
+    from shapely.affinity import translate
+
+    _,shape,size,weight,stroke,shadow_x,shadow_y,scale,origin = meshmetrics(text,size,maxwidth,language,styled)
     tolerance = min(0.24, size * 0.014) if styled else min(0.23, size * 0.02)
     face = shape.buffer(weight, quad_segs=2) if styled else shape
     face = face.simplify(tolerance / scale, preserve_topology=True)
