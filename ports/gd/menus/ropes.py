@@ -1,15 +1,9 @@
 import math
+from bisect import bisect_right
+from functools import cache
 
 
 steps = 256
-
-
-def project(value, bit):
-    return math.copysign(math.floor(abs(value)*(1<<bit)/steps+.5),value)
-
-
-def weights(value):
-    return [bit for bit in range(9) if value & (1<<bit)]
 
 
 def digits(value, radix):
@@ -28,13 +22,65 @@ def amounts(radix):
 
 
 def contribution(value, part):
-    return sum(project(value,bit) for bit in weights(part))
+    return value*part/steps
+
+
+@cache
+def materiallayouts():
+    from .gameplay import readmap
+    layouts = []
+    for level in range(1,26):
+        hooks = []
+        for entry,_,_ in readmap(level)[1]:
+            if entry.tag=="grab":
+                radius = float(entry.get("radius",-1))
+                length = float(entry.get("length")) if radius<0 else radius+14
+                hooks.append(length+35)
+        layouts.append(hooks)
+    return layouts
+
+
+def fibers(length):
+    links = math.ceil(length/35)
+    ratio = links*35/length
+    starts,colors = [],[]
+    for band in range(math.ceil(4*links/3)):
+        t = 3*band/(4*links)
+        starts.append(ratio*t+(1-ratio)*t**links)
+        phase = 3*band/(4*links-1)
+        base,shade = ((121,78,47),.4) if band%2 else ((172,112,70),.45)
+        colors.append(tuple(round(v*(shade+(1-shade)*phase)) for v in base))
+    return [colors[bisect_right(starts,t/steps)-1] for t in range(1,steps)]
+
+
+def material(g,slot):
+    lengths = {i:hooks[slot] for i,hooks in enumerate(materiallayouts(),1) if slot<len(hooks)}
+    sizes = sorted(set(lengths.values()))
+    change = {size:f"rope/material {slot}.{size:g}" for size in sizes}
+    if len(sizes)>1:
+        for level,size in lengths.items():
+            g.spawn(f"level data/load {level}",change[size])
+    channels = {}
+    samples = []
+    for colors in zip(*(fibers(size) for size in sizes)):
+        if colors not in channels:
+            if len(set(colors))==1:
+                channel = g.tint(bytes(colors[0]).hex())
+            else:
+                channel = 350+len(g.tints)
+                g.tints[("rope",slot,colors)] = channel
+                g.colors[channel] = (*colors[0],1)
+                for size,(red,green,blue) in zip(sizes,colors):
+                    g.trigger(change[size],899,{23:channel,7:red,8:green,9:blue,10:0,35:1})
+            channels[colors] = channel
+        samples.append(channels[colors])
+    return samples
 
 
 def strand(builder, slot):
     demo,g = builder.demo,builder.g
     scene = "rainbow"
-    for sample in range(1,steps):
+    for sample,channel in enumerate(material(g,slot),1):
         t = sample/steps
         arch = round(steps*4*t*(1-t))
         keys = [
@@ -43,12 +89,11 @@ def strand(builder, slot):
             *(f"rope/pin {slot}.{part}" for part in digits(steps-sample,16)),
             *(f"rope/sag {slot}.{part}" for part in digits(arch,16)),
         ]
-        base = (172,112,70) if (sample//12)%2==0 else (121,78,47)
-        shade = .45 if (sample//12)%2==0 else .4
-        tint = "".join(f"{round(value*(shade+(1-shade)*round(t*7)/7)):02x}" for value in base)
         groups = (demo.viewgroup(scene),*(g.group(key) for key in keys))
         assert len(groups)<=10
-        g.rect(284,206+demo.park[scene],2.45,3.05,g.tint(tint),groups,2)
+        diameter = 1.76/50
+        g.object(497,284,206+demo.park[scene],{21:channel,22:channel,24:2,25:0,57:".".join(map(str,groups)),
+                 64:1,67:1,96:1,121:1,128:diameter,129:diameter,134:1})
 
 
 def place(g, init, clear, slot, x, y):
