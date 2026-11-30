@@ -362,8 +362,9 @@ class roundbuilder:
 
     def input(self):
         g = self.g
-        for axis,value in zip(axes,(284,160)):
-            g.assign("boot/start","game/mouse origin "+axis,value)
+        from .prototype import pointeroriginx, pointeroriginy
+        for axis,value in zip(axes,(center[0]+pointeroriginx,center[1]+pointeroriginy)):
+            g.assign("boot/start","game/mouse origin "+axis,round(value))
         release = g.group("game/release")
         g.text(f"inf_inp:1 leftMouse 0 {release}",700,1495)
         g.compare("input/ready","scene",8,"game/press gate")

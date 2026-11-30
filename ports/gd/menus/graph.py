@@ -124,7 +124,7 @@ class graph:
         for key in order:
             combined.setdefault(section(key),[]).append(key)
         offset = 900
-        top = 1500
+        top = 2150
         occupied = 0
 
         def nextcolumn():
