@@ -1,4 +1,6 @@
 #include <Geode/Geode.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/GJEffectManager.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/utils/Keyboard.hpp>
 #include <chrono>
@@ -12,6 +14,8 @@ namespace fs = std::filesystem;
 
 class probe : public CCObject
 {
+    static inline probe *armed = nullptr;
+    bool polling = false;
     fs::path folder;
     std::ofstream trace;
     int frames = 0;
@@ -180,6 +184,7 @@ class probe : public CCObject
         activeitem = active;
         nextinput = 0;
         lasttick = -1;
+        armed = this;
         return true;
     }
 
@@ -202,6 +207,7 @@ class probe : public CCObject
                 replaylog << "\n";
                 replaylog.close();
                 replaylevel = 0;
+                armed = nullptr;
             }
             return;
         }
@@ -213,7 +219,13 @@ class probe : public CCObject
         for (int id : observed)
             replaylog << " " << value(id);
         replaylog << "\n";
-        while (nextinput < inputs.size() && inputs[nextinput].tick <= tick)
+        if (nextinput < inputs.size() && inputs[nextinput].tick < tick)
+        {
+            replaylog << "missed " << inputs[nextinput].tick << " " << tick << "\n";
+            nextinput = inputs.size();
+            replaylog.flush();
+        }
+        while (nextinput < inputs.size() && inputs[nextinput].tick == tick)
         {
             auto const e = inputs[nextinput++];
             auto point = pointer(play, play->m_objectLayer->convertToWorldSpace(CCPoint(e.x, e.y)), e.down);
@@ -224,6 +236,28 @@ class probe : public CCObject
     }
 
   public:
+    static void poll(GJBaseGameLayer *layer)
+    {
+        auto session = armed;
+        if (!session || session->polling)
+            return;
+        auto play = PlayLayer::get();
+        if (!play || play != layer)
+            return;
+        session->polling = true;
+        session->replay(play);
+        session->polling = false;
+    }
+
+    static void countchanged(GJEffectManager *effects, int id)
+    {
+        if (!armed || armed->clockitem != id || armed->polling)
+            return;
+        auto play = PlayLayer::get();
+        if (play && play->m_effectManager == effects)
+            poll(play);
+    }
+
     void startprobe()
     {
         wchar_t exe[32768]{};
@@ -256,7 +290,7 @@ class probe : public CCObject
         if (!scene)
             return;
         auto play = PlayLayer::get();
-        replay(play);
+        poll(play);
         if (filmframe < filmlength)
         {
             if (play && fixture(play->m_level) && capture(scene, filmfolder / (std::to_string(filmframe) + ".png")))
@@ -511,5 +545,23 @@ class $modify(probemenu, MenuLayer)
             session->startprobe();
         }
         return true;
+    }
+};
+
+class $modify(probereplay, GJBaseGameLayer)
+{
+    void processCommands(float dt, bool half, bool last)
+    {
+        GJBaseGameLayer::processCommands(dt, half, last);
+        probe::poll(this);
+    }
+};
+
+class $modify(probeclock, GJEffectManager)
+{
+    void updateCountForItem(int id, int count)
+    {
+        GJEffectManager::updateCountForItem(id, count);
+        probe::countchanged(this, id);
     }
 };
