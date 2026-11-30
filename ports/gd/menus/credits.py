@@ -91,7 +91,7 @@ def dxpositions(text,y,size):
 
 
 def creditglyphs(demo,lines,scrollgroup,step):
-    from .fontatlas import emheight, glyphs, inkrows, positions
+    from .fontatlas import covered, emheight, inkrows, positions
 
     slots = {}
     swaps = {}
@@ -99,7 +99,7 @@ def creditglyphs(demo,lines,scrollgroup,step):
     render = partial(inkrows,detail=2.7,corner=4) if demo.font6 else None
     for text,y,size in lines:
         if demo.font6:
-            if any(char not in glyphs("-uhd") for char in text):
+            if not covered(text):
                 demo.label("about",text,284.5,y,size,277,False,(scrollgroup,),color="000000")
                 continue
             letters = ((ch,x,cy,scale*emheight) for ch,x,cy,scale in positions(text,284.5,y,size,277))
@@ -143,7 +143,7 @@ class creditroll(roundbuilder):
             if target=="about":
                 g.assign(node,mode,1)
                 g.assign(node,"credits limit",limit)
-                g.spawn(node,"about/tick",.25)
+                g.spawn(node,"about/tick",1/30)
             if source=="about":
                 g.spawn(node,reset)
 

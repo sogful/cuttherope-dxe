@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import sys
 import unicodedata
-from .fontatlas import glyphs as nativeglyphs
+from .fontatlas import accentpieces, basechar, covered, decoration, fonttext, glyphs as nativeglyphs, nativeadvance
 
 
 repository = Path(__file__).resolve().parents[3]
@@ -171,10 +171,43 @@ def nativefontrows(text, x, y, size, colour=255, maxwidth=math.inf, language=Non
     text = unicodedata.normalize("NFC", text.strip())
     if not text:
         return []
-    glyphs = nativeglyphs()
-    if any(char not in glyphs for char in text):
+    if not covered(text):
         return textrows(text, x, y, size, colour, maxwidth, language, outline_colour)
-    advances = sum(glyphs[char]["xadvance"] for char in text)
+    text = fonttext(text)
+    advances = nativeadvance(text)
     scale = min(size / 28, maxwidth / max(1, advances))
-    return [{1:914, 2:x+3*scale, 3:y-1.6*scale, 21:colour, 25:90,
-             31:encode(text), 32:scale, 64:1, 67:1, 96:1}]
+    rows = []
+
+    def run(chars,start,width):
+        if chars.strip():
+            rows.append({1:914,2:x+(start+(width-advances)/2+3)*scale,3:y-1.6*scale,21:colour,
+                         25:90,31:encode(chars),32:scale,64:1,67:1,96:1})
+
+    start = pen = 0
+    chars = ""
+    info = nativeglyphs("-uhd")
+    for char in text:
+        base = basechar(char)
+        glyph = info[base]
+        advance = glyph["xadvance"]/4
+        custom = base!=char and (base in ("i","j") or char in ("¡","¿"))
+        if custom:
+            run(chars,start,pen-start)
+            chars,start = "",pen+advance
+        else:
+            chars += base
+        if char!=base:
+            left = x+(pen-advances/2+glyph["xoffset"]/4)*scale
+            top = y+(17.5-glyph["yoffset"]/4)*scale
+            if custom and base in ("i","j"):
+                for back,px,py,angle,sx,sy in decoration(char):
+                    color = outline_colour if back else colour
+                    if color is not None:
+                        rows.append({1:693,2:left+px*scale/4,3:top+py*scale/4,6:angle,21:color,22:color,
+                                     25:89 if back else 91,64:1,67:1,96:1,128:sx*scale/4,129:sy*scale/4})
+            for label,angle,sx,sy,px,py in accentpieces(char):
+                rows.append({1:914,2:left+px*scale,3:top+py*scale,6:angle,21:colour,
+                             25:91,31:encode(label),128:sx*scale,129:sy*scale,64:1,67:1,96:1})
+        pen += advance
+    run(chars,start,pen-start)
+    return rows

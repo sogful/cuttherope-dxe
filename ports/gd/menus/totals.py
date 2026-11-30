@@ -1,16 +1,15 @@
-from .fontatlas import glyphs
+from .fontatlas import covered, nativeadvance
 from .menutext import meshmetrics
 
 
 def build(demo,scene,right,y,park):
     g = demo.g
     size = 11.5
-    font = glyphs() if demo.font6 else {}
     scale = size/28
 
     def width(text,code=None):
-        if all(char in font for char in text):
-            return sum(font[c]["xadvance"] for c in text)*scale
+        if demo.font6 and covered(text):
+            return nativeadvance(text)*scale
         return meshmetrics(text,size,120,code,True)[0]
 
     refresh = f"{scene}/refresh number"
@@ -23,7 +22,7 @@ def build(demo,scene,right,y,park):
     if scene=="box":
         for code in demo.locales:
             pattern = demo.translations[code]["total"]
-            if demo.font6 and all(char in font for char in pattern%0):
+            if demo.font6 and covered(pattern%0):
                 native.append(code)
             else:
                 traced.append(code)
