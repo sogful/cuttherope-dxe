@@ -88,13 +88,18 @@ def characters(builder):
 
 
 def stars(builder):
+    from . import levelart
+
     frames = (1,3,5,7,9,11,13,15,17)
     def draw(i,group):
         for n in range(3):
             quad(builder,"obj_star_idle",frames[(i+3*n)%len(frames)],(f"game/star{n}",group),3)
     cycle(builder,"stars",range(len(frames)),draw)
     for n in range(3):
-        quad(builder,"obj_star_idle",0,(f"game/star{n}",),1)
+        star = builder.demo.catalog["obj_star_idle#0"]
+        levelart.stamp(builder,levelart.glow(builder.demo.data/star["source"]),
+                       f"star halo {n}",*center,star["width"],star["height"],unit,
+                       (f"game/star{n}","viewport/world"),1)
         x,y = (n+.5)*86*unit,366-87*unit/2
         hudstar(builder,n,x,y)
 
@@ -167,6 +172,8 @@ def hooks(builder,slots,readmap):
 
 
 def build(builder,slots,segments,readmap):
+    from . import levelart
+
     g = builder.g
     backdrop(builder)
     g.spawn("boot/start","animation/clock",.1)
@@ -192,7 +199,10 @@ def build(builder,slots,segments,readmap):
         art = builder.demo.catalog[f"hud_ui#{index}"]
         w,h = art["width"]*unit,art["height"]*unit
         x,y = edge-w/2,top-h/2
-        quad(builder,"hud_ui",index,("animation/hud buttons",),5,x,y,restore=False)
+        if index==0:
+            levelart.restart(builder,x,y,unit)
+        else:
+            quad(builder,"hud_ui",index,("animation/hud buttons",),5,x,y,restore=False)
         builder.demo.button("rainbow",key,x,y,w+2,h+2,action,caption=False)
         edge -= w+8*unit
     g.trigger("boot/start",1007,{51:g.group("animation/hud buttons"),35:.67,10:0})
