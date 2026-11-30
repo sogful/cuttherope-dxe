@@ -19,6 +19,15 @@ class probe : public CCObject
     std::ofstream filmtimes;
     int filmframe = 0;
     int filmlength = 0;
+    struct pointevent
+    {
+        int tick, down, x, y;
+    };
+    std::vector<pointevent> inputs;
+    std::vector<int> observed;
+    size_t nextinput = 0;
+    int replaylevel = 0, clockitem = 0, activeitem = 0, lasttick = -1;
+    std::ofstream replaylog;
     std::chrono::steady_clock::time_point start;
     static bool menu(GJGameLevel *level)
     {
@@ -120,6 +129,100 @@ class probe : public CCObject
         return saved;
     }
 
+    static CCPoint pointer(PlayLayer *play, CCPoint desired, int edge)
+    {
+        auto view = CCEGLView::sharedOpenGLView();
+        auto current = geode::cocos::getMousePos();
+        view->m_fMouseX += (desired.x - current.x) * view->getScaleX();
+        view->m_fMouseY -= (desired.y - current.y) * view->getScaleY();
+        auto point = play->m_objectLayer->convertToNodeSpace(geode::cocos::getMousePos());
+        if (edge >= 0)
+        {
+            MouseInputData event(MouseInputData::Button::Left,
+                                 edge ? MouseInputData::Action::Press : MouseInputData::Action::Release,
+                                 view->getPlatformTimestamp(), static_cast<KeyboardModifier>(0));
+            MouseInputEvent().send(event);
+        }
+        return point;
+    }
+
+    bool arm(std::string const &command)
+    {
+        std::istringstream args(command.substr(7));
+        int level, clock, active, count, columns;
+        if (!(args >> level >> clock >> active >> columns) || level < 1 || level > 25 ||
+            clock < 1 || clock > 9999 || active < 1 || active > 9999 || columns < 0 || columns > 96)
+            return false;
+        std::vector<int> fields(columns);
+        for (int &id : fields)
+            if (!(args >> id) || id < 1 || id > 9999)
+                return false;
+        if (!(args >> count) || count < 0 || count > 256)
+            return false;
+        std::vector<pointevent> events(count);
+        int previous = -1;
+        for (auto &e : events)
+        {
+            if (!(args >> e.tick >> e.down >> e.x >> e.y) || e.tick < previous || e.tick < 0 || e.tick > 18000 ||
+                (e.down != 0 && e.down != 1) || std::abs(e.x) > 4096 || std::abs(e.y) > 4096)
+                return false;
+            previous = e.tick;
+        }
+        replaylog.close();
+        replaylog.clear();
+        replaylog.open(folder / "replay.txt");
+        if (!replaylog)
+            return false;
+        inputs = std::move(events);
+        observed = std::move(fields);
+        replaylevel = level;
+        clockitem = clock;
+        activeitem = active;
+        nextinput = 0;
+        lasttick = -1;
+        return true;
+    }
+
+    void replay(PlayLayer *play)
+    {
+        if (!replaylevel || !play || !menu(play->m_level) || !play->m_effectManager)
+            return;
+        auto const &items = play->m_effectManager->m_itemCountMap;
+        auto value = [&](int id) {
+            auto it = items.find(id);
+            return it == items.end() ? 0 : it->second;
+        };
+        if (value(1) != 8 || value(2) != replaylevel || !value(activeitem))
+        {
+            if (lasttick >= 0)
+            {
+                replaylog << "end " << value(1) << " " << value(2) << " " << value(clockitem);
+                for (int id : observed)
+                    replaylog << " " << value(id);
+                replaylog << "\n";
+                replaylog.close();
+                replaylevel = 0;
+            }
+            return;
+        }
+        int tick = value(clockitem);
+        if (tick == lasttick)
+            return;
+        lasttick = tick;
+        replaylog << tick;
+        for (int id : observed)
+            replaylog << " " << value(id);
+        replaylog << "\n";
+        while (nextinput < inputs.size() && inputs[nextinput].tick <= tick)
+        {
+            auto const e = inputs[nextinput++];
+            auto point = pointer(play, play->m_objectLayer->convertToWorldSpace(CCPoint(e.x, e.y)), e.down);
+            replaylog << "pointer " << tick << " " << e.tick << " " << e.down << " " << point.x << " " << point.y << "\n";
+        }
+        if (!(tick % 15))
+            replaylog.flush();
+    }
+
   public:
     void startprobe()
     {
@@ -153,6 +256,7 @@ class probe : public CCObject
         if (!scene)
             return;
         auto play = PlayLayer::get();
+        replay(play);
         if (filmframe < filmlength)
         {
             if (play && fixture(play->m_level) && capture(scene, filmfolder / (std::to_string(filmframe) + ".png")))
@@ -180,7 +284,9 @@ class probe : public CCObject
         }
         fs::remove(commandpath);
         std::ostringstream out;
-        if (command == "screen")
+        if (command.rfind("replay ", 0) == 0)
+            out << (arm(command) ? "armed" : "invalid replay");
+        else if (command == "screen")
         {
             out << "saved " << capture(scene, folder / "screen.png");
         }
@@ -295,22 +401,10 @@ class probe : public CCObject
                           x >= -4096 && x <= 4096 && y >= -4096 && y <= 4096) &&
                 (action.ends_with("-down") || action.ends_with("-up") || action.ends_with("-move")))
             {
-                auto view = CCEGLView::sharedOpenGLView();
                 auto size = dir->getWinSize();
                 auto desired = screen ? CCPoint(size.width * x / 1000.f, size.height * y / 1000.f)
                                       : play->m_objectLayer->convertToWorldSpace(CCPoint(x, y));
-                auto current = geode::cocos::getMousePos();
-                view->m_fMouseX += (desired.x - current.x) * view->getScaleX();
-                view->m_fMouseY -= (desired.y - current.y) * view->getScaleY();
-                auto point = play->m_objectLayer->convertToNodeSpace(geode::cocos::getMousePos());
-                if (!action.ends_with("-move"))
-                {
-                    MouseInputData event(MouseInputData::Button::Left,
-                                         action.ends_with("-down") ? MouseInputData::Action::Press
-                                                                : MouseInputData::Action::Release,
-                                         view->getPlatformTimestamp(), static_cast<KeyboardModifier>(0));
-                    MouseInputEvent().send(event);
-                }
+                auto point = pointer(play, desired, action.ends_with("-move") ? -1 : int(action.ends_with("-down")));
                 out << action << " at " << point.x << "," << point.y;
             }
         }
