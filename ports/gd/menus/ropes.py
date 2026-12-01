@@ -159,10 +159,10 @@ def cutting(builder, slot):
     g = builder.g
     name = f"grab{slot}"
     event,hit = f"cut/test {slot}",f"cut/release {slot}"
-    for gate in ("game/sample","game/tap"):
-        check = f"{gate} hook {slot}"
-        g.compare(gate,"cut accepted",0,check)
-        g.compare(check,name+"state",1,event)
+    check = f"game/sample hook {slot}"
+    g.compare("game/sample","cut accepted",0,check)
+    g.compare(check,name+"state",1,event)
+    g.compare("game/tap",name+"state",1,event)
     g.assign(hit,name+"state",0)
     g.assign(hit,"cut accepted",1)
     g.toggle(hit,f"game/rope{slot}",False)
@@ -183,13 +183,13 @@ def cutting(builder, slot):
         found = f"cut/hit {slot}.{sample}"
         g.compare(event,"cut mode",0,drag)
         g.compare(event,"cut mode",1,tap)
-        intersections(builder,drag,tap,found)
+        intersections(builder,drag,tap,found,slot)
         for axis in ("x","y"):
             builder.calc(event,"strand start"+axis,"strand end"+axis)
     g.compare(event,"cut found",1,hit)
 
 
-def intersections(builder,drag,tap,found):
+def intersections(builder,drag,tap,found,slot):
     calc,g = builder.calc,builder.g
     for axis in ("x","y"):
         calc(drag,"stroke"+axis,"pointer"+axis,2,"previous"+axis)
@@ -229,16 +229,24 @@ def intersections(builder,drag,tap,found):
         calc(tap,"len"+axis,"ra"+axis,3,"ra"+axis)
     calc(tap,"dot","dotx",1,"doty")
     calc(tap,"len","lenx",1,"leny")
-    calc(tap,"a","pax",3,"ray")
-    calc(tap,"b","pay",3,"rax")
-    calc(tap,"dist","a",2,"b",1,True)
-    calc(tap,"span","rax",absolute=True)
-    calc(tap,"span y","ray",absolute=True)
-    calc(tap,"slack","span",1,"span y",5)
-    calc(tap,"off line","dist",2,"slack")
-    calc(tap,"end cap","dot",2,"len")
-    g.compare(tap,"len",0,tap+" valid",1)
-    g.compare(tap+" valid","dot",-5,tap+" start",1)
-    g.compare(tap+" start","end cap",5,tap+" end",2)
-    g.compare(tap+" end","off line",1,found,2)
+    zero = tap+" point"
+    g.compare(tap,"len",0,zero)
+    g.assign(zero,"len",1)
+    start,end = tap+" start",tap+" end"
+    g.compare(tap,"dot",0,start,2)
+    g.assign(start,"dot",0)
+    calc(tap,"overflow","dot",2,"len")
+    g.compare(tap,"overflow",0,end,1)
+    calc(end,"dot","len")
+    for axis in ("x","y"):
+        calc(tap,"nearest","ra"+axis,3,"dot")
+        calc(tap,"nearest","nearest",4,"len")
+        calc(tap,"gap","pa"+axis,2,"nearest")
+        calc(tap,"gap"+axis,"gap",3,"gap")
+    calc(tap,"cut distance","gapx",1,"gapy")
+    calc(tap,"nearer","cut distance",2,"cut best")
+    best = tap+" closest"
+    g.compare(tap,"nearer",0,best,2)
+    calc(best,"cut best","cut distance")
+    g.assign(best,"cut slot",slot)
     g.assign(found,"cut found",1)

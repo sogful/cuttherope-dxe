@@ -71,6 +71,7 @@ class roundbuilder:
         width,height = (int(dimensions.get(k)) for k in ("width","height"))
         roundcontacts.bounds(g,init,scale,precision,width,height)
         settling.level(g,index,init,parts,width,height,scale,precision,force,speed)
+        g.assign(init,"cut reach",round((60*scale/3)**2))
         counts = dict.fromkeys(slots,0)
         spikes = 0
         for entry,x,y in parts:
@@ -392,6 +393,7 @@ class roundbuilder:
             self.calc(node,"pointery","pointery",2,"viewport/offset")
         for axis in axes:
             self.calc("game/press","previous"+axis,"pointer"+axis)
+        g.assign("game/press","pointer consumed",0)
         g.assign("game/press","game/drag",1)
         g.assign("game/press","trail armed",1)
         g.compare("game/press","game/float",1,"game/test pop")
@@ -400,18 +402,23 @@ class roundbuilder:
             self.calc("game/test pop","contact "+axis,"pointer fixed "+axis,2,axis)
         roundcontacts.rectangle(self,"game/test pop","pop","game/pop bubble")
         g.toggle("game/pop bubble","game/floating bubble",False)
+        g.assign("game/pop bubble","pointer consumed",1)
         g.assign("game/pop bubble","game/float",0)
         self.calc("game/pop bubble","game/acceleration","game/gravity")
         g.assign("game/sample","cut mode",0)
         g.assign("game/tap","cut mode",1)
         g.assign("game/sample","cut accepted",0)
-        g.assign("game/tap","cut accepted",0)
+        self.calc("game/tap","cut best","cut reach")
+        g.assign("game/tap","cut slot",-1)
         for n in range(slots["grab"]):
             ropes.cutting(self,n)
+        for n in range(slots["grab"]):
+            g.compare("game/tap","cut slot",n,f"cut/release {n}")
         trails.buildtrail(self)
         for axis in axes:
             self.calc("game/sample","previous"+axis,"pointer"+axis)
-        g.compare("game/press","cut option",1,"game/tap")
+        g.compare("game/press","cut option",1,"game/tap enabled")
+        g.compare("game/tap enabled","pointer consumed",0,"game/tap")
 
 
 #//////////////////////////////////////////////////////////////////////#
