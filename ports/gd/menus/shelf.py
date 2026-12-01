@@ -142,3 +142,55 @@ def parktranslations(demo):
                 graph.compare(node,"language",demo.locales.index(code),selected)
                 node = selected
             graph.trigger(node,901,{51:group,28:sign*dx,29:sign*dy,10:0})
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def localizescenes(demo):
+    if len(demo.locales)<2:
+        return
+    g = demo.g
+    scenes = {demo.viewgroup(scene):scene for scene in ("rainbow","results")}
+    languages = {g.group("locale/"+code):(i,code) for i,code in enumerate(demo.locales)}
+    banks = {scene:{} for scene in scenes}
+    cached = {}
+    for row in g.objects:
+        membership = str(row.get(57,""))
+        if membership not in cached:
+            cached[membership] = None
+            pieces = membership.split(".")
+            scene = int(pieces[0]) if pieces[0] else 0
+            if scene in scenes:
+                ids = set(map(int,pieces[1:]))
+                locale = next((value for key,value in languages.items() if key in ids),None)
+                if locale is not None:
+                    index,code = locale
+                    bank = f"caption scene/{scenes[scene]} {code}"
+                    banks[scene][index] = g.group(bank)
+                    cached[membership] = ".".join([str(banks[scene][index]),*pieces[1:]])
+        if replacement := cached[membership]:
+            row[57] = replacement
+
+    operations = {}
+    for node,triggers in list(g.pending.items()):
+        g.pending[node] = []
+        for kind,fields in triggers:
+            g.pending[node].append((kind,fields))
+            scene = fields.get(51)
+            if kind not in (901,1007,1049) or scene not in banks:
+                continue
+            if node=="boot/start":
+                for bank in banks[scene].values():
+                    g.trigger(node,kind,{**fields,51:bank})
+                continue
+            key = kind,tuple(sorted(fields.items()))
+            if key not in operations:
+                action = {901:"move",1007:"fade",1049:"toggle"}[kind]
+                event = f"caption scene/{scenes[scene]} {action} {len(operations)+1}"
+                operations[key] = event
+                for i,bank in banks[scene].items():
+                    selected = event+" "+demo.locales[i]
+                    g.compare(event,"language",i,selected)
+                    g.trigger(selected,kind,{**fields,51:bank})
+            g.spawn(node,operations[key])
