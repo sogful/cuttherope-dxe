@@ -4,6 +4,7 @@ from functools import cache
 import json
 from pathlib import Path
 
+from ..textures.rectangles import join
 from ..textures.review.splashdata import splashgallery
 
 
@@ -52,7 +53,7 @@ def opening(demo):
     def rows(frame):
         key = frame["geometry"]
         if key not in stations:
-            stations[key] = json.loads((data/key).read_bytes())["layers"]
+            stations[key] = {layer:join(parts) for layer,parts in json.loads((data/key).read_bytes())["layers"].items()}
         for layer in frame["layers"]:
             yield from stations[key][str(layer)]
 
@@ -71,30 +72,60 @@ def opening(demo):
             key = (*frame["crop"],shape,repetitions[shape])
             repetitions[shape] += 1
             memberships[key].append(i)
-    sets = {}
-    for (left,y,row,_),seen in memberships.items():
-        mask = tuple(seen)
-        if mask not in sets:
-            sets[mask] = "art/intro pose "+str(len(sets)+1)
-        draw(row,left,y,(allart,art,g.group(sets[mask])),3002)
-    disclaimer(g,originx+camera_width/2,originy+camera_bottom,camera_height,f"{allart}.{legal}")
+    shelves = []
+    sets = defaultdict(list)
+    totals = defaultdict(int)
+    def shelve(part,mask):
+        if totals[mask]%128==0:
+            slot = len(shelves)
+            name = f"art/intro shelf {slot+1}"
+            dx = 18500+650*(slot%37)
+            dy = 27500+850*(slot//37)
+            shelves.append((name,dx,dy))
+            sets[mask].append(shelves[-1])
+        name,dx,dy = sets[mask][-1]
+        totals[mask] += 1
+        part[2] += dx
+        part[3] += dy
+        part[57] = f"{part[57]}.{g.group(name)}"
 
-    for mask,name in sets.items():
-        g.toggle("boot/start",name,0 in mask)
+    for (left,y,row,_),seen in memberships.items():
+        draw(row,left,y,(art,),3002)
+        shelve(g.objects[-1],tuple(seen))
+    start = len(g.objects)
+    disclaimer(g,originx+camera_width/2,originy+camera_bottom,camera_height,legal)
+    for part in g.objects[start:]:
+        shelve(part,tuple(range(len(frames))))
+
+    def movebanks(node,previous,current):
+        for mask,banks in sets.items():
+            if (previous in mask)==(current in mask):
+                continue
+            direction = -1 if current in mask else 1
+            for name,dx,dy in banks:
+                g.move(node,name,direction*dx,direction*dy)
+
     g.assign("boot/start","scene",0)
     g.assign("boot/start","intro playing",1)
-    for i,frame in enumerate(frames[1:],1):
+    g.assign("boot/start","intro pose",0)
+    for i,frame in enumerate(frames):
         event = f"intro/pose {i+1}"
-        g.spawn("boot/start",event,frame["tick"]/60)
-        for mask,name in sets.items():
-            if (i-1 in mask)!=(i in mask):
-                g.toggle(event,name,i in mask)
+        tick = f"intro/tick {i+1}"
+        g.spawn("boot/start",tick,frame["tick"]/60+.02)
+        g.compare(tick,"intro playing",1,event)
+        g.assign(event,"intro pose",i+1)
+        movebanks(event,i-1,i)
+        clear = f"intro/park pose {i+1}"
+        g.compare("intro/show home","intro pose",i+1,clear)
+        movebanks(clear,i,-1)
     end = frames[-1]["tick"]/60+frames[-1]["duration"]
     def alpha(event,group,value,duration):
         g.trigger(event,1007,{51:group,35:value,10:duration})
     for key,group,duration in (("bottle",art,.31),("caption",legal,.25)):
         event = "intro/fade "+key
-        g.spawn("boot/start",event,end-duration)
+        tick = "intro/check "+key
+        g.spawn("boot/start",tick,end-duration)
+        g.compare(tick,"intro playing",1,event)
         alpha(event,group,0,duration)
     g.spawn("boot/start","intro/finish",end)
     g.compare("input/click","intro playing",1,"intro/leave")
@@ -110,4 +141,5 @@ def opening(demo):
     g.move("intro/show home","art/intro screen",0,12800)
     alpha("intro/show home",fade,0,.2)
     g.spawn("intro/show home","intro/ready",.2)
+    g.move("intro/ready","art/intro curtain",0,12800)
     g.assign("intro/ready","scene",states["home"])
