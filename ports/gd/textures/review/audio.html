@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>audio2sfx · Cardboard Box</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/gd/src/global.css">
+<link rel="stylesheet" href="/gd/src/theme.css">
+<link rel="stylesheet" href="/gd/src/controls.css">
+<link rel="stylesheet" href="/gd/src/lettering.css">
+<link rel="stylesheet" href="/review.css">
+<link rel="stylesheet" href="/audio.css">
+<script src="/gd/src/lettering.js" defer></script>
+</head>
+<body class="gdtheme">
+<header class="mast">
+  <div class="brand"><oxygene class="gdlogo">audio2sfx</oxygene></div>
+  <a class="matchlink" href="/">Texture review</a>
+  <button class="export gdbutton" disabled><gold class="gdgold">Export review</gold></button>
+</header>
+<main class="workspace">
+  <aside class="library gdpane">
+    <div class="railhead"><h2><pusab>Sounds</pusab></h2><span class="collectioncount"></span></div>
+    <nav class="sheets"></nav>
+  </aside>
+  <section class="inspector gdpane">
+    <h1 class="titlebar"><pusab class="cuename">Sound review</pusab></h1>
+    <div class="listening">
+      <button class="dx gdbutton" disabled><gold class="gdgold">Play DX original</gold></button>
+      <button class="native gdbutton" disabled><gold class="gdgold">Play GD recording</gold></button>
+      <button class="stop gdbutton" disabled><gold class="gdgold">Stop</gold></button>
+    </div>
+    <p class="playstatus" role="status"></p>
+    <section class="feedback" hidden>
+      <div class="feedbackhead">
+        <div class="verdicts">
+          <button class="flag" aria-pressed="false">Flag issue</button>
+          <button class="perfect" aria-pressed="false">Perfect</button>
+        </div>
+        <span class="savestate" role="status"></span>
+      </div>
+      <label class="notelabel">Note<textarea class="note gdinput" maxlength="4000" rows="2"></textarea></label>
+      <button class="retry gdbutton" hidden><gold class="gdgold">Retry save</gold></button>
+      <button class="remote gdbutton" hidden><gold class="gdgold">Load saved review</gold></button>
+      <button class="keep gdbutton" hidden><gold class="gdgold">Keep my edits</gold></button>
+    </section>
+  </section>
+</main>
+<script type="module" src="/audio.js"></script>
+</body>
+</html>

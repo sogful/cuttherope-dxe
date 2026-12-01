@@ -14,6 +14,7 @@ from urllib.parse import unquote, urlsplit
 
 from variants import atomic, conflict, encoded, variations
 from assetexport import assetlevel
+from audiogallery import audiogallery
 
 here = Path(__file__).resolve().parent
 textures = here.parent
@@ -95,9 +96,10 @@ class store:
 class handler(BaseHTTPRequestHandler):
     def collection(self):
         path = unquote(urlsplit(self.path).path)
-        name = "splash" if path.startswith("/splash/") else ""
+        prefix = path.split("/",2)
+        name = prefix[1] if len(prefix)>2 and prefix[1] in self.server.collections else ""
         records, service = self.server.collections[name]
-        return path.removeprefix("/splash") if name else path, records, service
+        return path.removeprefix("/"+name) if name else path, records, service
 
     def local(self):
         port = self.server.server_port
@@ -154,7 +156,7 @@ class handler(BaseHTTPRequestHandler):
         if not self.local():
             return
         route, records, service = self.collection()
-        if route not in {"/api/variations", "/api/variations/select", "/api/export"}:
+        if isinstance(service,audiogallery) or route not in {"/api/variations", "/api/variations/select", "/api/export"}:
             return self.reply(404, {"error": "Unknown route"})
         if self.headers.get_content_type() != "application/json":
             return self.reply(415, {"error": "Send a JSON request"})
@@ -202,6 +204,20 @@ class handler(BaseHTTPRequestHandler):
         path = path.strip("/")
         if path == "api/issues":
             return self.reply(200, {"issues": records.issues})
+        if isinstance(service,audiogallery):
+            if not path:
+                return self.sendfile(here/"audio.html")
+            if path=="api/catalog":
+                return self.reply(200, {"cues":service.catalog()})
+            file = service.media(path)
+            if file and file.is_file():
+                return self.sendfile(file)
+            return self.reply(404, {"error":"Audio unavailable"})
+        if path=="audio":
+            self.send_response(308)
+            self.send_header("Location", "/audio/")
+            self.end_headers()
+            return
         if path == "data/index.json" and not service.installlevel:
             from splashdata import logoindex
             return self.reply(200,logoindex(service.root/"index.json"))
@@ -225,6 +241,9 @@ class handler(BaseHTTPRequestHandler):
         file = (base / name).resolve()
         if not file.is_relative_to(base.resolve()) or not file.is_file():
             return self.reply(404, {"error": "File unavailable"})
+        self.sendfile(file)
+
+    def sendfile(self,file):
         with file.open("rb") as source:
             self.send_response(200)
             mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
@@ -249,8 +268,10 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
         from splashdata import splashgallery
         extra, index = splashgallery(private)
+        audio = audiogallery(repo)
         server.collections = {
             "": (store(private / "issues.json", prepare()), variations(data, textures / "cardboard.gdlvl")),
+            "audio": (store(private/"audio-issues.json", audio.cues()), audio),
             "splash": (store(extra.parent / "issues.json", {f["id"] for f in index["frames"]}),
                        variations(extra, extra.parent / "splash.gdlvl", installlevel=False)),
         }

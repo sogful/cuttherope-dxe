@@ -1,0 +1,14 @@
+.listening {
+  display:flex; gap:8px;
+  align-items:center; flex-wrap:wrap;
+}
+.playstatus {
+  min-height:1.6em; margin:5px 0;
+  color:#ffe1b6; font-size:14px;
+}
+.sheet {min-height:32px}
+.sheetcount {margin-left:auto}
+.sheetcount:empty {display:none}
+@media(max-width:680px) {
+  .library .sheets {max-height:28vh}
+}
