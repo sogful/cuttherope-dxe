@@ -103,22 +103,25 @@ class demo:
                               colour=foreground,maxwidth=width,language=code,outline_colour=outline):
                 self.g.objects.append({**row,57:groups,24:9 if scene=="quit" else 7,121:1,134:1})
 
-    def sprite(self,scene,key,x,y,width,height,extra=(),z=5,order=4,rotation=0):
+    def sprite(self,scene,key,x,y,width,height,extra=(),z=5,order=4,rotation=0,geometry=None):
         frame = self.catalog[key]
-        if frame["geometry"] not in self.stationcache:
-            from ..textures.rectangles import join
-            layers = json.loads((self.data/frame["geometry"]).read_bytes())["layers"]
-            self.stationcache[frame["geometry"]] = {group:join(rows) for group,rows in layers.items()}
-        layers = self.stationcache[frame["geometry"]]
         scale = min(width/frame["width"],height/frame["height"])
+        if geometry is None:
+            if frame["geometry"] not in self.stationcache:
+                from ..textures.rectangles import join
+                layers = json.loads((self.data/frame["geometry"]).read_bytes())["layers"]
+                self.stationcache[frame["geometry"]] = {group:join(rows) for group,rows in layers.items()}
+            layers = self.stationcache[frame["geometry"]]
+            paints = [sorted(layers[str(layer)],key=lambda row:(row[12],row[13],row[14])) for layer in frame["layers"]]
+            if any(paints) and frame.get("source"):
+                backdrop = key in ("backgrounds/bgr_01_p1#image","menu_bgr#0","bgr_01_cover#0")
+                paints.insert(0,underpaint(self.data/frame["source"],scale,backdrop))
+        else:
+            paints = [geometry]
         cosine = math.cos(math.radians(rotation))
         sine = math.sin(math.radians(rotation))
         linked = self.g.group("object/"+scene+"/"+key+"/"+str(len(self.g.objects)))
         groups = ".".join(map(str,(self.viewgroup(scene),*extra)))
-        paints = [sorted(layers[str(layer)],key=lambda row:(row[12],row[13],row[14])) for layer in frame["layers"]]
-        if any(paints) and frame.get("source"):
-            backdrop = key in ("backgrounds/bgr_01_p1#image","menu_bgr#0","bgr_01_cover#0")
-            paints.insert(0,underpaint(self.data/frame["source"],scale,backdrop))
         for base in paints:
             for row in base:
                 obj,cx,cy,sx,sy,angle,fx,fy,r,g,b,alpha,_,rank,_ = row
@@ -197,28 +200,28 @@ class demo:
         key = "bgr_01_cover#0"
         frame = self.catalog[key]
         width = camera_height*frame["width"]/frame["height"]
-        from .flaps import moving
-        still = self.g.group("art/still flaps")
+        from .flaps import reviewed
+        paper = reviewed(self.data,frame)
+        scale = camera_height/1440
         for side,direction in (("left",-1),("right",1)):
             x = center+direction*width/2
-            self.g.rect(x,middle+self.park["covers"],width+.2,camera_height,
-                        self.g.tint("de9b5e"),(self.viewgroup("covers"),still),-3,-1000)
-            self.sprite("covers",key,x,middle,width,camera_height,(still,),-3,rotation=180 if direction==1 else 0)
-            moving(self,self.data/frame["source"],side,x,middle+self.park["covers"],width,camera_height)
+            y = middle+(.5*scale if direction==1 else 0)
+            self.sprite("covers",key,x,y,width,camera_height,(self.g.group("art/cover "+side),),-3,
+                        rotation=180 if direction==1 else 0,geometry=paper)
             self.g.rect(x,middle+self.park["loading dim"],width+.2,camera_height,
                         self.g.tint(ink),(self.viewgroup("loading dim"),self.g.group("art/cover "+side),
                                           self.g.group("art/flap shade "+side)),-1,-900)
             self.g.rect(center+direction*width,middle+self.park["covers"],.1,.1,self.g.tint(ink,0),
                         (self.viewgroup("covers"),self.g.group("art/hinge "+side)))
         source = json.loads((root/"content/images/menu_level_ui.json").read_bytes())["frames"]
-        scale = camera_height/1440
         for index,side in ((6,"left"),(7,"right")):
             region = source[index]["spriteSourceSize"]
             width,height = region["w"]*scale,region["h"]*scale
             x = center+(region["x"]+region["w"]/2-1280)*scale
             y = camera_bottom+camera_height-80*scale-height/2
-            self.sprite("binding",f"menu_level_ui#{index}",x,y,width,height,
-                        (self.g.group("art/cover tape "+side),),1)
+            key = f"menu_level_ui#{index}"
+            self.sprite("binding",key,x,y,width,height,(self.g.group("art/cover tape "+side),),1,
+                        geometry=reviewed(self.data,self.catalog[key]))
         self.placed("ribbons",self.matches("home","menu_bgr#1")[0],-1)
         from .shadow import curtain
         curtain(self,center,middle,2*camera_height/1440)
@@ -295,10 +298,12 @@ class demo:
         for score in range(1,4):
             check = f"{event} score {score}"
             g.compare(event,"stars",score,check)
+            g.compare("save/restore",f"save/stars {index}",score,f"{check} from 0")
             for old in range(score):
                 node = f"{check} from {old}"
                 g.compare(check,best,old,node)
                 change(node,old,score)
+                g.assign(node,f"save/stars {index}",score)
                 g.trigger(node,1817,{80:g.item("total stars"),77:score-old})
             clear = f"reset/clear {index:02} rating {score}"
             g.compare("reset/confirm",best,score,clear)
@@ -631,6 +636,8 @@ class demo:
         self.drawabout()
         self.drawtest()
         self.drawresults()
+        from .progress import buildsave
+        buildsave(self)
         self.route("loading","rainbow")
         from .shelf import parkcaptions, parkroundsprites
         parkroundsprites(self)

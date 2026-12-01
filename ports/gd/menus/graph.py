@@ -30,6 +30,9 @@ def export(output, name, objects, colors, font=None):
     raw += ";".join(map(serialize,objects))+";"
     doc = xml.Element("plist",version="1.0",gjver="2.0")
     dictionary = xml.SubElement(doc,"dict")
+    if any(obj[1]==2063 for obj in objects):
+        xml.SubElement(dictionary,"k").text = "k129"
+        xml.SubElement(dictionary,"t")
     for key,kind,value in [
         ("kCEK","i",4),("k2","s",name),("k4","s",pack(raw.encode())),("k13","t",None),
         ("k16","i",1),("k17","i",22),("k21","i",2),("k50","i",51)
