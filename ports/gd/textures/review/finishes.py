@@ -19,12 +19,21 @@ def signature(rows):
     return digest.hexdigest()
 
 
+@cache
+def flapart():
+    return json.loads((Path(__file__).resolve().parents[2]/"menus/flaps.json").read_bytes())
+
+
 def proposals(key,rows):
     entry = library().get(key)
-    if entry is None:
+    flap = flapart().get(key)
+    if entry is None and flap is None:
         return
     original = sorted(join(rows),key=lambda r:(r[12],r[13],r[14]))
-    if signature(original) != entry["signature"]:
+    current = signature(original)
+    if flap is not None and current!=signature(join(flap)):
+        yield "Folding cover" if key=="bgr_01_cover#0" else "Folding tape",flap
+    if entry is None or current!=entry["signature"]:
         return
     for name,patches in entry["choices"]:
         parts = original.copy()

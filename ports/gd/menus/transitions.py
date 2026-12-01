@@ -64,16 +64,6 @@ def choreograph(demo):
         if caption in g.groups:
             g.compare("transition/reload round","game/layout",level,caption)
     g.spawn("transition/reload round","game/prepare",.016)
-    g.toggle("boot/start","art/moving flaps",False)
-    for action in ("fold","unfold","close results","fold now","unfold now"):
-        node = "doors/"+action
-        moving = action!="unfold now"
-        g.toggle(node,"art/moving flaps",moving)
-        g.toggle(node,"art/still flaps",not moving)
-        if action in ("unfold","close results"):
-            end = after(node,flaptime,"show closed art")
-            g.toggle(end,"art/still flaps",True)
-            g.toggle(end,"art/moving flaps",False)
     for side in ("left","right"):
         shade = "art/flap shade "+side
         alpha("boot/start",shade,.15)
