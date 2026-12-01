@@ -268,25 +268,33 @@ class resultpanel(roundbuilder):
         rng = random.Random(371)
         g.compare(self.at(16),"stars",3,"results/burst")
         g.assign("results/burst","results/confetti active",1)
+        g.assign("results/burst","results/confetti airborne",1)
         g.assign("results/burst","results/flip",0)
-        g.compare(tick,"results/confetti active",1,"results/flight")
+        g.compare(tick,"results/confetti airborne",1,"results/flight")
         self.add("results/flight","results/flip",2)
         g.compare("results/flight","results/flip",26,"results/flip loop",1)
         self.add("results/flip loop","results/flip",-27)
-        for flip in range(9):
+        for flip in range(3):
             faces = f"results/confetti face {flip}"
             g.toggle("boot/start",faces,flip==0)
             g.toggle("results/burst",faces,flip==0)
-            for sub in range(3):
+            for sub in range(2):
                 select = f"results/confetti turn {flip}"
-                g.compare("results/flight","results/flip",flip*3+sub,select)
-            g.toggle(select,f"results/confetti face {(flip-1)%9}",False)
+                g.compare("results/flight","results/flip",flip*9+sub,select)
+            g.toggle(select,f"results/confetti face {(flip-1)%3}",False)
             g.toggle(select,faces,True)
 
+        self.calc("results/flight","results/flight interval","results/frame",factor=16,rounding=2,divide=True)
+        intervals = set()
         def flightat(frame):
             node = f"results/flight frame {frame}"
             if node not in g.pending:
-                g.compare("results/flight","results/frame",frame,node)
+                bucket = frame//16
+                interval = f"results/flight interval {bucket}"
+                if bucket not in intervals:
+                    g.compare("results/flight","results/flight interval",bucket,interval)
+                    intervals.add(bucket)
+                g.compare(interval,"results/frame",frame,node)
             return node
 
         classes = 8
@@ -308,6 +316,7 @@ class resultpanel(roundbuilder):
                     g.move(node,name,0,previous-pos)
                 previous = pos
             g.toggle(flightat(16+total),name,False)
+        g.assign(flightat(16+max(total for _,total,_ in flights)),"results/confetti airborne",0)
         for i in range(70):
             name,_,_ = flights[i%classes]
             variant = rng.randrange(3)*9
@@ -317,8 +326,8 @@ class resultpanel(roundbuilder):
             angle = rng.randrange(360)
             rotation = complex(math.cos(math.radians(angle)),-math.sin(math.radians(angle)))
             linked = g.group(f"object/results/confetti {i}")
-            for flip in range(9):
-                frame = variant+(flip+first)%9
+            for flip in range(3):
+                frame = variant+(flip*3+first)%9
                 asset = self.demo.catalog[f"confetti_particles#{frame}"]
                 center = complex(asset["width"],-asset["height"])/2
                 groups = ".".join(map(str,(self.demo.viewgroup(scene),g.group(name),g.group(f"results/confetti face {flip}"))))
@@ -335,6 +344,7 @@ class resultpanel(roundbuilder):
                 g.compare(node,"results/confetti active",1,"results/rewind confetti")
         rewind = "results/rewind confetti"
         g.assign(rewind,"results/confetti active",0)
+        g.assign(rewind,"results/confetti airborne",0)
         for i,(name,total,distance) in enumerate(flights):
             g.toggle(rewind,name,False)
             self.calc(rewind,"results/drop frames","results/frame")
