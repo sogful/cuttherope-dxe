@@ -1,7 +1,10 @@
 def frame(g,cx,cy,width,height):
     anchor = g.group("camera/frame center")
     g.object(2016,cx,cy,{57:anchor,155:1,371:1,506:1})
-    g.trigger("boot/start",1914,{71:anchor,155:1,212:1,10:0})
+    lock = {71:anchor,155:1,212:1,10:0}
+    g.object(2899,0,450,{532:1})
+    g.object(1914,0,465,lock)
+    g.trigger("boot/start",1914,lock)
     black = g.tint("000000")
     margin = 1600
     matte = "camera/matte"

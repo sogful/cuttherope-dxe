@@ -411,21 +411,25 @@ class demo:
             self.g.toggle(apply,off,mode==0)
 
     def audio(self,scene):
+        from .audioicons import iconmesh
+
         for key,row,icon,mark in zip(("sound","music"),self.matches(scene,"menu_options_packed#0"),
                 ("menu_options_packed#2","menu_options_packed#3"),self.matches(scene,"menu_options_packed#4"),strict=True):
             self.control(scene,row,key,f"settings/{key}",False)
             start = len(self.g.objects)
-            self.placed(scene,self.matches(scene,icon)[0],5)
+            _,x,y,w,h,angle = self.matches(scene,icon)[0]
+            self.sprite(scene,icon,x,y,w,h,z=5,rotation=angle,
+                        geometry=iconmesh(self.data/self.catalog[icon]["source"]))
             for part in self.g.objects[start:]:
                 alpha = part[21]
                 tint = ("audio icon",key,alpha)
                 if tint not in self.g.tints:
                     channel = 350+len(self.g.tints)
                     self.g.tints[tint] = channel
-                    self.g.colors[channel] = (128,0,0,alpha/510)
-                    for mode,red in ((0,128),(1,255)):
+                    self.g.colors[channel] = (255,0,0,alpha/510)
+                    for mode in (0,1):
                         self.g.trigger(f"settings/{key} {mode} apply",899,
-                                       {23:channel,7:red,8:0,9:0,10:0,35:(alpha/255 if mode else alpha/510)})
+                                       {23:channel,7:255,8:0,9:0,10:0,35:(alpha/255 if mode else alpha/510)})
                 part[21] = self.g.tints[tint]
             self.placed(scene,mark,7,(self.g.group(f"art/{key} off"),))
 
@@ -670,6 +674,8 @@ class demo:
         opening(self)
         from .shelf import localizescenes
         localizescenes(self)
+        from .sound import buildsound
+        buildsound(self)
         self.g.labels(lambda event:event.split("/")[0])
         return self.g
 
