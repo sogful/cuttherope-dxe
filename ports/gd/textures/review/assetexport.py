@@ -1,5 +1,9 @@
 import json
 import re
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 from types import SimpleNamespace
 import xml.etree.ElementTree as xml
 import zlib
@@ -39,6 +43,18 @@ def assetlevel(service, request):
     if mode not in ("frame", "animation"):
         raise ValueError("choose a frame or an animation")
     index, frame, layers = snapshot(service, request)
+    if mode == "animation" and frame["name"] == "ZeptoLab logo" and not service.installlevel:
+        repo = Path(__file__).resolve().parents[4]
+        selection = (frame["id"],{str(k):layers[str(k)] for k in frame["layers"]}) if request.get("batch") else None
+        with tempfile.TemporaryDirectory() as folder:
+            name = "zeptolab-logo"
+            target = Path(folder)/(name+".gdlvl")
+            try:
+                subprocess.run([sys.executable,"-m","ports.gd.menus.splash",str(service.root),str(target)],
+                               cwd=repo,input=json.dumps((index,selection)).encode(),check=True,timeout=60)
+            except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as error:
+                raise OSError("could not export the opening") from error
+            return target.name,target.read_bytes()
     frames = [frame]
     if mode == "animation":
         frames = [row for row in index["frames"] if row["station"] == frame["station"]]

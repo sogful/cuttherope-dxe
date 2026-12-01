@@ -37,109 +37,171 @@ def disclaimer(g,center,bottom,height,group):
         baseline -= lineheight
 
 
-def opening(demo):
-    from .prototype import camera_bottom,camera_height,camera_width,originx,originy,states
+def reviewed(data,index,selection=None):
+    import zipfile
+    from ..textures.review import splashdata
 
-    private = Path(__file__).resolve().parents[3]/".claude/gd/textures/review"
-    data,index = splashgallery(private)
-    g = demo.g
-    frames = [f for f in index["frames"] if f["name"]=="ZeptoLab logo"]
-    allart,art,legal = (g.group("art/intro "+s) for s in ("screen","logo","disclaimer"))
-    top = originy+camera_bottom+camera_height
-    factor = camera_height/540
-    g.rect(originx+camera_width/2,top-camera_height/2,camera_width+4,camera_height+4,
-           g.tint("ffffff"),(allart,),11,3000)
+    frames = [frame for frame in index["frames"] if frame["name"]=="ZeptoLab logo"]
+    if not frames:
+        return []
+    file = data.parent/"issues.json"
+    tags = json.loads(file.read_bytes()) if file.exists() else {}
+    if not selection and not tags and all(f["geometry"]=="stations/0.json" for f in frames):
+        return []
+    with zipfile.ZipFile(Path(splashdata.__file__).with_name("zeptolab.zip")) as archive:
+        originals = json.loads(archive.read("data/stations/0.json"))["layers"]
     stations = {}
-    def rows(frame):
-        key = frame["geometry"]
-        if key not in stations:
-            stations[key] = {layer:join(parts) for layer,parts in json.loads((data/key).read_bytes())["layers"].items()}
-        for layer in frame["layers"]:
-            yield from stations[key][str(layer)]
-
-    def draw(row,left,y,groups,order):
-        kind,cx,cy,sx,sy,angle,flipx,flipy,r,green,b,alpha,_,rank = row
-        flags = {k:v for k,v in ((4,flipx),(5,flipy),(6,angle)) if v}
-        g.object(kind,originx+(left+cx)*factor,top-(y+cy)*factor,{
-            **flags,20:1,21:alpha,24:11,25:order+rank,41:1,43:hsv(r,green,b),
-            57:".".join(map(str,groups)),64:1,67:1,96:1,121:1,128:sx*factor,129:sy*factor,134:1})
-
-    memberships = defaultdict(list)
+    result = []
     for i,frame in enumerate(frames):
-        repetitions = defaultdict(int)
-        for row in rows(frame):
-            shape = tuple(row[:14])
-            key = (*frame["crop"],shape,repetitions[shape])
-            repetitions[shape] += 1
-            memberships[key].append(i)
-    shelves = []
-    sets = defaultdict(list)
-    totals = defaultdict(int)
-    def shelve(part,mask):
-        if totals[mask]%128==0:
-            slot = len(shelves)
+        if selection and selection[0]==frame["id"]:
+            layers = selection[1]
+            changed = True
+        else:
+            name = frame["geometry"]
+            if name not in stations:
+                stations[name] = json.loads((data/name).read_bytes())["layers"]
+            layers = stations[name]
+            changed = "Perfect" in tags.get(frame["id"],{}).get("tags",())
+        ids = [str(k) for k in frame["layers"]]
+        if changed or any(layers[k]!=originals.get(k) for k in ids):
+            end = frames[i+1]["tick"]/60 if i+1<len(frames) else None
+            result.append((frame["tick"]/60,end,frame["crop"],[r for k in ids for r in join(layers[k])]))
+    return result
+
+
+def sequence(g,data,index,cx,top,width,height,selection=None):
+    from .prototype import root
+    from .splashtimeline import movingparts
+
+    counts = defaultdict(int)
+    banks = {}
+    def shelve(row,event,part=None):
+        key = (event,part) if part else (event,counts[event]//128)
+        if key not in banks:
+            slot = len(banks)
             name = f"art/intro shelf {slot+1}"
             dx = 18500+650*(slot%37)
             dy = 27500+850*(slot//37)
-            shelves.append((name,dx,dy))
-            sets[mask].append(shelves[-1])
-        name,dx,dy = sets[mask][-1]
-        totals[mask] += 1
-        part[2] += dx
-        part[3] += dy
-        part[57] = f"{part[57]}.{g.group(name)}"
+            banks[key] = g.group(name),dx,dy
+            g.move(event,name,-dx,-dy)
+        bank,dx,dy = banks[key]
+        if not part:
+            counts[event] += 1
+        row[2] += dx
+        row[3] += dy
+        row[57] = f"{row[57]}.{bank}"
 
-    for (left,y,row,_),seen in memberships.items():
-        draw(row,left,y,(art,),3002)
-        shelve(g.objects[-1],tuple(seen))
-    start = len(g.objects)
-    disclaimer(g,originx+camera_width/2,originy+camera_bottom,camera_height,legal)
-    for part in g.objects[start:]:
-        shelve(part,tuple(range(len(frames))))
+    end = movingparts(g,root,cx,top,height,shelve)
+    ink = g.group("art/intro ink")
+    factor = height/540
+    frames = reviewed(data,index,selection)
+    for i,(start,stop,(left,upper),rows) in enumerate(frames):
+        event = f"intro/review {i+1}"
+        group = f"art/intro review {i+1}"
+        part = g.group(group)
+        g.spawn("boot/start",event+" clock",start+.025)
+        g.compare(event+" clock","intro playing",1,event)
+        g.trigger(event,1007,{51:g.group("art/intro native"),35:0,10:0})
+        for row in rows:
+            kind,x,y,sx,sy,angle,fx,fy,r,green,b,alpha,_,rank,_ = row
+            flags = {k:v for k,v in ((4,fx),(5,fy),(6,angle)) if v}
+            g.object(kind,cx-width/2+(left+x)*factor,top-(upper+y)*factor,{
+                **flags,20:1,21:alpha,24:11,25:3420+min(rank,70),41:1,43:hsv(r,green,b),
+                57:f"{ink}.{part}",64:1,67:1,96:1,121:1,128:sx*factor,129:sy*factor,134:1})
+            shelve(g.objects[-1],event)
+        if stop is not None:
+            hide = event+" return"
+            g.spawn("boot/start",hide+" clock",stop+.025)
+            g.compare(hide+" clock","intro playing",1,hide)
+            g.toggle(hide,group,False)
+            g.move(hide,group,0,5000)
+            if all(abs(stop-nextstart)>.0001 for nextstart,*_ in frames):
+                g.trigger(hide,1007,{51:g.group("art/intro native"),35:1,10:0})
+    return end,shelve
 
-    def movebanks(node,previous,current):
-        for mask,banks in sets.items():
-            if (previous in mask)==(current in mask):
-                continue
-            direction = -1 if current in mask else 1
-            for name,dx,dy in banks:
-                g.move(node,name,direction*dx,direction*dy)
 
+def opening(demo,gallery=None,selection=None):
+    from .prototype import camera_bottom,camera_height,camera_width,originx,originy,states
+
+    private = Path(__file__).resolve().parents[3]/".claude/gd/textures/review"
+    data,index = gallery or splashgallery(private)
+    g = demo.g
+    cx = originx+camera_width/2
+    top = originy+camera_bottom+camera_height
+    cy = top-camera_height/2
+    white = g.tint("ffffff")
+    paper = g.group("art/intro screen")
+    wipe = g.group("art/intro white fade")
+    black = g.group("art/intro curtain")
+
+    def alpha(node,group,value,time=0):
+        g.trigger(node,1007,{51:group,35:value,10:time})
+
+    def card(group,color,order):
+        g.rect(cx,cy,camera_width+36,camera_height+36,color,(group,),11,order)
+
+    card(paper,white,3000)
+    card(wipe,white,6200)
+    card(black,g.tint("000000"),6500)
+    alpha("boot/start",wipe,0)
+    alpha("boot/start",black,0)
     g.assign("boot/start","scene",0)
     g.assign("boot/start","intro playing",1)
-    g.assign("boot/start","intro pose",0)
-    for i,frame in enumerate(frames):
-        event = f"intro/pose {i+1}"
-        tick = f"intro/tick {i+1}"
-        g.spawn("boot/start",tick,frame["tick"]/60+.02)
-        g.compare(tick,"intro playing",1,event)
-        g.assign(event,"intro pose",i+1)
-        movebanks(event,i-1,i)
-        clear = f"intro/park pose {i+1}"
-        g.compare("intro/show home","intro pose",i+1,clear)
-        movebanks(clear,i,-1)
-    end = frames[-1]["tick"]/60+frames[-1]["duration"]
-    def alpha(event,group,value,duration):
-        g.trigger(event,1007,{51:group,35:value,10:duration})
-    for key,group,duration in (("bottle",art,.31),("caption",legal,.25)):
-        event = "intro/fade "+key
-        tick = "intro/check "+key
-        g.spawn("boot/start",tick,end-duration)
-        g.compare(tick,"intro playing",1,event)
-        alpha(event,group,0,duration)
-    g.spawn("boot/start","intro/finish",end)
+    end,shelve = sequence(g,data,index,cx,top,camera_width,camera_height,selection)
+    start = len(g.objects)
+    disclaimer(g,cx,top-camera_height,camera_height,g.group("art/intro ink"))
+    for row in g.objects[start:]:
+        shelve(row,"intro/key 0")
+
+    g.spawn("boot/start","intro/last hold",.025+end-.75)
+    g.compare("intro/last hold","intro playing",1,"intro/clear to white")
+    alpha("intro/clear to white",wipe,1,.75)
+    g.spawn("boot/start","intro/finish",.025+end)
     g.compare("input/click","intro playing",1,"intro/leave")
     g.compare("intro/finish","intro playing",1,"intro/leave")
     g.assign("intro/leave","intro playing",0)
-    fade = g.group("art/intro curtain")
-    g.rect(originx+camera_width/2,top-camera_height/2,camera_width+4,camera_height+4,
-           g.tint("000000"),(fade,),11,6500)
-    alpha("boot/start",fade,0,0)
-    alpha("intro/leave",fade,1,.2)
+    alpha("intro/leave",black,1,.2)
     g.spawn("intro/leave","intro/show home",.2)
-    g.toggle("intro/show home","art/intro screen",False)
-    g.move("intro/show home","art/intro screen",0,12800)
-    alpha("intro/show home",fade,0,.2)
+    for name in ("art/intro ink","art/intro screen","art/intro white fade"):
+        g.toggle("intro/show home",name,False)
+        g.move("intro/show home",name,0,12800)
+    alpha("intro/show home",black,0,.2)
     g.spawn("intro/show home","intro/ready",.2)
     g.move("intro/ready","art/intro curtain",0,12800)
     g.assign("intro/ready","scene",states["home"])
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def exportopening(path,title,gallery,selection=None):
+    from types import SimpleNamespace
+    from .graph import export,graph
+    from .prototype import camera_bottom,camera_height,camera_width,originx,originy
+
+    g = graph()
+    hidden = g.tint("000000",0)
+    for x,y in ((-34,105),(34,105),(0,137)):
+        g.object(1,x,y,{21:hidden,22:hidden,121:1,134:1})
+    anchor = g.group("camera/center")
+    g.object(2016,originx+camera_width/2,originy+camera_bottom+camera_height/2,{57:anchor,155:1})
+    g.object(1268,0,420,{51:g.group("boot/start"),63:.01})
+    g.trigger("boot/start",2899,{161:1,162:1,165:1,195:1,532:1})
+    g.trigger("boot/start",3605,{417:1,432:0})
+    g.trigger("boot/start",1914,{71:anchor,155:1,212:1,10:0})
+    opening(SimpleNamespace(g=g),gallery,selection)
+    g.labels(lambda event:event.split("/")[0])
+    export(path,title,g.objects,g.colors)
+    return g
+
+
+if __name__=="__main__":
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("data",type=Path)
+    parser.add_argument("output",type=Path)
+    args = parser.parse_args()
+    index,selection = json.load(sys.stdin)
+    exportopening(args.output,"zeptolab-logo",(args.data,index),selection)
