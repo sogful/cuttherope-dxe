@@ -106,7 +106,9 @@ class demo:
     def sprite(self,scene,key,x,y,width,height,extra=(),z=5,order=4,rotation=0):
         frame = self.catalog[key]
         if frame["geometry"] not in self.stationcache:
-            self.stationcache[frame["geometry"]] = json.loads((self.data/frame["geometry"]).read_bytes())["layers"]
+            from ..textures.rectangles import join
+            layers = json.loads((self.data/frame["geometry"]).read_bytes())["layers"]
+            self.stationcache[frame["geometry"]] = {group:join(rows) for group,rows in layers.items()}
         layers = self.stationcache[frame["geometry"]]
         scale = min(width/frame["width"],height/frame["height"])
         cosine = math.cos(math.radians(rotation))
@@ -653,6 +655,8 @@ class demo:
         self.g.text(f"inf_inp:1 leftMouse 1 {self.g.group('input/click')}",700,1520)
         from .splash import opening
         opening(self)
+        from .shelf import localizescenes
+        localizescenes(self)
         self.g.labels(lambda event:event.split("/")[0])
         return self.g
 

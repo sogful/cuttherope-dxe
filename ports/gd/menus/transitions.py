@@ -45,16 +45,10 @@ def choreograph(demo):
         g.rect(cx,cy,camera_width+3,camera_height+3,g.tint(color),(g.group(group),),11,2500)
         alpha("boot/start",group,0)
 
-    def fade(node,duration,color="000000",intro=False):
+    def fade(node,duration,color="000000"):
         group = "art/fade "+color
         event = switch(node,duration)
-        if intro:
-            g.compare(node,"results/best score 1",0,"transition/first box")
-            g.compare(node,"results/best score 1",0,"transition/revisit box",1)
-            alpha("transition/first box",group,1)
-            alpha("transition/revisit box",group,1,duration)
-        else:
-            alpha(node,group,1,duration)
+        alpha(node,group,1,duration)
         alpha(event,group,0,duration)
         g.assign(after(event,duration,"clear"),"menu transition",0)
         return event
@@ -70,6 +64,16 @@ def choreograph(demo):
         if caption in g.groups:
             g.compare("transition/reload round","game/layout",level,caption)
     g.spawn("transition/reload round","game/prepare",.016)
+    g.toggle("boot/start","art/moving flaps",False)
+    for action in ("fold","unfold","close results","fold now","unfold now"):
+        node = "doors/"+action
+        moving = action!="unfold now"
+        g.toggle(node,"art/moving flaps",moving)
+        g.toggle(node,"art/still flaps",not moving)
+        if action in ("unfold","close results"):
+            end = after(node,flaptime,"show closed art")
+            g.toggle(end,"art/still flaps",True)
+            g.toggle(end,"art/moving flaps",False)
     for side in ("left","right"):
         shade = "art/flap shade "+side
         alpha("boot/start",shade,.15)
@@ -135,7 +139,7 @@ def choreograph(demo):
 
     for node,(source,target) in g.routes.items():
         if source in pages and target in pages:
-            core = fade(node,.208,intro=(source,target)==("home","box"))
+            core = fade(node,.208)
             if node.startswith("language/select ") and "captions/show settings" in g.groups:
                 show = g.group("captions/show settings")
                 for kind,fields in g.pending[core]:
@@ -168,7 +172,7 @@ def choreograph(demo):
             defer(core,node,lambda k,p:k in (901,1049) and p.get(51)==group)
             alpha(node,"art/loading dim",0)
             alpha(after(node,.01,"darken covers"),"art/loading dim",1,dissolve-.01)
-            for layer in ("levels","navigation","shadow"):
+            for layer in ("levels","navigation"):
                 alpha(node,"art/"+layer,0,dissolve)
                 alpha(core,"art/"+layer,1)
             scale(node,"art/rotating shadow","art/screen pivot",2.5,2.5,dissolve)

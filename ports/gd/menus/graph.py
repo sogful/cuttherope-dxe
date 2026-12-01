@@ -1,6 +1,5 @@
 import base64
 import gzip
-import math
 from pathlib import Path
 import xml.etree.ElementTree as xml
 
@@ -119,52 +118,5 @@ class graph:
         self.edge(node,visual,901,{28:x,29:y,10:duration},"move")
 
     def labels(self,section):
-        order = list(dict.fromkeys(self.pending))
-        combined = {}
-        for key in order:
-            combined.setdefault(section(key),[]).append(key)
-        offset = 900
-        top = 2150
-        occupied = 0
-
-        def nextcolumn():
-            nonlocal offset,top,occupied
-            offset += max(448,occupied)+30
-            if offset>29000:
-                offset,top = 900,top+940
-            occupied = 0
-
-        for title,nodes in combined.items():
-            y = top
-            self.text(title,offset+224,top+36,.48,self.tint("c4dcdb"))
-            for node in nodes:
-                triggers = self.pending[node]
-                columns = max(9,math.ceil(len(triggers)/19))
-                width = min(116+34*len(triggers),max(448,68+32*columns))
-                lines = math.ceil(len(triggers)/columns)
-                height = 40 + (lines-1)*34
-                if y-height<top-810:
-                    nextcolumn()
-                    y = top
-                    self.text(title,offset+224,top+36,.48,self.tint("c4dcdb"))
-                x = offset
-                occupied = max(width,occupied)
-                self.text(f"{self.group(node)}  {node.split('/')[-1]}",x+width/2,y+24,.22,self.tint("edf6f4"))
-                shade = self.tint("416c67")
-                for yy in (y+15,y+15-height):
-                    self.rect(x+width/2,yy,width,1.4,shade,z=3)
-                for xx in (x,x+width):
-                    self.rect(xx,y+15-height/2,1.4,height,shade,z=3)
-                for i,(kind,fields) in enumerate(triggers):
-                    xx = x+30+(i%columns)*32
-                    yy = y-(i//columns)*34
-                    self.object(kind,xx,yy,{57:self.group(node),62:1,87:1,**fields})
-                    if i%columns:
-                        self.rect(xx-16,yy,8,1.3,shade,z=3)
-                        self.object(2900,xx-12,yy,{6:90,21:shade,32:.3})
-                    if "51" in fields:
-                        self.text(str(fields["51"]),xx,yy-15,.12,self.tint("c4dcdb"))
-                    if "80" in fields:
-                        self.text(f"i{fields[80]}",xx,yy+11,.11,shade)
-                y -= height+38
-            nextcolumn()
+        from .editorgraph import draw
+        draw(self,section)
