@@ -161,7 +161,10 @@ def opening(demo,gallery=None,selection=None):
     g.compare("intro/finish","intro playing",1,"intro/leave")
     g.assign("intro/leave","intro playing",0)
     alpha("intro/leave",black,1,.2)
-    g.spawn("intro/leave","intro/show home",.2)
+    if gallery is None:
+        customscreen(g,cx,cy,camera_width,camera_height,black)
+    else:
+        g.spawn("intro/leave","intro/show home",.2)
     for name in ("art/intro ink","art/intro screen","art/intro white fade"):
         g.toggle("intro/show home",name,False)
         g.move("intro/show home",name,0,12800)
@@ -169,6 +172,38 @@ def opening(demo,gallery=None,selection=None):
     g.spawn("intro/show home","intro/ready",.2)
     g.move("intro/ready","art/intro curtain",0,12800)
     g.assign("intro/ready","scene",states["home"])
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def customscreen(g,cx,cy,width,height,curtain):
+    y = 1800
+    distance = y-cy
+    anchor = g.group("camera/custom screen")
+    guide = "intro/custom screen guide"
+    group = (g.group(guide),)
+    white = g.tint("ffffff")
+    g.object(2016,cx,y,{57:anchor,155:1,371:1,506:1})
+    g.rect(cx,y,width+4,height+4,g.tint("000000"),z=-5,order=-32000)
+    for side in (-1,1):
+        g.rect(cx,y+side*(height+2)/2,width+4,2,white,group)
+        g.rect(cx+side*(width+2)/2,y,2,height,white,group)
+    g.text("Custom intro",cx,y+height/2+18,.6,white,group)
+    g.toggle("boot/start",guide,False)
+    enter = "intro/pan to custom screen"
+    leave = "intro/pan to home"
+    g.spawn("intro/leave",enter,.2)
+    for node,target,dy in ((enter,anchor,distance),(leave,g.group("camera/frame center"),-distance)):
+        g.trigger(node,1914,{71:target,155:1,212:1,10:.25})
+        g.move(node,"camera/matte",0,dy,.25)
+        g.move(node,"art/intro curtain",0,dy,.25)
+    g.spawn(enter,"intro/reveal custom screen",.25)
+    g.trigger("intro/reveal custom screen",1007,{51:curtain,35:0,10:.2})
+    g.spawn("intro/reveal custom screen","intro/close custom screen",2.7)
+    g.trigger("intro/close custom screen",1007,{51:curtain,35:1,10:.2})
+    g.spawn("intro/close custom screen",leave,.2)
+    g.spawn(leave,"intro/show home",.25)
 
 
 #//////////////////////////////////////////////////////////////////////#
