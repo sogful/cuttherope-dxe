@@ -13,6 +13,29 @@ def hsv(red,green,blue):
     return f"{hue*360:.4f}a{sat:.5f}a{value:.5f}a0a0"
 
 
+def disclaimer(g,center,bottom,height,group):
+    from .menutext import outlineshape,vectorbackend
+    from .prototype import root
+
+    lines = json.loads((root/"content/locales/en.json").read_bytes())["STARTUP_LEGAL_DISCLAIMER"].splitlines()
+    _,faces,_,objects = vectorbackend()
+    font = faces[0][1]
+    unit = .65*height/1440
+    scale = 72*unit/(font.ascent()+font.descent())
+    lineheight = 77*unit
+    baseline = bottom+height*34/540+(len(lines)-1)*lineheight
+    color = g.tint("3c3c3c")
+    for line in lines:
+        shape = outlineshape(line,"en")
+        left,_,right,_ = shape.bounds
+        origin = complex(center-(left+right)*scale/2,baseline)
+        for part in objects(shape.simplify(.17/scale),scale,origin,color,.1/scale):
+            pairs = part.rstrip(";").split(",")
+            row = {int(k):float(v) if "." in v else int(v) for k,v in zip(pairs[::2],pairs[1::2])}
+            g.objects.append({**row,20:1,24:11,25:3500,57:group,64:1,67:1,96:1,121:1,134:1})
+        baseline -= lineheight
+
+
 def opening(demo):
     from .prototype import camera_bottom,camera_height,camera_width,originx,originy,states
 
@@ -20,7 +43,6 @@ def opening(demo):
     data,index = splashgallery(private)
     g = demo.g
     frames = [f for f in index["frames"] if f["name"]=="ZeptoLab logo"]
-    caption = next(f for f in index["frames"] if f["name"]=="ZeptoLab disclaimer")
     allart,art,legal = (g.group("art/intro "+s) for s in ("screen","logo","disclaimer"))
     top = originy+camera_bottom+camera_height
     factor = camera_height/540
@@ -55,8 +77,7 @@ def opening(demo):
         if mask not in sets:
             sets[mask] = "art/intro pose "+str(len(sets)+1)
         draw(row,left,y,(allart,art,g.group(sets[mask])),3002)
-    for row in rows(caption):
-        draw(row[:14],*caption["crop"],(allart,legal),3500)
+    disclaimer(g,originx+camera_width/2,originy+camera_bottom,camera_height,f"{allart}.{legal}")
 
     for mask,name in sets.items():
         g.toggle("boot/start",name,0 in mask)

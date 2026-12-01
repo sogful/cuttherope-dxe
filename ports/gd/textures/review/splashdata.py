@@ -21,7 +21,13 @@ def splashgallery(private):
                 fcntl.flock(lock,fcntl.LOCK_EX)
             if not index.is_file():
                 unpack(folder)
-    return root,json.loads(index.read_bytes())
+    return root,logoindex(index)
+
+
+def logoindex(path):
+    index = json.loads(path.read_bytes())
+    index["frames"] = [f for f in index["frames"] if f["name"]=="ZeptoLab logo"]
+    return index
 
 
 def unpack(folder):

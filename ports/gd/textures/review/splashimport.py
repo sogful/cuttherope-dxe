@@ -34,13 +34,11 @@ def contours(field,color,rank,threshold,tolerance):
             for kind,x,y,w,h,a in outlines(shell,tolerance,factor,255,False)]
 
 
-def artwork(image,caption):
+def artwork(image):
     h,w = image.shape[:2]
     rows = [[495,w/2,h/2,round(w/38.4,6),round(h/38.4,6),0,0,0,255,255,255,255,5,0,0]]
     r,g,b = image.astype(np.float32).transpose(2,0,1)
-    if caption:
-        rows.extend(contours(255-g,(68,68,68),1,82,.27))
-    else:
+    if np.any(g>b):
         for rank,gray in enumerate((247,237,226),1):
             rows.extend(contours(np.minimum(255-r,(b-r)*4),
                                  (gray,gray+2,gray+4),rank,255-gray-3,1.15))
@@ -73,7 +71,7 @@ def gallery(video,output,first):
         source = io.BytesIO()
         Image.fromarray(image).save(source,format="PNG")
         sources[path] = source.getvalue()
-        rows = artwork(image,station==1)
+        rows = artwork(image)
         layers.setdefault(station,{})[str(count)] = rows
         key = f"{name}#{frame}"
         record = dict(id=key,name=name,index=frame,station=station,width=w,height=h,source=path,
@@ -107,7 +105,6 @@ def gallery(video,output,first):
     for i,(tick,image) in enumerate(shots):
         stop = shots[i+1][0] if i+1<len(shots) else end
         add(image,"ZeptoLab logo",0,i,tick,(stop-tick)/60,(327,91))
-    add(rgb[453:515,250:710],"ZeptoLab disclaimer",1,0,0,end/60,(250,453))
     swatches = [channel(255,0,0,i,i) for i in range(1,256)]
     swatches.extend(channel(255,255,255,i) for i in (1000,1001,1009))
     raw = fields("kA2",0,"kA6",13,"kA22",1,"kS38","|".join(swatches)+"|")+";".join(world)+";"

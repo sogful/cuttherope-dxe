@@ -200,6 +200,9 @@ class handler(BaseHTTPRequestHandler):
         path = path.strip("/")
         if path == "api/issues":
             return self.reply(200, {"issues": records.issues})
+        if path == "data/index.json" and not service.installlevel:
+            from splashdata import logoindex
+            return self.reply(200,logoindex(service.root/"index.json"))
         if not path:
             path = "index.html"
         prefix, _, name = path.partition("/")
