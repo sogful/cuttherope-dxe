@@ -76,8 +76,11 @@ def fit(image, budget):
                 delta = sums - count * mean
                 gain = delta.dot(delta) * area / (count * (area - count))
                 if gain > best * 1.12 and error - gain < 500 * area:
-                    best = gain
-                    facets = [(shape, sums / count), (5 - shape, (total - sums) / (area - count))]
+                    first = sums/count
+                    second = (total-sums)/(area-count)
+                    if min(first[3],second[3])>=254.5:
+                        best = gain
+                        facets = [(0,first),(5-shape,second)]
         if best > 2 and proposal:
             heapq.heappush(queue, (-best, next(sequence), box, proposal, facets))
 

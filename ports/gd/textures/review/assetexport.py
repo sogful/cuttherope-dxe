@@ -5,6 +5,7 @@ import xml.etree.ElementTree as xml
 import zlib
 
 from variants import conflict, pack, scale, worldrow
+from rectangles import join
 
 from animation import placement, triggers
 from build import channel, fields
@@ -59,7 +60,7 @@ def assetlevel(service, request):
     for group, offset in zip(groups, offsets, strict=True):
         template = {"41":"1", "57":str(group), "108":str(group),
                     "64":"1", "67":"1", "96":"1", "121":"1"}
-        for row in layers[str(group)]:
+        for row in join(layers[str(group)]):
             rows.append((row[14], worldrow(template, row, 120, top+offset, factor)))
     rows.sort(key=lambda item: item[0])
     channels = [channel(255,0,0,alpha,alpha) for alpha in range(1,256)]
