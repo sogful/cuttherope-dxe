@@ -9,7 +9,7 @@ categories = {
     "results": ("results",),
     "transitions": ("switch","doors","loading","transition","shadow","splash","intro"),
     "captions": ("captions","caption positions","caption shelf","locale"),
-    "system": ("boot","input","camera","viewport","shelf"),
+    "system": ("boot","input","camera","viewport","shelf","audio"),
 }
 titles = {"rope":"rope movement","cut":"cut detection","rope solve":"rope constraints","draw x":"horizontal movement",
           "draw y":"vertical movement","level data":"room setup","about":"credits","game":"round simulation"}
@@ -20,9 +20,10 @@ width = columns*pitch+28
 rowpitch = 52
 height = rows*rowpitch+49
 perrow = 3
-tiers = 5
-base = 95
-top = 2300
+tiers = 11
+scale = .455
+base = 190
+top = 5000
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -124,7 +125,9 @@ def draw(g,section):
             key = section(name)
             sections.setdefault(lookup.get(key,"system"),{}).setdefault(key,[]).append((name,events))
     white = g.tint("ffffff")
-    spans = blocked(g.objects,base-30,top+30)
+    from .shelf import parkintro
+    parkintro(g)
+    spans = [(a/scale,b/scale) for a,b in blocked(g.objects,(base-30)*scale,(top+30)*scale)]
     indexwidth = 330
     index = freeleft(450,indexwidth+24,spans)
     cursor = index+indexwidth+36
@@ -147,18 +150,18 @@ def draw(g,section):
         for i in range(pieces):
             offset = (i+.5)*step
             w,h = (thickness,step+.4) if vertical else (step+.4,thickness)
-            g.object(495,x+(0 if vertical else offset),y+(offset if vertical else 0),
-                     {21:white,22:white,24:3,20:editor,64:1,67:1,96:1,121:1,128:w/40,129:h/40,134:1})
+            g.object(495,(x+(0 if vertical else offset))*scale,(y+(offset if vertical else 0))*scale,
+                     {21:white,22:white,24:3,20:editor,64:1,67:1,96:1,121:1,128:w*scale/40,129:h*scale/40,134:1})
 
     def label(text,x,y,size,groups=()):
-        g.text(text,x,y,size,white,groups)
+        g.text(text,x*scale,y*scale,size*scale,white,groups)
         g.objects[-1][20] = editor
 
     editor = 0
     tag = (g.group("editor/directions"),)
     for x,y in ((235,195),(1200,1160)):
-        for text,dy,size in ((f"Trigger index  >  X {index}",0,.42),("Select All layers",-24,.32)):
-            label(text,x,y+dy,size,tag)
+        for text,dy,size in ((f"Trigger index  >  X {int(index*scale)}",0,.42),("Select All layers",-24,.32)):
+            label(text,x/scale,(y+dy)/scale,size/scale,tag)
             g.objects[-1][135] = 1
 
     firsts = [(layer,title,left) for layer,title,n,count,left,extent,page in plans if n==1]
@@ -170,10 +173,12 @@ def draw(g,section):
         rule(x,indexbase,indexheight,True)
     label("Trigger index",index+indexwidth/2,indexbase+indexheight-22,.62)
     for i,(layer,title,left) in enumerate(firsts):
-        label(f"{title.title()}   L{layer}   X {left}",index+indexwidth/2,indexbase+indexheight-64-i*34,.44)
+        label(f"{title.title()}   L{layer}   X {int(left*scale)}",index+indexwidth/2,indexbase+indexheight-64-i*34,.44)
 
     lastx = {}
     for editor,title,num,count,left,extent,page in plans:
+        physics = title in ("ropes","physics")
+        spacing = 3 if physics else 1
         pagehead = f"{title.title()}   {num}/{count}" if count>1 else title.title()
         rule(left,base,top-base,True,5)
         rule(left+extent-9,base,top-base,True,5)
@@ -198,9 +203,10 @@ def draw(g,section):
                 label(text,xx+(span-1)*pitch/2,yy+22,size)
                 for i,(kind,data) in enumerate(events):
                     across,down = divmod(i,depth)
-                    tx = xx+across*pitch+down
-                    if node in lastx and tx<=lastx[node]:
-                        raise ValueError(f"trigger order reversed in {node}")
-                    lastx[node] = tx
-                    g.object(kind,tx,yy-down*rowpitch,
-                             {20:editor,57:g.group(node),62:1,87:1,**data})
+                    tx = xx+across*pitch+spacing*down
+                    column = math.floor(tx*scale) if physics else tx*scale
+                    if node in lastx and column<=lastx[node]:
+                        raise ValueError(f"overlapping trigger columns in {node}")
+                    lastx[node] = column
+                    g.object(kind,tx*scale,(yy-down*rowpitch)*scale,
+                             {20:editor,32:scale,57:g.group(node),62:1,87:1,**data})

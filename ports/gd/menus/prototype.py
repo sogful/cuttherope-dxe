@@ -614,6 +614,7 @@ class demo:
         for x,y in ((-34,105),(34,105),(0,137)):
             self.g.object(1,x,y,{21:hidden,22:hidden,121:1,134:1})
         self.g.object(1268,0,420,{51:self.g.group("boot/start"),63:.01})
+        starter = self.g.objects[-1]
         self.g.trigger("boot/start",2899,{161:1,162:1,165:1,195:1,532:1})
         self.g.trigger("boot/start",3605,{417:1,432:0})
         from .camera import frame
@@ -649,7 +650,7 @@ class demo:
             self.g.compare("save/restore",f"save/cleared {index}",0,previous)
             self.g.compare(previous,f"results/best score {index-1}",0,f"results/unlock tile {index:02}",1)
         self.route("loading","rainbow")
-        from .shelf import parkcaptions, parkroundsprites
+        from .shelf import gateboot, parkcaptions, parkroundsprites
         parkroundsprites(self)
         parkcaptions(self)
         self.wirehitboxes()
@@ -677,6 +678,7 @@ class demo:
         from .sound import buildsound
         buildsound(self)
         self.g.labels(lambda event:event.split("/")[0])
+        gateboot(self.g,starter)
         return self.g
 
 

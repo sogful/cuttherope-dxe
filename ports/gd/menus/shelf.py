@@ -1,75 +1,142 @@
-def parkroundsprites(demo):
-    graph = demo.g
-    scene = demo.viewgroup("rainbow")
-    slots = {}
-    for row in graph.objects:
-        linked = row.get(108)
-        if linked is None or str(row.get(57, "")).split(".", 1)[0] != str(scene):
-            continue
-        if linked not in slots:
-            index = len(slots)
-            dx = 1200 + 850 * (index % 12)
-            dy = 4500 + 650 * (index // 12)
-            slots[linked] = dx, dy
-            for event, direction in (("shelf/assemble", -1), ("shelf/return", 1)):
-                graph.trigger(event, 901, {51:linked, 28:direction*dx, 29:direction*dy, 10:0})
-        dx, dy = slots[linked]
-        row[2] += dx
-        row[3] += dy
-        row[57] = f"{row[57]}.{linked}"
+import math
+from collections import defaultdict
 
-    for node, (source, target) in graph.routes.items():
-        playing = ("rainbow", "pause")
-        if target == "rainbow" and source not in playing:
-            graph.spawn(node, "shelf/assemble")
-        elif source in playing and target not in playing:
-            graph.spawn(node, "shelf/return")
+
+class gallery:
+    def __init__(self, left):
+        self.left = left
+        self.top = 2180
+        self.bottom = 140
+
+    def arrange(self, entries, grid=1):
+        column = self.left
+        upper = self.top
+        width = 0
+        measured = [(key,rows,bounds(rows)) for key,rows in entries.items()]
+        for key,rows,(x0,y0,x1,y1) in sorted(measured,key=lambda e:e[2][0]-e[2][2]):
+            dx = math.ceil((column-x0)/grid)*grid
+            dy = math.floor((upper-y1)/grid)*grid
+            if y0+dy < self.bottom and upper != self.top:
+                column += width+20
+                upper = self.top
+                width = 0
+                dx = math.ceil((column-x0)/grid)*grid
+                dy = math.floor((upper-y1)/grid)*grid
+            if y0+dy<self.bottom:
+                raise ValueError(f"editor artwork too tall: {key} {y1-y0}")
+            upper = y0+dy-16
+            width = max(width,x1+dx-column)
+            yield key,rows,dx,dy
+        self.left = math.ceil(column+width+90)
+
+
+def bounds(rows):
+    x0 = y0 = math.inf
+    x1 = y1 = -math.inf
+    for row in rows:
+        kind = row[1]
+        sx,sy = (abs(row.get(key,row.get(32,1))) for key in (128,129))
+        extent = {495:19.2,497:25,693:15}.get(kind,20)
+        w,h = extent*sx,extent*sy
+        if kind==914:
+            w = max(20,len(row[31])*12)*sx
+        angle = math.radians(row.get(6,0))
+        c,s = abs(math.cos(angle)),abs(math.sin(angle))
+        w,h = w*c+h*s,w*s+h*c
+        x0,y0 = min(x0,row[2]-w),min(y0,row[3]-h)
+        x1,y1 = max(x1,row[2]+w),max(y1,row[3]+h)
+    return x0,y0,x1,y1
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def parkroundsprites(demo):
+    from .prototype import originx,originy
+
+    g = demo.g
+    art = demo.gallery = gallery(2000-originx)
+    art.top -= originy
+    art.bottom -= originy
+    byscene = defaultdict(lambda:defaultdict(list))
+    sceneids = {demo.viewgroup(name):name for name in demo.park}
+    for row in g.objects:
+        if 108 in row:
+            scene = sceneids[int(str(row[57]).split(".",1)[0])]
+            byscene[scene][row[108]].append(row)
+    for scene,entries in byscene.items():
+        left = art.left
+        for linked,rows,dx,dy in art.arrange(entries):
+            g.trigger("boot/start",901,{51:linked,28:-dx,29:-dy,10:0})
+            for row in rows:
+                row[2] += dx
+                row[3] += dy
+                row[57] = f"{row[57]}.{linked}"
+        g.text(scene.title(),originx+(left+art.left)/2,2280,.65,g.tint("ffffff"))
+
+    for node,(source,target) in g.routes.items():
+        if source in ("rainbow","pause") and target not in ("rainbow","pause"):
+            g.spawn(node,"shelf/return")
 
 
 #//////////////////////////////////////////////////////////////////////#
 
 
 def parkcaptions(demo):
-    if len(demo.locales) > 1:
+    if len(demo.locales)>1:
         parktranslations(demo)
-    graph = demo.g
+    g = demo.g
     scenes = {demo.viewgroup(name) for name in demo.park}
-    dense = {demo.viewgroup(name) for name in ("results","quit")}
-    counts = {}
-    banks = {}
-    shifts = {}
-    for row in graph.objects:
-        if 57 not in row:
+    ropes = {str(group) for name,group in g.groups.items()
+             if name.startswith("game/rope") and name.removeprefix("game/rope").isdigit()}
+    lines = defaultdict(list)
+    entries = defaultdict(list)
+    for row in g.objects:
+        if 108 in row or 57 not in row:
             continue
         groups = str(row[57])
-        scene = int(groups.split(".",1)[0])
-        caption = row[1] in (693,914) and 43 not in row
-        if scene not in scenes or not (caption or scene in dense):
-            continue
-        cell = int(row[2]//500),int(row[3]//500)
-        count = counts.get(cell,0)
-        counts[cell] = count+1
-        key = *cell,count//150
-        if key not in banks:
-            index = len(banks)
-            dx = 44000+600*(index%35)-500*cell[0]
-            dy = 14000+600*(index//35)-500*cell[1]
-            membership = []
-            for axis,offset in ((28,dx),(29,dy)):
-                if not offset:
-                    continue
-                shift = axis,offset
-                if shift not in shifts:
-                    group = graph.group(f"caption positions/{axis} {offset}")
-                    graph.trigger("boot/start",901,{51:group,axis:-offset,10:0})
-                    shifts[shift] = group
-                membership.append(str(shifts[shift]))
-            banks[key] = dx,dy,".".join(membership)
-        dx,dy,extra = banks[key]
-        row[2] += dx
-        row[3] += dy
-        if extra:
-            row[57] = groups+"."+extra
+        rope = next((group for group in groups.split(".") if group in ropes),None)
+        if rope:
+            lines[rope].append(row)
+        elif int(groups.split(".",1)[0]) in scenes:
+            key = int(groups.split(".",1)[0]),math.floor(row[2]/400),math.floor(row[3]/240)
+            entries[key].append(row)
+    for group,rows,dx,dy in demo.gallery.arrange(lines):
+        g.trigger("boot/start",901,{51:int(group),28:-dx,29:-dy,10:0})
+        for row in rows:
+            row[2] += dx
+            row[3] += dy
+    shifts = {}
+    for key,rows,dx,dy in demo.gallery.arrange(entries,grid=32):
+        extra = []
+        for axis,value in ((28,dx//32),(29,dy//32)):
+            high,low = divmod(value,32)
+            for offset in (high*1024,low*32):
+                if offset:
+                    pair = axis,offset
+                    if pair not in shifts:
+                        name = f"caption positions/{axis} {offset}"
+                        shifts[pair] = str(g.group(name))
+                        g.trigger("boot/start",901,{51:g.group(name),axis:-offset,10:0})
+                    extra.append(shifts[pair])
+        fallback = None
+        for row in rows:
+            groups = str(row[57])
+            if groups.count(".")+1+len(extra)>10:
+                if fallback is None:
+                    pair = (dx,dy,0)
+                    if pair not in shifts:
+                        name = f"caption positions/xy {dx} {dy}"
+                        shifts[pair] = str(g.group(name))
+                        g.move("boot/start",name,-dx,-dy)
+                    fallback = shifts[pair]
+                row[57] = groups+"."+fallback
+            else:
+                row[57] = ".".join([groups,*extra])
+            row[2] += dx
+            row[3] += dy
+    from .prototype import originx
+    g.galleryend = demo.gallery.left+originx
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -85,7 +152,7 @@ def parktranslations(demo):
     memberships = {}
     pages = {}
     for row in graph.objects:
-        if row[1] not in (693,914) or 43 in row or 57 not in row:
+        if row[1] not in (693,914) or 43 in row or 57 not in row or 108 in row:
             continue
         groups = str(row[57])
         if groups not in memberships:
@@ -194,3 +261,33 @@ def localizescenes(demo):
                     g.compare(event,"language",i,selected)
                     g.trigger(selected,kind,{**fields,51:bank})
             g.spawn(node,operations[key])
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def parkintro(g):
+    shelves = {str(v) for k,v in g.groups.items() if k.startswith("art/intro shelf ")}
+    entries = defaultdict(list)
+    for row in g.objects:
+        last = str(row.get(57,"")).rsplit(".",1)[-1]
+        if last in shelves:
+            entries[last].append(row)
+    galleryend = getattr(g,"galleryend",1900)
+    for key,rows,dx,dy in gallery(galleryend+200).arrange(entries):
+        for row in rows:
+            row[2] += dx
+            row[3] += dy
+        g.trigger("boot/start",901,{51:int(key),28:-dx,29:-dy,10:0})
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def gateboot(g,starter):
+    target = starter[51]
+    gate = g.group("boot/runtime")
+    starter[51] = gate
+    # the editor previews a direct spawn's toggles, but leaves the item comparison to play mode.
+    g.object(1811,starter[2]+30,starter[3],{57:gate,62:1,87:1,80:g.item("boot/runtime"),
+             77:0,88:0,56:1,51:target})
