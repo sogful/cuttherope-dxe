@@ -16,11 +16,30 @@ actions = {
 #//////////////////////////////////////////////////////////////////////#
 
 
-def buildsound(demo):
+def soundfields(event):
+    sid,begin,end,volume,*effects = event
+    fields = {36:1,392:sid,406:volume,408:begin,410:end,421:1,422:.5,433:1,490:(end-begin)/1000}
+    fields.update((key,value) for key,value in zip((404,409,411),effects) if value)
+    return fields
+
+
+def primeaudio(g,bank):
+    crops = {(*event[:3],0,*event[4:]) for frames in bank.values()
+             for _,events in frames for event in events}
+    for index,event in enumerate(sorted(crops)):
+        batch = f"audio/prime {index//6}"
+        if index%6==0:
+            g.spawn("settings/sound 1 apply",batch,.04+.075*(index//6))
+            g.compare(batch,"sound",1,batch+" play")
+        g.trigger(batch+" play",3602,{**soundfields(event),489:1})
+
+
+def buildsound(demo,bank=None):
     from .gameplay import roundbuilder, slots
 
     g = demo.g
-    bank = json.loads(Path(__file__).with_name("sounds.json").read_bytes())
+    if bank is None:
+        bank = json.loads(Path(__file__).with_name("sounds.json").read_bytes())
     for name,frames in bank.items():
         start = "audio/"+name
         for time,events in frames:
@@ -30,9 +49,9 @@ def buildsound(demo):
                 play = step+" play"
                 g.spawn(start,step,time/1000)
                 g.compare(step,"sound",1,play)
-            for sid,begin,end,volume in events:
-                g.trigger(play,3602,{36:1,392:sid,406:volume,408:begin,410:end,
-                                     421:1,422:.5,490:(end-begin)/1000})
+            for event in events:
+                g.trigger(play,3602,soundfields(event))
+    primeaudio(g,bank)
 
     for slot in range(slots["grab"]):
         extension = f"audio/stretch {slot}"
