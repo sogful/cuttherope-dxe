@@ -420,17 +420,10 @@ class demo:
             _,x,y,w,h,angle = self.matches(scene,icon)[0]
             self.sprite(scene,icon,x,y,w,h,z=5,rotation=angle,
                         geometry=iconmesh(self.data/self.catalog[icon]["source"]))
-            for part in self.g.objects[start:]:
-                alpha = part[21]
-                tint = ("audio icon",key,alpha)
-                if tint not in self.g.tints:
-                    channel = 350+len(self.g.tints)
-                    self.g.tints[tint] = channel
-                    self.g.colors[channel] = (255,0,0,alpha/510)
-                    for mode in (0,1):
-                        self.g.trigger(f"settings/{key} {mode} apply",899,
-                                       {23:channel,7:255,8:0,9:0,10:0,35:(alpha/255 if mode else alpha/510)})
-                part[21] = self.g.tints[tint]
+            linked = self.g.objects[start][108]
+            self.g.trigger("boot/start",1007,{51:linked,35:.5,10:0})
+            for mode in (0,1):
+                self.g.trigger(f"settings/{key} {mode} apply",1007,{51:linked,35:1 if mode else .5,10:0})
             self.placed(scene,mark,7,(self.g.group(f"art/{key} off"),))
 
     def drawsettings(self):
