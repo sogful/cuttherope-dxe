@@ -13,6 +13,8 @@ the main build uses Geometry Dash font 6 (GoodDog Old) for white captions. accen
 
 both builds read the 25 Cardboard Box rooms from `content/maps/1_*.xml`. Infinite Inputs supplies the mouse position and button events. the level's triggers move the candy, attach and cut ropes, collect stars, float bubbles and check spikes and Om Nom. drag across a rope to cut it, or select click-to-cut in options. click a floating candy to pop its bubble.
 
+in the level editor, open View and turn off Hide Invisible to read the direction signs at the player start and above the stage. follow the signs to the trigger index. it lists each category's editor layer and horizontal position. select All to see every category.
+
 ## isolated game
 
 Use Python 3.11 or newer on Windows and install 7-Zip. Run these commands in this directory with the paths to your installed game and its Steam depot manifest.
