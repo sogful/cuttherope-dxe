@@ -30,6 +30,10 @@ def export(output, name, objects, colors, font=None):
     raw += ";".join(map(serialize,objects))+";"
     doc = xml.Element("plist",version="1.0",gjver="2.0")
     dictionary = xml.SubElement(doc,"dict")
+    sounds = sorted({int(obj[392]) for obj in objects if obj[1]==3602 and 392 in obj})
+    if sounds:
+        xml.SubElement(dictionary,"k").text = "k105"
+        xml.SubElement(dictionary,"s").text = ",".join(map(str,sounds))
     if any(obj[1]==2063 for obj in objects):
         xml.SubElement(dictionary,"k").text = "k129"
         xml.SubElement(dictionary,"t")
