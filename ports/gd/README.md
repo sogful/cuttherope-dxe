@@ -13,6 +13,8 @@ the main build uses Geometry Dash font 6 (GoodDog Old) for white captions. accen
 
 both builds read the 25 Cardboard Box rooms from `content/maps/1_*.xml`. Infinite Inputs supplies the mouse position and button events. the level's triggers move the candy, attach and cut ropes, collect stars, float bubbles and check spikes and Om Nom. drag across a rope to cut it, or select click-to-cut in options. click a floating candy to pop its bubble.
 
+room ratings, best scores and menu settings use Geometry Dash's platformer save. exit through the GD pause menu. the next time you open the level, choose Load Save to continue. use Reset in the Cut the Rope options to clear room records.
+
 in the level editor, open View and turn off Hide Invisible to read the direction signs at the player start and above the stage. follow the signs to the trigger index. it lists each category's editor layer and horizontal position. select All to see every category.
 
 ## isolated game
