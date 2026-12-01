@@ -5,7 +5,7 @@ from contourpy import contour_generator
 from PIL import Image
 from shapely import Polygon
 
-from ..allium.trace import objects
+from .trace import objects
 
 
 def ink(rgb):

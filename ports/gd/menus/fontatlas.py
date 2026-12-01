@@ -106,7 +106,7 @@ def glyphshape(char):
 
 @lru_cache(maxsize=256)
 def glyphmesh(char, detail=1, corner=0):
-    from ports.gd.allium.trace import objects
+    from ports.gd.menus.trace import objects
 
     shape = glyphshape(char)
     x1,y1,x2,y2 = shape.bounds
@@ -155,7 +155,7 @@ def positions(text,x,y,size,maxwidth):
 @lru_cache(maxsize=128)
 def decoration(char):
     from shapely.affinity import translate
-    from ports.gd.allium.trace import objects
+    from ports.gd.menus.trace import objects
 
     shape = additions(char)[0]
     edge = shape.buffer(3.5,quad_segs=2)

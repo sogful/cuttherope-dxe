@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 from shapely import Polygon
 
-from ..allium.trace import objects
+from .trace import objects
 from .gameplay import roundbuilder
 
 

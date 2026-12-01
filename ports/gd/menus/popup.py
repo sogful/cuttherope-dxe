@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 from shapely import LineString,Polygon,make_valid
 
-from ..allium.trace import objects
+from .trace import objects
 from .tutorials import splitcaption
 
 

@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 from shapely import Polygon, make_valid, union_all
 
-from ..allium.trace import objects
+from .trace import objects
 
 
 def region(field,threshold):

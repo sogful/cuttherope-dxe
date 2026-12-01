@@ -28,7 +28,7 @@ def vectorbackend():
     from PySide6.QtGui import QFont, QGuiApplication, QRawFont
     if str(repository) not in sys.path:
         sys.path.insert(0, str(repository))
-    from ports.gd.allium.trace import objects, outline
+    from ports.gd.menus.trace import objects, outline
 
     app = QGuiApplication.instance() or QGuiApplication([])
     faces = []
