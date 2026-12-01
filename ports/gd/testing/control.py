@@ -70,8 +70,7 @@ def send(command):
         temp = probe / "command.tmp"
         temp.write_text(command, encoding="utf-8")
         os.replace(temp, marker)
-        deadline = time.monotonic() + (300 if command in {"play Cardboard menus","play Cardboard font 6",
-                                                          "play Cardboard DX font"} else 20)
+        deadline = time.monotonic() + (300 if command.startswith(("play Cardboard ","edit Cardboard ")) else 20)
         while time.monotonic() < deadline:
             try:
                 reply = result.read_text(encoding="utf-8", errors="replace")
@@ -90,7 +89,7 @@ if __name__ == "__main__":
     parser.add_argument("command", choices=[
         "status", "tree", "screen", "click", "play", "update", "loadsave", "pause", "trace", "left", "right", "resize",
         "mouse-down", "mouse-up", "mouse-move", "screen-down", "screen-up", "screen-move",
-        "restart", "group", "fontsample", "film", "replay",
+        "restart", "group", "fontsample", "film", "replay", "edit", "editor-view",
     ])
     parser.add_argument("argument", nargs="*")
     args = parser.parse_args()

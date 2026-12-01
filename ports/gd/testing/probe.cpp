@@ -402,6 +402,41 @@ class probe : public CCObject
             play->loadPersistentCheckpoint(save);
             out << "loaded saved checkpoint";
         }
+        else if (command.rfind("edit ", 0) == 0)
+        {
+            for (auto level : CCArrayExt<GJGameLevel *>(LocalLevelManager::get()->m_localLevels))
+            {
+                if (fixture(level) && level->m_levelName == command.substr(5))
+                {
+                    if (auto current = LevelEditorLayer::get())
+                    {
+                        out << (current->m_level == level ? "already editing " : "close current editor before opening ") << level->m_levelName;
+                    }
+                    else if (auto next = LevelEditorLayer::scene(level, false))
+                    {
+                        dir->replaceScene(next);
+                        out << "editing " << level->m_levelName;
+                    }
+                    break;
+                }
+            }
+        }
+        else if (command.rfind("editor-view ", 0) == 0)
+        {
+            auto editor = LevelEditorLayer::get();
+            std::istringstream args(command.substr(12));
+            float x, y, zoom;
+            if (editor && fixture(editor->m_level) && editor->m_editorUI && args >> x >> y >> zoom &&
+                x >= -1000 && x <= 200000 && y >= -1000 && y <= 200000 && zoom >= .08f && zoom <= 4.f)
+            {
+                editor->m_editorUI->updateZoom(zoom);
+                editor->m_editorUI->centerCameraOnPoint({x, y});
+                out << "centered " << x << " " << y << " " << zoom
+                    << " objects " << editor->m_objects->count();
+            }
+            else
+                out << "open a fixture in the editor and supply x, y and zoom";
+        }
         else if (command.rfind("play ", 0) == 0)
         {
             for (auto l : CCArrayExt<GJGameLevel *>(LocalLevelManager::get()->m_localLevels))

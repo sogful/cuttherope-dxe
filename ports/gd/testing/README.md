@@ -22,3 +22,5 @@ python control.py pause
 ```
 
 The screenshot and sampled item counts are saved to `../game/probe`. Use `tree` to list visible nodes and `click` with a button path to activate it. In Swipe test, `mouse-down 60 230` and `mouse-up 160 230` cut the left rope. The probe sends these controlled world coordinates through Geode's mouse input event. Use `update path/to/swipe.gdlvl` followed by `play "Swipe test"` to test a regenerated fixture in the same session.
+
+use `edit "Cardboard menus"` to open the fixture in the level editor. `editor-view x y zoom` centers the editor on a world coordinate. use `screen` to capture the editor there.
