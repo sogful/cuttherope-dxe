@@ -1,7 +1,7 @@
 import math
 from pathlib import Path
 import xml.etree.ElementTree as xml
-from . import presentation, ropes, roundcontacts, roundlayers, trails
+from . import presentation, ropes, roundcontacts, roundlayers, settling, trails
 
 root = Path(__file__).resolve().parents[3]
 scene = "rainbow"
@@ -57,18 +57,30 @@ class roundbuilder:
         g.compare("game/initialize","level",index,init)
         g.compare("game/prepare","game/layout",index,clear)
         g.assign(init,"game/layout",index)
-        g.assign(init,"game/gravity",-max(1,round(6*scale/(2/3))))
-        g.assign(init,"game/buoyancy",max(1,round(4*scale/(2/3))))
-        dimensions = xml.parse(root / f"content/maps/1_{index}.xml").find("./layer/map")
-        roundcontacts.bounds(g,init,scale,precision,int(dimensions.get("width")),int(dimensions.get("height")))
+        settings = xml.parse(root / f"content/maps/1_{index}.xml").find("./layer")
+        dimensions = settings.find("map")
+        design = settings.find("gameDesign")
+        speed = 1.4*float(design.get("ropePhysicsSpeed","1"))
+        force = float(design.get("globalGravityY","784"))
+        gravity = force*(.016*speed)**2
+        damping = 1-1/(14*speed)
+        fixed = scale*precision*1024/3
+        g.assign(init,"game/gravity",round(-4*gravity*fixed))
+        g.assign(init,"game/buoyancy",round((.016*40-gravity*damping)*(1+damping)**2*fixed))
+        g.assign(init,"gravity fraction",round(gravity*fixed))
+        width,height = (int(dimensions.get(k)) for k in ("width","height"))
+        roundcontacts.bounds(g,init,scale,precision,width,height)
+        settling.level(g,index,init,parts,width,height,scale,precision,force,speed)
         counts = dict.fromkeys(slots,0)
         spikes = 0
         for entry,x,y in parts:
             kind = entry.tag
             if kind=="candy":
-                for axis,value in zip(axes,(x,y)):
-                    g.assign(init,axis,value*precision)
-                    g.assign(init,"last"+axis,value*precision)
+                dx,dy = float(entry.get("x"))-width/2,height/2-float(entry.get("y"))
+                for axis,value in zip(axes,(dx,dy)):
+                    fixed = round(value*scale*precision)
+                    g.assign(init,axis,fixed)
+                    g.assign(init,"last"+axis,fixed)
                 continue
             if kind.startswith("spike"):
                 slot = f"spike{spikes}"
@@ -214,11 +226,21 @@ class roundbuilder:
                 g.assign(reset,carry,0)
             self.calc(node,"last"+axis,axis)
             self.calc(node,axis,axis,1,"velocity")
-        self.calc(node,"y","y",1,"game/acceleration")
+        self.calc(node,"gravity fraction","gravity fraction",1,"game/acceleration")
+        self.calc(node,"gravity step","gravity fraction",factor=1024,divide=True)
+        self.calc(node,"y","y",1,"gravity step")
+        self.calc(node,"gravity whole","gravity step",factor=1024)
+        self.calc(node,"gravity fraction","gravity fraction",2,"gravity whole")
         for n in range(slots["grab"]):
             slot = f"grab{n}"
             self.g.compare(node,slot+"state",1,f"rope solve/{n}")
             solve = f"rope solve/{n}"
+            release = f"rope solve/release {n}"
+            g.assign("game/initialize",slot+"releasing",0)
+            g.assign(f"cut/release {n}",slot+"releasing",1)
+            g.compare(node,slot+"releasing",1,release)
+            g.spawn(release,solve)
+            g.assign(release,slot+"releasing",0)
             for axis in axes:
                 self.calc(solve,"d"+axis,axis,2,slot+axis+"fixed")
                 self.calc(solve,"s"+axis,"d"+axis,3,"d"+axis)
@@ -235,6 +257,16 @@ class roundbuilder:
                 self.calc(solve,"fix","d"+axis,3,"excess")
                 self.calc(solve,"fix","fix",4,"length")
                 self.calc(solve,axis,axis,2,"fix")
+        g.compare(node,"rope settling",1,"rope opening/advance")
+        g.trigger("rope opening/advance",1817,{80:g.item("rope settling tick"),77:1})
+        g.spawn("rope opening/advance","rope opening/step")
+        g.compare("rope opening/advance","rope settling released",1,"rope opening/detach")
+        g.assign("rope opening/detach","rope settling",0)
+        for n in range(slots["grab"]):
+            g.assign(f"cut/release {n}","rope settling released",1)
+            g.assign(f"contact/take grab{n}","rope settling",0)
+        for n in range(slots["bubble"]):
+            g.assign(f"contact/take bubble{n}","rope settling",0)
         ropes.followcandy(self,f"game/draw{segments}")
         for axis in axes:
             self.drawaxis(f"game/draw{segments}",axis,1)

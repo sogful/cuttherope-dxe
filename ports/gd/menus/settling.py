@@ -1,0 +1,89 @@
+import math
+from dataclasses import dataclass
+
+
+@dataclass
+class point:
+    x: float
+    y: float
+    weight: float
+    pinned: bool = False
+    previous: tuple | None = None
+
+    def advance(self, gravity):
+        px,py = self.previous or (self.x,self.y)
+        self.previous = self.x,self.y
+        self.x += self.x-px
+        self.y += self.y-py+gravity
+
+
+def relax(tail,head,rest):
+    dx,dy = head.x-tail.x,head.y-tail.y
+    if dx==0 and dy==0:
+        dx,dy = 1,1
+    distance = math.hypot(dx,dy)
+    share = (distance-rest)/(max(1,distance)*(tail.weight+head.weight))
+    tail.x += dx*share*head.weight
+    tail.y += dy*share*head.weight
+    if not head.pinned:
+        head.x -= dx*share*tail.weight
+        head.y -= dy*share*tail.weight
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def opening(parts,width,height,gravity,speed):
+    def coord(entry):
+        return (float(entry.get("x"))-width/2)*3,(float(entry.get("y"))-height/2)*3
+
+    candy = point(*coord(next(e for e,_,_ in parts if e.tag=="candy")),1)
+    candy.previous = candy.x,candy.y
+    ropes,tails = [],[]
+    for entry,_,_ in parts:
+        if entry.tag!="grab" or float(entry.get("radius",-1))>=0:
+            continue
+        x,y = coord(entry)
+        length = int(entry.get("length"))*3
+        links = int(length/105)+2
+        chain = [point(x,y,.02,True)]
+        for j in range(1,math.ceil(length/105)+1):
+            chain.append(point(x+(candy.x-x)*j/links,y+(candy.y-y)*j/links,.02))
+        ropes.append(chain)
+        tails.append((chain[-1],length%105 or 105))
+    if not ropes or height>480:
+        return
+    ticks = min(30,18+max(len(chain) for chain in ropes))
+    for frame in range(2*ticks):
+        for chain in ropes:
+            for part in chain[1:]:
+                part.advance(gravity*.016**2*speed)
+            for _ in range(30):
+                for j in range(1,len(chain)):
+                    relax(chain[j],chain[j-1],105)
+                for head,length in tails:
+                    relax(candy,head,length)
+        acceleration = gravity*(.016*speed)**2
+        candy.advance(acceleration)
+        if frame%2:
+            px,py = candy.previous
+            yield candy.x,candy.y,2*px-candy.x,2*py-candy.y+acceleration
+
+
+def level(g,index,init,parts,width,height,scale,precision,gravity,speed):
+    positions = list(opening(parts,width,height,gravity,speed))
+    g.assign(init,"rope settling",int(bool(positions)))
+    g.assign(init,"rope settling tick",0)
+    g.assign(init,"rope settling released",0)
+    if not positions:
+        return
+    stage = f"rope opening/room {index}"
+    g.compare("rope opening/step","game/layout",index,stage)
+    scale *= precision/3
+    for i,position in enumerate(positions,1):
+        moment = f"{stage}.{i}"
+        g.compare(stage,"rope settling tick",i,moment)
+        for name,value in zip(("x","y","lastx","lasty"),position):
+            g.assign(moment,name,round(value*scale*(-1 if name.endswith("y") else 1)))
+        if i==len(positions):
+            g.assign(moment,"rope settling",0)
