@@ -368,7 +368,8 @@ class demo:
             self.g.assign(action,"level",index)
             _,x,y,w,h,_ = row
             self.g.spawn(action,self.route(scene,"loading"))
-            self.button(scene,str(index),x,y,w,h,action,False,caption=False)
+            select = action if index==1 else f"levels/check tile {index:02}"
+            self.button(scene,str(index),x,y,w,h,select,False,caption=False)
             groups = ()
             offset = 0
             if index!=1:
@@ -381,7 +382,8 @@ class demo:
                 marked = f"level {index:02} cleared"
                 show = f"results/unlock tile {index:02}"
                 clear = f"reset/lock tile {index:02}"
-                self.g.compare(f"results/mark {index:02}",marked,0,show)
+                self.g.compare(select,marked,1,action)
+                self.g.compare(f"results/mark {index-1:02}",marked,0,show)
                 self.g.compare("reset/confirm",marked,1,clear)
                 for event,active in ((show,True),(clear,False)):
                     self.g.assign(event,marked,int(active))
@@ -638,6 +640,10 @@ class demo:
         self.drawresults()
         from .progress import buildsave
         buildsave(self)
+        for index in range(2,26):
+            previous = f"save/check prior score {index:02}"
+            self.g.compare("save/restore",f"save/cleared {index}",0,previous)
+            self.g.compare(previous,f"results/best score {index-1}",0,f"results/unlock tile {index:02}",1)
         self.route("loading","rainbow")
         from .shelf import parkcaptions, parkroundsprites
         parkroundsprites(self)
