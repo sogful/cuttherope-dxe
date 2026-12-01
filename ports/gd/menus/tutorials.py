@@ -128,7 +128,7 @@ def buildtutorials(builder):
                     marks.append("tutorial/gesture")
                 rank = ordinal[frame]
                 ordinal[frame] += 1
-                angle = float(node.get("angle",0))
+                angle = 10 if node.get("special")=="2" else float(node.get("angle",0))
                 key = frame,rank,angle
                 name = f"tutorial/level {index} sign {frame} {rank} {angle:g}"
                 if key not in positions:
@@ -183,6 +183,8 @@ def buildtutorials(builder):
 
 
 def drawgesture(builder):
+    from .presentation import unit
+
     g = builder.g
     group = "tutorial/gesture"
     clock = "tutorial/level 1 clock"
@@ -197,9 +199,11 @@ def drawgesture(builder):
             g.compare(clock,"tutorial/time",offset+tick,node)
             g.trigger(node,1007,{51:g.group(group),35:opacity,10:duration})
         last = 0
-        for tick in range(1,32):
-            phase = tick/31
-            value = round(440*(2/3)*phase*phase*(3-2*phase))
+        for tick in range(1,31):
+            distance = 230*(tick/15)**2 if tick<=15 else 440-210*((30-tick)/15)**2
+            value = round(distance*unit)
+            if value==last:
+                continue
             node = f"tutorial/hand move {offset+45+tick}"
             g.compare(clock,"tutorial/time",offset+45+tick,node)
             g.move(node,group,value-last,0)

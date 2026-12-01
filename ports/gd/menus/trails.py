@@ -1,40 +1,39 @@
-from .graph import number
+from . import roundlayers
 
 
-def particles():
-    fields = [0]*72
-    fields[0:5] = (1,.035,.10,0,1000)
-    fields[17],fields[29] = 5.2,1
-    for i in (21,23,25,27,33,35,37):
-        fields[i] = 1
-    return {145:"a".join(number(value) for value in fields),123:1,121:1,134:1}
-
-
-def burst(g,node,marker):
-    g.trigger(node,3608,{51:g.group("trail/white particle"),71:g.group(marker),554:1})
+def position(builder,node,group,axis,source,divisor):
+    g = builder.g
+    previous = group+" "+axis
+    builder.calc(node,"trail coordinate",source,factor=divisor,divide=True)
+    builder.calc(node,"trail delta","trail coordinate",2,previous)
+    builder.calc(node,previous,"trail coordinate")
+    move = group+" move "+axis
+    g.compare(node,"trail delta",0,move,1)
+    negative = move+" negative"
+    g.compare(node,"trail delta",0,negative,2)
+    g.move(negative,group,-1024 if axis=="x" else 0,-1024 if axis=="y" else 0)
+    g.trigger(negative,1817,{80:g.item("trail delta"),77:1024})
+    g.compare(negative,"trail delta",-1,move,1)
+    for bit in range(10):
+        builder.calc(move,"trail half","trail delta",factor=.5,rounding=2)
+        builder.calc(move,"trail even","trail half",factor=2)
+        builder.calc(move,"trail bit","trail delta",2,"trail even")
+        step = move+f" {bit}"
+        g.compare(move,"trail bit",1,step)
+        g.move(step,group,1<<bit if axis=="x" else 0,1<<bit if axis=="y" else 0)
+        builder.calc(move,"trail delta","trail half")
 
 
 #//////////////////////////////////////////////////////////////////////#
 
 
 def buildtrail(builder):
-    from . import roundlayers
-
     g,demo = builder.g,builder.demo
     view = demo.viewgroup("rainbow")
-    y = 206+demo.park["rainbow"]
-    group = g.group("trail/white particle")
-    g.object(2065,284,y,{**particles(),57:f"{view}.{group}",24:roundlayers.cuttrail,25:100})
-    for sample in range(1,17):
-        marker = f"trail/point {sample}"
-        groups = (view,g.group(marker),g.group("trail/origin"),
-                  *(g.group(f"trail/step {bit}") for bit in range(5) if sample & (1<<bit)))
-        g.rect(284,y,.2,.2,g.tint("ffffff",0),groups,4)
-        gate = "trail/draw" if sample==16 else "trail/medium" if sample%4==0 else "trail/long"
-        burst(g,gate,marker)
-
-    for event in ("game/release","game/pop bubble","game/pause request","game/restart request","game/prepare",
-                  "game/fed commit","game/lost commit","rainbow/open pause","rainbow/open loading"):
+    white = g.tint("ffffff")
+    steps = 32
+    for event in ("game/release","game/pop bubble","game/prepare","game/fed commit",
+                  "game/lost commit","rainbow/open pause","rainbow/open loading"):
         g.assign(event,"trail armed",0)
     g.compare("game/sample","trail armed",1,"trail/check scene")
     g.compare("trail/check scene","scene",8,"trail/check round")
@@ -45,11 +44,28 @@ def buildtrail(builder):
     builder.calc("trail/sample","trail distance","trail lengthx",1,"trail lengthy")
     g.compare("trail/sample","trail distance",1,"trail/place",1)
     builder.calc("trail/place","trail screen y","previousy",1,"viewport/offset")
-    for axis in ("x","y"):
-        source = "trail screen y" if axis=="y" else "previousx"
-        builder.position("trail/place","trail/origin",axis,source,1)
-        for bit in range(5):
-            builder.position("trail/place",f"trail/step {bit}",axis,"trail span"+axis,(1<<bit)/16)
-    g.compare("trail/place","trail distance",0,"trail/draw",1)
-    g.compare("trail/place","trail distance",5,"trail/medium",1)
-    g.compare("trail/place","trail distance",19,"trail/long",1)
+    builder.calc("trail/place","trail current","trail next")
+    for bank in range(3):
+        stroke = f"trail/stroke {bank}"
+        draw = f"trail/draw {bank}"
+        g.compare("trail/place","trail current",bank,draw)
+        g.assign(draw,"trail next",(bank+1)%3)
+        for axis in ("x","y"):
+            source = "trail screen y" if axis=="y" else "previousx"
+            position(builder,draw,stroke+" origin",axis,source,1)
+            for bit in range(6):
+                position(builder,draw,stroke+f" offset {bit}",axis,"trail span"+axis,steps>>bit)
+        for sample in range(steps+1):
+            groups = [view,g.group(stroke),g.group(stroke+" origin")]
+            groups.extend(g.group(stroke+f" offset {bit}") for bit in range(6) if sample & (1<<bit))
+            width = .8 if sample==steps else 2.8+2.7*sample/steps
+            g.object(497,284,206+demo.park["rainbow"],{
+                21:white,22:white,24:roundlayers.cuttrail,25:100,57:".".join(map(str,groups)),
+                64:1,67:1,96:1,121:1,128:width/50,129:width/50,134:1,
+            })
+        for event in ("boot/start","game/initialize","rainbow/open pause","rainbow/open loading"):
+            g.trigger(event,1007,{51:g.group(stroke),35:0,10:0})
+        g.trigger(draw,1007,{51:g.group(stroke),35:1,10:0})
+        fade = f"trail/fade {bank}"
+        g.spawn(draw,fade,2/30)
+        g.trigger(fade,1007,{51:g.group(stroke),35:0,10:1/30})

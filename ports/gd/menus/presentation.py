@@ -49,18 +49,18 @@ def quad(builder,name,index,groups,z,x=center[0],y=center[1],scale=unit,angle=0,
 #//////////////////////////////////////////////////////////////////////#
 
 
-def cycle(builder,name,frames,draw):
+def cycle(builder,name,frames,draw,clock="animation/advance"):
     g = builder.g
     step = f"animation/{name}"
-    g.compare("animation/advance",step,len(frames)-1,step+" wrap")
+    g.compare(clock,step,len(frames)-1,step+" wrap")
     g.assign(step+" wrap",step,-1)
-    g.trigger("animation/advance",1817,{80:g.item(step),77:1})
+    g.trigger(clock,1817,{80:g.item(step),77:1})
     for i,frame in enumerate(frames):
         group = f"{step} image {i}"
         draw(frame,group)
         g.toggle("game/initialize",group,i==0)
         event = f"{step} step {i}"
-        g.compare("animation/advance",step,i,event)
+        g.compare(clock,step,i,event)
         g.toggle(event,f"{step} image {(i-1)%len(frames)}",False)
         g.toggle(event,group,True)
     g.assign("game/initialize",step,0)
@@ -73,18 +73,44 @@ def characters(builder):
     quad(builder,"char_supports",0,("game/target",),roundlayers.support)
     cycle(builder,"idle",(0,2,4,6,8,10,12,14,16,18),
           lambda frame,group:target(frame,"idle",group))
-    cycle(builder,"mouth",(32,34,36,38,40),lambda frame,group:target(frame,"open",group))
     g = builder.g
-    frames = (28,29,30,31,30,29,28)
-    for frame in sorted(set(frames)):
+    g.trigger("animation/open step",1817,{80:g.item("animation/open frame"),77:1})
+    for i,frame in enumerate(range(19,28,2)):
+        group = f"animation/open image {i}"
+        target(frame,"open",group)
+        g.toggle("game/open mouth now",group,i==0)
+        if i:
+            change = f"animation/open step {i}"
+            g.compare("animation/open step","animation/open frame",i,change)
+            g.toggle(change,f"animation/open image {i-1}",False)
+            g.toggle(change,group,True)
+    g.assign("game/open mouth now","animation/open frame",0)
+    g.compare("animation/advance","game/mouth",1,"animation/opening")
+    g.compare("animation/opening","animation/open frame",4,"animation/open step",2)
+    cycle(builder,"mouth",range(32,41),lambda frame,group:target(frame,"chewing",group),"animation/mouth advance")
+    g.toggle("game/initialize","game/pose chewing",False)
+    frames = range(28,32)
+    for frame in frames:
         group = f"animation/chew image {frame}"
         target(frame,"bite",group)
         g.toggle("game/initialize",group,frame==28)
+    g.assign("game/fed commit","animation/winning",1)
+    g.assign("game/fed commit","animation/bite frame",0)
+    g.assign("game/initialize","animation/winning",0)
+    g.compare("animation/in game","animation/winning",1,"animation/eat")
+    g.trigger("animation/eat",1817,{80:g.item("animation/bite frame"),77:1})
     for i,(previous,current) in enumerate(zip(frames,frames[1:]),1):
-        change = f"animation/chew {i}"
-        g.spawn("game/fed commit",change,i*.08)
+        change = f"animation/bite {i}"
+        g.compare("animation/eat","animation/bite frame",i,change)
         g.toggle(change,f"animation/chew image {previous}",False)
         g.toggle(change,f"animation/chew image {current}",True)
+    g.compare("animation/eat","animation/bite frame",4,"animation/chewing loop")
+    g.toggle("animation/chewing loop","game/pose bite",False)
+    g.toggle("animation/chewing loop","game/pose chewing",True)
+    g.assign("animation/chewing loop","animation/mouth",-1)
+    for index in range(9):
+        g.toggle("animation/chewing loop",f"animation/mouth image {index}",False)
+    g.compare("animation/eat","animation/bite frame",3,"animation/mouth advance",1)
 
 
 def stars(builder):
@@ -111,7 +137,7 @@ def hudstar(builder,n,x,y):
     g.assign("game/initialize",item,-1)
     g.compare(f"game/show star {n}",item,-1,flip)
     g.assign(flip,item,0)
-    g.compare("animation/advance",item,-1,item+" playing",1)
+    g.compare("animation/hud advance",item,-1,item+" playing",1)
     g.compare(item+" playing",item,5,item+" step",2)
     g.trigger(item+" step",1817,{80:g.item(item),77:1})
     for i,frame in enumerate((1,3,5,7,9,11)):
@@ -176,10 +202,15 @@ def build(builder,slots,segments,readmap):
 
     g = builder.g
     backdrop(builder)
-    g.spawn("boot/start","animation/clock",.1)
-    g.spawn("animation/clock","animation/clock",.1)
+    g.spawn("boot/start","animation/clock",.05)
+    g.spawn("animation/clock","animation/clock",.05)
     g.compare("animation/clock","scene",8,"animation/in game")
-    g.compare("animation/in game","game/active",1,"animation/advance")
+    g.trigger("animation/in game",1817,{80:g.item("animation/phase"),77:1})
+    g.compare("animation/in game","animation/phase",2,"animation/decimated")
+    g.assign("animation/decimated","animation/phase",0)
+    g.compare("animation/decimated","game/active",1,"animation/advance")
+    g.spawn("animation/advance","animation/hud advance")
+    g.compare("animation/decimated","animation/winning",1,"animation/hud advance")
     characters(builder)
     stars(builder)
     mass = f"game/draw{segments}"
