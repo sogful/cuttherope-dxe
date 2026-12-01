@@ -391,7 +391,10 @@ class probe : public CCObject
                     level->m_levelString = encoded;
                     level->m_platformerSave.clear();
                 }
-                level->m_enablePlatformerSave = level->m_levelName == "Checkpoint test";
+                std::ifstream options(folder / (level->m_levelName + ".save"));
+                char enabled;
+                if (options.get(enabled))
+                    level->m_enablePlatformerSave = enabled == '1';
                 out << "updated " << level->m_levelName;
                 break;
             }

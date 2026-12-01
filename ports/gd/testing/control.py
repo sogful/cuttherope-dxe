@@ -57,6 +57,9 @@ def send(command):
             encoded = fields["k4"].encode("ascii")
             gzip.decompress(base64.urlsafe_b64decode(encoded + b"==="))
             (probe / (name + ".k4")).write_bytes(encoded)
+            flags = dict(zip((key.text for key in dictionary[::2]),dictionary[1::2]))
+            enabled = "k129" in flags and flags["k129"].tag=="t"
+            (probe / (name + ".save")).write_text("1" if enabled else "0",encoding="ascii")
             command = "update " + name
         clear_deadline = time.monotonic() + 3
         while True:
