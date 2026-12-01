@@ -163,6 +163,8 @@ class handler(BaseHTTPRequestHandler):
             if not 0 < length <= 8192:
                 return self.reply(413, {"error": "Invalid request size"})
             payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload,dict) or payload.get("id") not in records.ids:
+                raise ValueError("Unknown frame")
             if route == "/api/variations":
                 result = service.generate(payload)
             elif route == "/api/export":
