@@ -8,6 +8,7 @@ scene = "rainbow"
 center = (284, 206)
 precision = 16
 segments = 8
+unloadticks = 4
 slots = {"grab": 7, "star": 3, "bubble": 3}
 axes = ("x", "y")
 
@@ -121,11 +122,14 @@ class roundbuilder:
                 g.assign(init,slot+"state",1 if attach<0 else 2)
                 g.assign(clear,slot+"state",0)
                 g.assign(init,slot+"radius",max(precision,round((length+35)*scale*precision)))
+                spring,damping = settling.axialresponse(math.ceil(length*3/settling.restlength)+1)
+                g.assign(init,slot+"spring",round(spring*1024))
+                g.assign(init,slot+"rate",round((damping-spring)*1024))
                 g.assign(init,slot+"capture",max(1,round(((max(attach,0)+14)*scale)**2)))
                 g.toggle(init,f"game/rope{n}",attach<0)
                 g.toggle(clear,f"game/rope{n}",False)
-                for axis,value in zip(axes,(x,y)):
-                    g.assign(init,slot+axis+"fixed",value*precision)
+                for axis,value in zip(axes,(float(entry.get("x"))-width/2,height/2-float(entry.get("y")))):
+                    g.assign(init,slot+axis+"fixed",round(value*scale*precision))
                 ropes.place(g,init,clear,n,x,y)
             elif kind in ("bubble","star"):
                 g.assign(init,slot+"active",1)
@@ -238,6 +242,7 @@ class roundbuilder:
             solve = f"rope solve/{n}"
             release = f"rope solve/release {n}"
             g.assign("game/initialize",slot+"releasing",0)
+            g.assign("game/initialize",slot+"taut ticks",0)
             g.assign(f"cut/release {n}",slot+"releasing",1)
             g.compare(node,slot+"releasing",1,release)
             g.spawn(release,solve)
@@ -252,8 +257,26 @@ class roundbuilder:
                 self.calc(solve,"length","length",1,"ratio",.5)
             self.calc(solve,"excess","length",2,slot+"radius")
             ropes.bow(self,n,solve)
-            self.calc(solve,"magnitude","excess",absolute=True)
-            self.calc(solve,"excess","excess",1,"magnitude",.5)
+            for axis in axes:
+                self.calc(solve,"velocity",axis,2,"last"+axis)
+                self.calc(solve,"radial "+axis,"d"+axis,3,"velocity")
+            self.calc(solve,"radial speed","radial x",1,"radial y")
+            self.calc(solve,"radial speed","radial speed",4,"length")
+            self.calc(solve,"spring force","excess",3,slot+"spring")
+            self.calc(solve,"rope damping","radial speed",3,slot+"rate")
+            self.calc(solve,"tension","spring force",1,"rope damping",factor=1024,divide=True)
+            taut,slack,fold = (f"rope solve/{phase} {n}" for phase in ("taut","slack","fold"))
+            g.compare(solve,"excess",0,taut,1)
+            g.assign(taut,slot+"taut ticks",unloadticks)
+            g.compare(solve,"excess",1,slack,2)
+            g.compare(slack,slot+"taut ticks",0,fold,1)
+            g.trigger(fold,1817,{80:g.item(slot+"taut ticks"),77:-1})
+            self.calc(solve,"magnitude","tension",absolute=True)
+            self.calc(solve,"excess","tension",1,"magnitude",.5)
+            inward,unload = f"rope solve/inward {n}",f"rope solve/unload {n}"
+            g.compare(solve,"radial speed",0,inward,2)
+            g.compare(inward,slot+"taut ticks",0,unload,1)
+            self.calc(unload,"excess","tension",3,slot+"taut ticks",factor=1/unloadticks)
             for axis in axes:
                 self.calc(solve,"fix","d"+axis,3,"excess")
                 self.calc(solve,"fix","fix",4,"length")

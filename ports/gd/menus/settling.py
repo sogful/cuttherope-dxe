@@ -1,5 +1,13 @@
 import math
 from dataclasses import dataclass
+from functools import cache
+
+import numpy as np
+
+
+ropeweight = .02
+relaxations = 30
+restlength = 105
 
 
 @dataclass
@@ -33,6 +41,31 @@ def relax(tail,head,rest):
 #//////////////////////////////////////////////////////////////////////#
 
 
+@cache
+def axialresponse(links):
+    # linearize the source constraint passes along a taut rope, including the external candy update.
+    state = np.eye(2*links)
+    position,previous = state[:links],state[links:]
+    old = position[:-1].copy()
+    position[:-1] = 2*position[:-1]-previous[:-1]
+    previous[:-1] = old
+    for _ in range(relaxations):
+        for i in range(links):
+            share = .5 if i+1<links else ropeweight/(1+ropeweight)
+            error = position[i]-position[i-1] if i else position[i].copy()
+            position[i] -= share*error
+            if i:
+                position[i-1] += (1-share)*error
+    old = position[-1].copy()
+    position[-1] = 2*position[-1]-previous[-1]
+    previous[-1] = old
+    # two DX updates per GD tick. retain the slowest-decaying stretch mode of this chain.
+    mode = max((v for v in np.linalg.eigvals(state) if v.imag>0),key=abs)**2
+    retention = abs(mode)**2
+    spring = 1-2*mode.real+retention
+    return spring,1-retention
+
+
 def opening(parts,width,height,gravity,speed):
     def coord(entry):
         return (float(entry.get("x"))-width/2)*3,(float(entry.get("y"))-height/2)*3
@@ -45,12 +78,12 @@ def opening(parts,width,height,gravity,speed):
             continue
         x,y = coord(entry)
         length = int(entry.get("length"))*3
-        links = int(length/105)+2
-        chain = [point(x,y,.02,True)]
-        for j in range(1,math.ceil(length/105)+1):
-            chain.append(point(x+(candy.x-x)*j/links,y+(candy.y-y)*j/links,.02))
+        links = int(length/restlength)+2
+        chain = [point(x,y,ropeweight,True)]
+        for j in range(1,math.ceil(length/restlength)+1):
+            chain.append(point(x+(candy.x-x)*j/links,y+(candy.y-y)*j/links,ropeweight))
         ropes.append(chain)
-        tails.append((chain[-1],length%105 or 105))
+        tails.append((chain[-1],length%restlength or restlength))
     if not ropes or height>480:
         return
     ticks = min(30,18+max(len(chain) for chain in ropes))
@@ -58,9 +91,9 @@ def opening(parts,width,height,gravity,speed):
         for chain in ropes:
             for part in chain[1:]:
                 part.advance(gravity*.016**2*speed)
-            for _ in range(30):
+            for _ in range(relaxations):
                 for j in range(1,len(chain)):
-                    relax(chain[j],chain[j-1],105)
+                    relax(chain[j],chain[j-1],restlength)
                 for head,length in tails:
                     relax(candy,head,length)
         acceleration = gravity*(.016*speed)**2
