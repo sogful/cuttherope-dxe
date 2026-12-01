@@ -23,6 +23,7 @@ from export import pairs, unpack
 from animation import decompose, playbackstation
 from build import number
 from layout import scale
+from rectangles import join
 import detailfit
 import spikefit
 import tracing
@@ -128,7 +129,7 @@ class traceplan:
                     snapshot = self.cache[key]
                     self.cache.move_to_end(key)
                 else:
-                    rows = self.module.trace(self.source, preset, limit)
+                    rows = join(self.module.trace(self.source, preset, limit))
                     if self.x or self.y:
                         rows = [[r[0], r[1]+self.x, r[2]+self.y, *r[3:]] for r in rows]
                     snapshot = zlib.compress(encoded({self.group: rows}), 1) if 0 < len(rows) <= limit else b""
@@ -193,9 +194,7 @@ def worldrow(template, row, left, top, factor):
     return ",".join(value for pair in obj.items() for value in pair)
 
 
-def replacelevel(old, frame, station, variant):
-    doc, data, header, rows, groups = parselevel(old)
-    order = list(groups)
+def layerchanges(frame, station, variant, rows, groups, order):
     factor = scale(frame["name"], frame["index"])
     replacements = {}
     for layer, updated in variant.items():
@@ -216,11 +215,21 @@ def replacelevel(old, frame, station, variant):
             replacements[indexes[0]] = [worldrow(anchor, row, left, top, factor) for row in updated]
             for index in indexes[1:]:
                 replacements[index] = []
+    return replacements
+
+
+def finishlevel(doc, data, header, rows, replacements):
     output = [header]
     for i, row in enumerate(rows):
         output.extend(replacements.get(i, (row,)))
     data.text = pack((";".join(output)+";").encode(), compression=3).decode()
     return pack(xml.tostring(doc, encoding="utf-8", xml_declaration=True), compression=1), len(output)-1, doc.find("dict")
+
+
+def replacelevel(old, frame, station, variant):
+    doc, data, header, rows, groups = parselevel(old)
+    changes = layerchanges(frame,station,variant,rows,groups,list(groups))
+    return finishlevel(doc,data,header,rows,changes)
 
 
 def install(level):
@@ -303,7 +312,14 @@ class variations:
         limit = max(256, 2*original, round(2*math.sqrt(frame["visiblepixels"])))
         results = []
         snapshots = prior[2].copy() if prior else {}
-        for _, label, layers, snapshot in candidates(self.root, frame, group, count, limit, random.Random(seed),
+        if not prior:
+            from finishes import proposals
+            for label,parts in proposals(frame["id"],station[str(group)]):
+                choice = str(len(snapshots)+1)
+                layers = {str(group):parts}
+                snapshots[choice] = zlib.compress(encoded(layers),1)
+                results.append({"id":choice,"label":label,"objects":fixed+len(parts),"layers":layers,"prepared":True})
+        for _, label, layers, snapshot in candidates(self.root, frame, group, count-len(results), limit, random.Random(seed),
                                                       snapshots.values()):
             choice = str(len(snapshots)+1)
             objects = fixed + len(layers[str(group)])

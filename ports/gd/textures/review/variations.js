@@ -134,7 +134,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
         const text = document.createElement("span")
         text.textContent = entry.objects.toLocaleString() + " objects"
         const heading = document.createElement("strong")
-        heading.textContent = index === 0 ? "Closest match" : name
+        heading.textContent = entry.prepared ? entry.label : index === 0 ? "Closest match" : name
         entry.name = name
         tile.title = name + " · " + entry.label
         tile.append(entry.canvas,heading,text)
