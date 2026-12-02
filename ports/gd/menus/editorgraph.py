@@ -9,7 +9,7 @@ categories = {
     "results": ("results",),
     "transitions": ("switch","doors","loading","transition","shadow","splash","intro"),
     "captions": ("captions","caption positions","caption shelf","locale"),
-    "system": ("boot","input","camera","viewport","shelf","audio"),
+    "system": ("boot","input","camera","viewport","shelf","audio","music"),
 }
 titles = {"rope":"rope movement","cut":"cut detection","rope solve":"rope constraints","draw x":"horizontal movement",
           "draw y":"vertical movement","level data":"room setup","about":"credits","game":"round simulation"}

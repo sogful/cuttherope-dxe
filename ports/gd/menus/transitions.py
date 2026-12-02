@@ -135,7 +135,7 @@ def choreograph(demo):
                 for kind,fields in g.pending[core]:
                     if kind==1268 and fields.get(51)==show:
                         fields[63] = .035
-        elif source=="home" and target=="quit":
+        elif target=="quit":
             pivot = "art/popup pivot"
             art = "art/popup content"
             g.assign(node,"menu transition",1)
@@ -147,7 +147,7 @@ def choreograph(demo):
             scale(after(node,.33,"settle"),art,pivot,9/11,9/11,.1)
             scale(after(node,.43,"rest"),art,pivot,10/9,10/9,.2)
             g.assign(after(node,.64,"ready"),"menu transition",0)
-        elif source=="quit" and target=="home":
+        elif source=="quit":
             core = switch(node,.34)
             scale(node,"art/popup content","art/popup pivot",.05,.05,.3)
             hidden = after(node,.305,"hide paper")

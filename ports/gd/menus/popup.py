@@ -94,12 +94,15 @@ def drawpopup(demo):
         if code=="en":
             lines = ["Are you sure you want","to quit?"]
         hidden = demo.langpark[code] if code!="en" else 0
-        groups = f"{demo.viewgroup(scene)}.{g.group('locale/'+code)}"
+        groups = f"{demo.viewgroup(scene)}.{g.group('locale/'+code)}.{g.group('art/quit question')}"
         for i,line in enumerate(lines):
             y=245.4+(len(lines)-1)*12.3-i*24.6
             for row in demo.textrows(line,286.2,y+demo.park[scene]+hidden,17.3,g.tint("ffffff"),155,code,g.tint("000000")):
                 g.objects.append({**row,57:groups,24:9,121:1,134:1})
-    for label,y,action in (("yes",178.8,"quit/end level"),("no",139.6,demo.route(scene,"home"))):
+    lines = ("These sound effects","aren't great. Are you sure","you want to enable them?")
+    for i,line in enumerate(lines):
+        demo.label(scene,line,286.2,268-i*20,13.5,153,False,("art/sound question",))
+    for label,y,action in (("yes",178.8,"quit/yes"),("no",139.6,"quit/no")):
         demo.button(scene,label,286.2,y,164.9,39,action,caption=False,art="menu_buttons#0")
         demo.label(scene,label,286.2,y-.65,17.5,150)
 

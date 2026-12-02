@@ -81,7 +81,8 @@ class demo:
 
     def shade(self,scene,opacity,color="201913"):
         center = camera_bottom+camera_height/2
-        self.g.rect(camera_width/2,center+self.park[scene],camera_width,camera_height,
+        extent = 1.3 if scene=="quit" else 1
+        self.g.rect(camera_width/2,center+self.park[scene],camera_width*extent,camera_height*extent,
                     self.g.tint(color,opacity),(self.viewgroup(scene),),9 if scene=="quit" else 1,-1000)
 
     def label(self,scene,text,x,y,size=11,width=220,locale=True,extra=(),color=cream,prefix="",suffix="",formatvalue=None,render=None,codes=None,literal=False):
@@ -232,8 +233,8 @@ class demo:
             assert self.g.routes[node]==(source,target)
             return node
         self.g.routes[node] = (source,target)
-        retain = (source,target) in (("home","quit"),("rainbow","pause"))
-        resume = (source,target) in (("quit","home"),("pause","rainbow"))
+        retain = target=="quit" or (source,target)==("rainbow","pause")
+        resume = source=="quit" or (source,target)==("pause","rainbow")
         if not retain:
             self.g.move(node,"art/"+source,0,self.park[source])
             self.g.toggle(node,"art/"+source,False)
@@ -252,6 +253,8 @@ class demo:
             self.g.trigger(node,2067,{51:self.g.group("art/logo ink"),71:axis,
                                       150:.4,151:.4,153:int(not entering),154:int(not entering),10:0})
             self.g.move(node,"art/logo",-2 if entering else 2,22 if entering else -22)
+        if source=="quit" or target=="quit":
+            return node
         for layer,scenes in shared_art.items():
             was_visible = source in scenes
             visible = target in scenes
@@ -338,13 +341,25 @@ class demo:
         languages = {self.g.group("locale/"+code) for code in self.locales}
         for row in self.g.objects[start:]:
             localized = not languages.isdisjoint(map(int,str(row[57]).split(".")))
-            if localized:
+            warning = str(self.g.group("art/sound question")) in str(row[57]).split(".")
+            if localized or warning:
                 row[24] = 11
-            row[57] = f"{row[57]}.{labels if localized else content}"
-        self.g.trigger("home/open quit",1007,{51:labels,35:0,10:0})
-        self.g.spawn("home/open quit","quit/reveal text",.21)
+            row[57] = f"{row[57]}.{labels if localized or warning else content}"
+        for mode,source in enumerate(("home","settings")):
+            enter = self.route(source,scene)
+            close = self.route(scene,source)
+            self.g.assign(enter,"popup mode",mode)
+            for index,question in enumerate(("quit","sound")):
+                self.g.trigger(enter,1007,{51:self.g.group(f"art/{question} question"),35:int(mode==index),10:0})
+            self.g.trigger(enter,1007,{51:labels,35:0,10:0})
+            self.g.spawn(enter,"quit/reveal text",.21)
+            self.g.compare("quit/no","popup mode",mode,close)
+            self.g.trigger(close,1007,{51:labels,35:0,10:.10})
         self.g.trigger("quit/reveal text",1007,{51:labels,35:1,10:.10})
-        self.g.trigger("quit/open home",1007,{51:labels,35:0,10:.10})
+        self.g.compare("quit/yes","popup mode",0,"quit/end level")
+        self.g.compare("quit/yes","popup mode",1,"settings/confirm sound")
+        self.g.spawn("settings/confirm sound","settings/sound 1")
+        self.g.spawn("settings/confirm sound","quit/open settings")
         self.g.trigger("quit/end level",3600,{})
 
     def drawbox(self):
@@ -403,7 +418,8 @@ class demo:
         off = f"art/{key} off"
         for mode in (0,1):
             update = f"settings/{key} {mode}"
-            self.g.compare(f"settings/{key}",key,1-mode,update)
+            target = self.route("settings","quit") if key=="sound" and mode else update
+            self.g.compare(f"settings/{key}",key,1-mode,target)
             apply = update+" apply"
             self.g.spawn(update,apply,.01)
             self.g.assign(apply,key,mode)
@@ -670,6 +686,8 @@ class demo:
         localizescenes(self)
         from .sound import buildsound
         buildsound(self)
+        from .music import buildmusic
+        buildmusic(self)
         self.g.labels(lambda event:event.split("/")[0])
         gateboot(self.g,starter)
         return self.g

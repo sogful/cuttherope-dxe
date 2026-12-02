@@ -15,12 +15,12 @@ def buildsave(demo):
             g.compare(restore,cleared,1,show)
             g.assign("reset/confirm",cleared,0)
 
-    g.compare(restore,"save/has data",0,"settings/sound 1 apply")
-    g.compare(restore,"save/has data",1,"save/restore sound")
+    g.compare(restore,"save/has data",0,"settings/music 1 apply")
+    g.compare(restore,"save/has data",1,"save/restore music")
     for setting in ("music","sound","cut"):
-        stored = "save/"+setting
+        stored = "save/confirmed sound" if setting=="sound" else "save/"+setting
         persistent.append(stored)
-        source = "save/restore sound" if setting=="sound" else restore
+        source = "save/restore music" if setting=="music" else restore
         g.compare(source,stored,1,f"settings/{setting} 1 apply")
         for value in (0,1):
             apply = f"settings/{setting} {value} apply"

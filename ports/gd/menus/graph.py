@@ -30,6 +30,10 @@ def export(output, name, objects, colors, font=None):
     raw += ";".join(map(serialize,objects))+";"
     doc = xml.Element("plist",version="1.0",gjver="2.0")
     dictionary = xml.SubElement(doc,"dict")
+    songs = sorted({int(obj[392]) for obj in objects if obj[1]==1934 and obj.get(392)})
+    if songs:
+        xml.SubElement(dictionary,"k").text = "k104"
+        xml.SubElement(dictionary,"s").text = ",".join(map(str,songs))
     sounds = sorted({int(obj[392]) for obj in objects if obj[1]==3602 and 392 in obj})
     if sounds:
         xml.SubElement(dictionary,"k").text = "k105"
