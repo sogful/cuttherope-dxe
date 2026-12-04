@@ -22,7 +22,7 @@ def serialize(fields):
     return ",".join(number(part) for pair in fields.items() for part in pair)
 
 
-def export(output, name, objects, colors, font=None):
+def export(output, name, objects, colors, font=None, description=None):
     channels = [f"1_{r}_2_{g}_3_{b}_4_-1_5_0_6_{key}_7_{number(alpha)}_8_1"
                 for key,(r,g,b,alpha) in sorted(colors.items())]
     header = {"kA2":0,"kA6":13,"kA22":1,"kS38":"|".join(channels)+"|"}
@@ -45,6 +45,9 @@ def export(output, name, objects, colors, font=None):
     if any(obj[1]==2063 for obj in objects):
         xml.SubElement(dictionary,"k").text = "k129"
         xml.SubElement(dictionary,"t")
+    if description is not None:
+        xml.SubElement(dictionary,"k").text = "k3"
+        xml.SubElement(dictionary,"s").text = encode(description)
     for key,kind,value in [
         ("kCEK","i",4),("k2","s",name),("k4","s",pack(raw.encode())),("k13","t",None),
         ("k16","i",1),("k17","i",22),("k21","i",2),("k50","i",51)

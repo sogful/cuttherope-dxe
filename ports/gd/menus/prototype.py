@@ -707,10 +707,9 @@ if __name__=="__main__":
     parser.add_argument("--name",help="level name shown in the local level list")
     args = parser.parse_args()
     compiled=demo(args.data,args.english_test,args.font6).build()
-    title = "Cardboard menus" if args.font6 else "Cardboard DX font"
-    if args.fixture:
-        title = "Swipe test"
-    export(args.output,args.name or title,compiled.objects,compiled.colors,font=5 if args.font6 else None)
+    title = "Swipe test" if args.fixture else "Cut the Rope DX"
+    export(args.output,args.name or title,compiled.objects,compiled.colors,
+           font=5 if args.font6 else None,description=None if args.fixture else "meow")
     if args.font6 and not args.english_test and not args.fixture and args.data == defaultdata:
         from ..textures.review.costs import publish
         publish(compiled)
