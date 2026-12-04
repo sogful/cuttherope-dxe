@@ -23,14 +23,14 @@ def build(output,report,data=defaultdata,width=1280):
     entries = {k.text:v.text for k,v in zip(document[::2],document[1::2])}
     raw = gzip.decompress(base64.urlsafe_b64decode(entries["k4"]))
     assert raw.count(b";")==len(graph.objects)+1
-    assert len(graph.groups)<=9999
+    assert graph.groupcount<=9999
     with pending.open("rb+") as file:
         os.fsync(file.fileno())
     os.replace(pending,output)
     rows = game.variantfilter.report
-    report.write_text(json.dumps(dict(objects=len(graph.objects),groups=len(graph.groups),width=width,
+    report.write_text(json.dumps(dict(objects=len(graph.objects),groups=graph.groupcount,width=width,
                                       saved=sum(r["before"]-r["after"] for r in rows),sprites=rows),indent=2))
-    print(len(graph.objects),len(graph.groups),output,flush=True)
+    print(len(graph.objects),graph.groupcount,output,flush=True)
 
 
 if __name__=="__main__":

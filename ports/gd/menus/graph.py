@@ -1,5 +1,6 @@
 import base64
 import gzip
+import re
 from pathlib import Path
 import xml.etree.ElementTree as xml
 
@@ -67,6 +68,10 @@ class graph:
     def __init__(self):
         self.objects = []
         self.groups = {}
+        self.groupcount = 0
+        self.roomslots = {}
+        self.sharedslots = []
+        self.roomgates = {}
         self.items = {}
         self.routes = {}
         self.edges = []
@@ -77,11 +82,26 @@ class graph:
 
     def group(self,name):
         if name not in self.groups:
-            value = len(self.groups)+1
-            if value>9999:
-                raise ValueError("too many editor groups")
+            match = re.fullmatch(r"(?:rope opening/room |movement/)(\d+)(?:[. ].*)?",name)
+            if match:
+                room = int(match[1])
+                gate = self.group(f"level data/enabled {room}")
+                self.roomgates[name] = gate
+                slot = self.roomslots.get(room,0)
+                self.roomslots[room] = slot+1
+                if slot==len(self.sharedslots):
+                    self.sharedslots.append(self.allocate())
+                value = self.sharedslots[slot]
+            else:
+                value = self.allocate()
             self.groups[name] = value
         return self.groups[name]
+
+    def allocate(self):
+        self.groupcount += 1
+        if self.groupcount>9999:
+            raise ValueError("too many editor groups")
+        return self.groupcount
 
     def item(self,name):
         return self.items.setdefault(name,len(self.items)+1)
@@ -136,5 +156,13 @@ class graph:
         self.edge(node,visual,901,{28:x,29:y,10:duration},"move")
 
     def labels(self,section):
+        for room in self.roomslots:
+            gate = f"level data/enabled {room}"
+            self.toggle("boot/start",gate,False)
+            self.toggle(f"level data/load {room}",gate,True)
+            self.toggle(f"level data/clear {room}",gate,False)
+        for name,gate in self.roomgates.items():
+            for _,fields in self.pending.get(name,()):
+                fields[57] = f"{fields.get(57,self.groups[name])}.{gate}"
         from .editorgraph import draw
         draw(self,section)
