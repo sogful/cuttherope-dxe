@@ -222,14 +222,20 @@ def parktranslations(demo):
         if page in pages:
             graph.spawn(f"level data/load {num}","captions/show "+page)
             graph.compare("shelf/return","game/layout",num,"captions/hide "+page)
+    gates = {}
+    for code in demo.locales:
+        gate = "captions/enabled "+code
+        gates[code] = graph.group(gate)
+        graph.toggle("boot/start",gate,code=="en")
+        graph.toggle("language/show "+code,gate,True)
+        graph.toggle("language/hide "+code,gate,False)
     for (page,code),(group,dx,dy) in banks.items():
         for action,sign in (("show",-1),("hide",1)):
             node = f"captions/{action} {page}"
+            fields = {51:group,28:sign*dx,29:sign*dy,10:0}
             if code is not None:
-                selected = node+" "+code
-                graph.compare(node,"language",demo.locales.index(code),selected)
-                node = selected
-            graph.trigger(node,901,{51:group,28:sign*dx,29:sign*dy,10:0})
+                fields[57] = f"{graph.group(node)}.{gates[code]}"
+            graph.trigger(node,901,fields)
 
 
 #//////////////////////////////////////////////////////////////////////#
