@@ -26,14 +26,14 @@ def build(demo):
             for name in (raw,tip):
                 marker = g.group(name)
                 g.object(2016,anchor[0]+dx,anchor[1]+dy,{57:f"{group}.{marker}",274:marker,155:1})
-        for key,state in (("cursor#image",idle),("cursor_active#image",held)):
+        for key,state,hotx,hoty in (("cursor#image",idle,10,2),("cursor_active#image",held,4,1)):
             frame = demo.catalog[key]
             width,height = frame["width"]*factor,frame["height"]*factor
             directions = ((0,0),(1,0),(0,1),(1,1)) if source==ship else ((0,0),)
             for flipx,flipy in directions:
                 facing = (g.group(f"cursor/face x {flipx}"),g.group(f"cursor/face y {flipy}")) if source==ship else ()
                 first = len(g.objects)
-                demo.sprite("cursor",key,anchor[0]+ox+width/2,anchor[1]+oy-height/2,width,height,
+                demo.sprite("cursor",key,anchor[0]+ox+width/2-hotx*factor,anchor[1]+oy-height/2+hoty*factor,width,height,
                             extra=(*art,*facing,g.group(state),g.group(display)),z=11,order=28000)
                 for row in g.objects[first:]:
                     if flipx:
