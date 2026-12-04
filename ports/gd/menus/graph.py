@@ -17,6 +17,8 @@ def pack(data):
 
 
 def serialize(fields):
+    if fields.get(1) in (495,497):
+        fields = {**fields,372:1}
     return ",".join(number(part) for pair in fields.items() for part in pair)
 
 
