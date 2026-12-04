@@ -298,6 +298,11 @@ class roundbuilder:
                 floating = f"rope solve/bubble {n} {axis}"
                 carry = slot+" constraint remainder "+axis
                 g.compare(solve,"game/float",1,floating)
+                if axis=="x":
+                    dry = f"rope solve/fine lateral {n}"
+                    g.compare(solve,"game/float",0,dry)
+                    self.calc(dry,"lateral correction","fix",absolute=True)
+                    g.compare(dry,"lateral correction",2,floating,2)
                 self.calc(floating,"fix fraction","fix numerator",4,"length",factor=256)
                 self.calc(floating,"fix fraction","fix fraction",1,carry)
                 self.calc(floating,"fix","fix fraction",factor=256,divide=True)
