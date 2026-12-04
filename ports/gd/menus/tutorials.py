@@ -48,15 +48,16 @@ def placeletters(demo,line,x,y,size,width,marks,slots,letters,load,unload):
 
     g = demo.g
     for char,px,py,factor in positions(line,x,y,size,width):
-        letter = (marks[-1],char,round(factor,8))
+        height = max(.25,round(factor*emheight*4)/4)
+        letter = (tuple(marks[1:]),char,height)
         slot = (*letter,letters[letter])
         letters[letter] += 1
         if slot not in slots:
-            name = f"{marks[0]} ink {len(slots)+1}"
+            name = f"tutorial/shared ink {len(slots)+1}"
             slots[slot] = name,px,py
-            ink = (demo.viewgroup("rainbow"),*(g.group(mark) for mark in (*marks,name)))
+            ink = (demo.viewgroup("rainbow"),*(g.group(mark) for mark in (*marks[1:],name)))
             groups = ".".join(map(str,ink))
-            for row in demo.inkrows(char,px,py,factor*emheight,g.tint("000000")):
+            for row in demo.inkrows(char,px,py,height,g.tint("000000")):
                 g.objects.append({**row,57:groups,24:roundlayers.tutorialtext,121:1,134:1})
             g.toggle("boot/start",name,False)
         name,ox,oy = slots[slot]
@@ -75,6 +76,7 @@ def buildtutorials(builder):
     demo,g = builder.demo,builder.g
     locales = {code:json.loads((root/f"content/locales/{code}.json").read_bytes()).get("TUTORIAL_TEXTS",{})
                for code in demo.locales}
+    slots = {}
     for index in range(1,101):
         doc = mapdoc(index)
         bylocale = collections.defaultdict(list)
@@ -92,7 +94,6 @@ def buildtutorials(builder):
         g.toggle(init,group,True)
         g.toggle(clear,group,False)
         positions = {}
-        slots = {}
         for code in demo.locales:
             ordinal = collections.Counter()
             letters = collections.Counter()
@@ -106,7 +107,7 @@ def buildtutorials(builder):
                 if node.get("showOn")=="bubbled":
                     marks.append("tutorial/bubble tip")
                 else:
-                    marks.append(group+" initial")
+                    marks.append("tutorial/initial")
                 if node.tag=="tutorialText":
                     key = node.get("text")
                     text = locales[code].get(key) or locales["en"][key]
@@ -155,7 +156,7 @@ def buildtutorials(builder):
         g.compare("game/contacts","game/layout",index,clock)
         g.compare("game/outcome motion","game/layout",index,clock)
         g.trigger(clock,1817,{80:g.item("tutorial/time"),77:1})
-        initial = g.group(group+" initial")
+        initial = g.group("tutorial/initial")
         g.trigger(init,1007,{51:initial,35:0,10:0})
         fadein,fadeout = group+" fade in",group+" fade out"
         g.compare(clock,"tutorial/time",1,fadein)
