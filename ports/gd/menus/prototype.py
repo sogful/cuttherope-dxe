@@ -177,24 +177,6 @@ class demo:
         from .totals import build
         build(self,scene,right,y,statepark)
 
-    def score(self,scene,x,y,item):
-        refresh = f"{scene}/refresh number"
-        self.g.spawn(refresh,refresh+" select",.02)
-        for n in range(4):
-            group = f"art/{scene} score {n}"
-            park = f"{scene}/park score {n}"
-            show = f"{scene}/show score {n}"
-            self.label(scene,str(n*1000),x,y+statepark,11.5,55,False,(group,),color=ink)
-            self.g.toggle("boot/start",group,False)
-            self.g.compare(refresh,scene+" score shown",n+1,park)
-            self.g.move(park,group,0,statepark)
-            self.g.toggle(park,group,False)
-            self.g.assign(park,scene+" score shown",0)
-            self.g.compare(refresh+" select",item,n,show)
-            self.g.move(show,group,0,-statepark)
-            self.g.toggle(show,group,True)
-            self.g.assign(show,scene+" score shown",n+1)
-
     def backdrop(self):
         scene = "backdrop"
         center = camera_width/2
@@ -273,16 +255,11 @@ class demo:
         g = self.g
         event = f"results/mark {index:02}"
         best = f"level {index:02} best"
-        test = f"pause/check best {index:02}"
         g.compare("results/mark level","level",index,event)
-        g.compare("rainbow/open pause","level",index,test)
         groups = [f"art/level {index:02} rating {n}" for n in range(4)]
         origins = atlas("menu_level_ui")
         tile = self.catalog["menu_level_ui#0"]
         for score,group in enumerate(groups):
-            current = f"{test} {score}"
-            g.compare(test,best,score,current)
-            g.assign(current,"pause best",score)
             key = f"menu_level_ui#{2+score}"
             frame = self.catalog[key]
             dx = origins[2+score][0]-origins[0][0]+(frame["width"]-tile["width"])/2
@@ -537,11 +514,12 @@ class demo:
         self.g.toggle("boot/start","art/tape roll",False)
         self.label("loading","loading",284.5,206,17.3,132)
         from .gameplay import drawgameplay
-        drawgameplay(self)
+        builder = drawgameplay(self)
         self.shade("pause",.5,"1a1a1a")
         self.placed("pause",self.matches("pause","menu_pause#0")[0],3)
-        self.label("pause","bestscore",499,353,10,66,color=ink,suffix=":")
-        self.score("pause",532,353,"pause best")
+        from .totals import pausescore
+        pausescore(builder,548,353)
+        self.g.spawn("rainbow/open pause","pause/refresh number")
         resume,skip,levels,home = self.matches("pause","menu_buttons#0")
         self.control("pause",resume,"resume",self.route("pause","rainbow"))
         self.control("pause",levels,"levels",self.route("pause","levels"))
