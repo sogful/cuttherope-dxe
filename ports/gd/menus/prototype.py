@@ -337,25 +337,19 @@ class demo:
         from .popup import drawpopup
         drawpopup(self)
         content = self.g.group("art/popup content")
-        labels = self.g.group("art/popup text")
         languages = {self.g.group("locale/"+code) for code in self.locales}
+        textgroups = languages | {self.g.group("art/sound question")}
         for row in self.g.objects[start:]:
-            localized = not languages.isdisjoint(map(int,str(row[57]).split(".")))
-            warning = str(self.g.group("art/sound question")) in str(row[57]).split(".")
-            if localized or warning:
+            if not textgroups.isdisjoint(map(int,str(row[57]).split("."))):
                 row[24] = 11
-            row[57] = f"{row[57]}.{labels if localized or warning else content}"
+            row[57] = f"{row[57]}.{content}"
         for mode,source in enumerate(("home","settings")):
             enter = self.route(source,scene)
             close = self.route(scene,source)
             self.g.assign(enter,"popup mode",mode)
             for index,question in enumerate(("quit","sound")):
                 self.g.trigger(enter,1007,{51:self.g.group(f"art/{question} question"),35:int(mode==index),10:0})
-            self.g.trigger(enter,1007,{51:labels,35:0,10:0})
-            self.g.spawn(enter,"quit/reveal text",.21)
             self.g.compare("quit/no","popup mode",mode,close)
-            self.g.trigger(close,1007,{51:labels,35:0,10:.10})
-        self.g.trigger("quit/reveal text",1007,{51:labels,35:1,10:.10})
         self.g.compare("quit/yes","popup mode",0,"quit/end level")
         self.g.compare("quit/yes","popup mode",1,"settings/confirm sound")
         self.g.spawn("settings/confirm sound","settings/sound 1")
