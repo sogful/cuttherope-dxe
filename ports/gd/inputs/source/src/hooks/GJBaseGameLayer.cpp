@@ -76,8 +76,7 @@ void MyBaseLayer::Fields::spawnGroupSimple(LevelKeys key) {
 }
 
 bool MyBaseLayer::Fields::hasAnyMouseKeyActive() {
-    return simpleKeyMap.contains(LevelKeys::worldMouseX) || simpleKeyMap.contains(LevelKeys::worldMouseY) ||
-           !cursorFollowGroupIds.empty() || simpleKeyMap.contains(LevelKeys::mouseX) ||
+    return !cursorFollowGroupIds.empty() || simpleKeyMap.contains(LevelKeys::mouseX) ||
            simpleKeyMap.contains(LevelKeys::mouseY) || simpleKeyMap.contains(LevelKeys::x) ||
            simpleKeyMap.contains(LevelKeys::y);
 }
@@ -217,8 +216,7 @@ void MyBaseLayer::updateLoop(float) {
             continue;
         }
         if(applyDelta) {
-            if (delta.x != 0.f || delta.y != 0.f)
-                moveObject(o, delta.x, delta.y, false);
+            moveObject(o, delta.x, delta.y, false);
         }
         else if(nextNew) {
             nextNew = false;
@@ -445,8 +443,7 @@ void MyBaseLayer::setupKeybinds_step0(float) {
         scheduleOnce(schedule_selector(MyBaseLayer::spawnModLoadedGroups), 0);
     }
 
-    if (fields->simpleKeyMap.contains(LevelKeys::worldMouseX) || fields->simpleKeyMap.contains(LevelKeys::worldMouseY) ||
-        fields->simpleKeyMap.contains(LevelKeys::deltaX) || fields->simpleKeyMap.contains(LevelKeys::deltaY) ||
+    if (fields->simpleKeyMap.contains(LevelKeys::deltaX) || fields->simpleKeyMap.contains(LevelKeys::deltaY) ||
         fields->simpleKeyMap.contains(LevelKeys::mouseX) || fields->simpleKeyMap.contains(LevelKeys::mouseY)) {
         schedule(schedule_selector(MyBaseLayer::updateMouseDeltaKeys));
         PlatformToolbox::toggleLockCursor(false);
@@ -464,20 +461,9 @@ void MyBaseLayer::Fields::updateItemIdWithSimpleKey(MyBaseLayer* layer, LevelKey
 }
 
 
-void MyBaseLayer::updateworldmouseitems(CCPoint position) {
-    auto fields = m_fields.self();
-    if (!fields->simpleKeyMap.contains(LevelKeys::worldMouseX) && !fields->simpleKeyMap.contains(LevelKeys::worldMouseY))
-        return;
-    auto point = m_objectLayer->convertToNodeSpace(position);
-    fields->updateItemIdWithSimpleKey(this, LevelKeys::worldMouseX, std::lrint(point.x));
-    fields->updateItemIdWithSimpleKey(this, LevelKeys::worldMouseY, std::lrint(point.y));
-}
-
 void MyBaseLayer::updateMouseDeltaKeys(float) {
     auto fields = m_fields.self();
     auto mousePos = getMousePos();
-
-    updateworldmouseitems(mousePos);
 
     if (mousePos == fields->lastMousePos) {
         if (fields->shouldStopUpdatingMousePos) {
@@ -514,12 +500,6 @@ void MyBaseLayer::handleScroll(float x, float y) {
 
 void MyBaseLayer::nh_handleKeypress(LevelKeys key, bool down) {
     Log.d("gjbgl", "Handle key press");
-    if (key == LevelKeys::leftMouse) {
-        const auto position = getMousePos();
-        updateworldmouseitems(position);
-        m_fields->updateItemIdWithSimpleKey(this, LevelKeys::mouseX, std::lrint(position.x));
-        m_fields->updateItemIdWithSimpleKey(this, LevelKeys::mouseY, std::lrint(position.y));
-    }
     m_fields->spawnGroupKeys({key, down});
 }
 

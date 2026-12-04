@@ -114,7 +114,6 @@ class $modify(MyBaseLayer, GJBaseGameLayer) {
     void editorActiveHandlerLoop(float);
     void updateLoop(float);
     void updateMouseDeltaKeys(float);
-    void updateworldmouseitems(CCPoint position);
     void spawnModLoadedGroups(float);
     void setupText(std::string_view t);
     void setupCursorGroup();

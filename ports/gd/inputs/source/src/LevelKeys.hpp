@@ -87,11 +87,7 @@ enum class LevelKeys {
     cursor,
     modLoaded,
     modLoadedPC,
-    modLoadedMobile,
-    worldMouseX,
-    worldMouseY,
-    escape,
-    captureShortcuts
+    modLoadedMobile
 };
 
 struct LevelKeyBinding {

@@ -361,8 +361,6 @@ bool InputTriggerPopup::init(TextGameObject* object) {
     innerContainer->addChild(createMouseToggler("Scroll Up", LevelKeys::wheelUp));
     innerContainer->addChild(createMouseToggler("Scroll Down", LevelKeys::wheelDown));
     innerContainer->addChild(createMouseToggler("Lock To Cursor", LevelKeys::cursor));
-    innerContainer->addChild(createMouseToggler("World X", LevelKeys::worldMouseX));
-    innerContainer->addChild(createMouseToggler("World Y", LevelKeys::worldMouseY));
     innerContainer->addChild(createMouseToggler("Mouse X", LevelKeys::mouseX));
     innerContainer->addChild(createMouseToggler("Mouse Y", LevelKeys::mouseY));
     innerContainer->addChild(createMouseToggler("Mouse Delta X", LevelKeys::deltaX));

@@ -13,7 +13,6 @@ std::string_view fixKeyName(std::string_view name) {
 
 enumKeyCodes LevelKeyToCocosKeyCode(LevelKeys key) {
     switch (key) {
-        case LevelKeys::escape: return KEY_Escape;
         case LevelKeys::f1: return KEY_F1;
         case LevelKeys::f2: return KEY_F2;
         case LevelKeys::f3: return KEY_F3;
@@ -82,7 +81,6 @@ LevelKeys keyLevelIdentifierToValue(std::string_view levelkeyname) {
 
 LevelKeys CocosKeyCodeToLevelKey(enumKeyCodes code) {
     switch (code) {
-        case KEY_Escape: return LevelKeys::escape;
         case KEY_F1: return LevelKeys::f1;
         case KEY_F2: return LevelKeys::f2;
         case KEY_F3: return LevelKeys::f3;
