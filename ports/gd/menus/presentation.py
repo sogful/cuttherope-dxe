@@ -133,7 +133,7 @@ def hudstar(builder,n,x,y):
 def hooks(builder,slots,readmap):
     g = builder.g
     drawn = set()
-    for level in range(1,29):
+    for level in range(1,101):
         scale,parts = readmap(level)
         grabs = [entry for entry,_,_ in parts if entry.tag=="grab"]
         init,clear = f"level data/load {level}",f"level data/clear {level}"
@@ -211,7 +211,7 @@ def build(builder,slots,segments,readmap):
     quad(builder,"obj_bubble",0,(mass,"game/floating bubble"),roundlayers.attachedbubble)
     for n in range(slots["bubble"]):
         group = (f"game/bubble{n}",)
-        quad(builder,"obj_bubble",n+1,group,roundlayers.bubbleback)
+        quad(builder,"obj_bubble",n%3+1,group,roundlayers.bubbleback)
         orb = f"animation/bubble {n}"
         quad(builder,"obj_bubble",0,(*group,orb),roundlayers.bubblefront)
         g.toggle("game/initialize",orb,True)
@@ -227,25 +227,29 @@ def build(builder,slots,segments,readmap):
         builder.demo.sprite("rainbow",f"hud_ui#{index}",x,y,w,h,z=roundlayers.hud,geometry=artwork)
         builder.demo.button("rainbow",key,x,y,w+2,h+2,action,caption=False)
         edge -= w+8*unit
-    g.compare("hud/pause request","game/active",1,builder.demo.route("rainbow","pause"))
-    g.compare("game/restart request","game/active",1,"rainbow/restart")
+    g.compare("hud/pause request","scene",8,"hud/check pause")
+    g.compare("hud/check pause","game/active",1,builder.demo.route("rainbow","pause"))
+    g.compare("game/restart request","scene",8,"game/check restart")
+    g.compare("game/check restart","game/active",1,"rainbow/restart")
 
 
-def backdrop(builder):
+def backdrop(builder,box=1):
+    from .gameplay import mapdoc
     demo,g = builder.demo,builder.g
-    upper,lower = "viewport/upper cardboard","viewport/bottom cardboard"
-    extra = "viewport/cardboard seam"
-    base = "backgrounds/bgr_01_p1#image"
-    key = "backgrounds/bgr_01_p2#image"
+    upper,lower = f"viewport/upper box {box}",f"viewport/bottom box {box}"
+    extra = f"viewport/box {box} seam"
+    base = f"backgrounds/bgr_{box:02}_p1#image"
+    key = f"backgrounds/bgr_{box:02}_p2#image"
+    active = "expansion/cardboard" if box==1 else f"expansion/box {box}"
     tile,seam = demo.catalog[base],demo.catalog[key]
-    pack = json.loads((images.parent/"ctroriginal_packs.json").read_bytes())[0]
+    pack = json.loads((images.parent/"ctroriginal_packs.json").read_bytes())[box-1]
     seamtop = pack["boxBackgroundP2Y"]*unit
     seambottom = seamtop+seam["height"]*unit
     tileheight = tile["height"]*unit
     first = len(g.objects)
-    builder.sprite(base,284.5,206,569,320,("viewport/world","expansion/cardboard"),-3)
+    builder.sprite(base,284.5,206,569,320,("viewport/world",active),-3)
     origin = 206+tileheight/2+demo.park["rainbow"]
-    bridge = g.group("object/rainbow/cardboard seam backing")
+    bridge = g.group(f"object/rainbow/box {box} seam backing")
     baseobjects = g.objects[first:]
     del g.objects[first:]
     for row in baseobjects:
@@ -260,9 +264,12 @@ def backdrop(builder):
         if above and below:
             g.objects.append({**row,3:row[3]-tileheight/2,57:f"{groups}.{g.group(extra)}",108:bridge})
     y = 206+tileheight-seamtop-seam["height"]*unit/2
-    builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,"viewport/world"),-1)
+    builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,"viewport/world",active),-1)
     g.toggle("boot/start",extra,False)
-    for node,direction in (("level data/load 15",1),("level data/clear 15",-1)):
-        g.move(node,upper,0,direction*tileheight/2)
-        g.move(node,lower,0,-direction*tileheight/2)
-        g.toggle(node,extra,direction==1)
+    for index in range(box*25-24,box*25+1):
+        if int(mapdoc(index).find("./layer/map").get("height"))<=480:
+            continue
+        for node,direction in ((f"level data/load {index}",1),(f"level data/clear {index}",-1)):
+            g.move(node,upper,0,direction*tileheight/2)
+            g.move(node,lower,0,-direction*tileheight/2)
+            g.toggle(node,extra,direction==1)
