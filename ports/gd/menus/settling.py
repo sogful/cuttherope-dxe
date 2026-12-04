@@ -66,7 +66,7 @@ def axialresponse(links):
     return spring,1-retention
 
 
-def opening(parts,width,height,gravity,speed):
+def chains(parts,width,height):
     def coord(entry):
         return (float(entry.get("x"))-width/2)*3,(float(entry.get("y"))-height/2)*3
 
@@ -84,24 +84,36 @@ def opening(parts,width,height,gravity,speed):
             chain.append(point(x+(candy.x-x)*j/links,y+(candy.y-y)*j/links,ropeweight))
         ropes.append(chain)
         tails.append((chain[-1],length%restlength or restlength))
+    return candy,ropes,tails
+
+
+def advance(candy,ropes,tails,gravity,speed):
+    for chain in ropes:
+        for part in chain:
+            if not part.pinned:
+                part.advance(gravity*.016**2*speed)
+        for _ in range(relaxations):
+            for child,parent in zip(chain[1:],chain):
+                relax(child,parent,restlength)
+            for head,length in tails:
+                relax(candy,head,length)
+    candy.advance(gravity*(.016*speed)**2)
+
+
+def sample(candy,gravity,speed):
+    px,py = candy.previous
+    return candy.x,candy.y,2*px-candy.x,2*py-candy.y+gravity*(.016*speed)**2
+
+
+def opening(parts,width,height,gravity,speed):
+    candy,ropes,tails = chains(parts,width,height)
     if not ropes or height>480:
         return
     ticks = min(30,18+max(len(chain) for chain in ropes))
     for frame in range(2*ticks):
-        for chain in ropes:
-            for part in chain[1:]:
-                part.advance(gravity*.016**2*speed)
-            for _ in range(relaxations):
-                for j in range(1,len(chain)):
-                    relax(chain[j],chain[j-1],restlength)
-                for head,length in tails:
-                    relax(candy,head,length)
-        acceleration = gravity*(.016*speed)**2
-        candy.advance(acceleration)
+        advance(candy,ropes,tails,gravity,speed)
         if frame%2:
-            px,py = candy.previous
-            yield candy.x,candy.y,2*px-candy.x,2*py-candy.y+acceleration
-
+            yield sample(candy,gravity,speed)
 
 def level(g,index,init,parts,width,height,scale,precision,gravity,speed):
     positions = list(opening(parts,width,height,gravity,speed))
@@ -120,3 +132,5 @@ def level(g,index,init,parts,width,height,scale,precision,gravity,speed):
             g.assign(moment,name,round(value*scale*(-1 if name.endswith("y") else 1)))
         if i==len(positions):
             g.assign(moment,"rope settling",0)
+    from . import slings
+    slings.build(g,index,stage,len(positions),parts,width,height,scale,gravity,speed)

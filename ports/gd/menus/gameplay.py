@@ -162,7 +162,7 @@ class roundbuilder:
         g = self.g
         g.assign(init,prefix,0)
         g.compare("game/contacts","game/layout",index,prefix)
-        g.compare("game/failure motion","game/layout",index,prefix)
+        g.compare("game/outcome motion","game/layout",index,prefix)
         g.trigger(prefix,1817,{80:g.item(prefix),77:1})
         movements = {}
         rewinds = {}
@@ -316,6 +316,7 @@ class roundbuilder:
             g.assign(f"contact/take grab{n}","rope settling",0)
         for n in range(slots["bubble"]):
             g.assign(f"contact/take bubble{n}","rope settling",0)
+        g.compare(node,"sling/state",0,"sling/advance",2)
         ropes.followcandy(self,f"game/draw{segments}")
         for axis in axes:
             self.drawaxis(f"game/draw{segments}",axis,1)
@@ -334,7 +335,7 @@ class roundbuilder:
         for event in ("game/lost commit","game/popped commit"):
             g.assign(event,"game/failed",1)
         g.assign("game/prepare","game/failed",0)
-        g.compare("game/while playing","game/failed",1,"game/failure motion")
+        g.compare("game/while playing","game/failed",1,"game/outcome motion")
         g.toggle("game/popped commit","game/candy",False)
         g.toggle("game/popped commit","game/floating bubble",False)
         g.toggle("game/fed commit","game/candy",False)
@@ -354,6 +355,7 @@ class roundbuilder:
         g.assign("game/ready","game/drag",0)
         g.spawn("boot/start","game/clock",.15)
         g.spawn("game/clock","game/clock",.0333)
+        g.compare("game/clock","animation/winning",1,"game/outcome motion")
         g.compare("game/clock","scene",8,"game/while playing")
         g.compare("game/while playing","game/active",1,node)
 
