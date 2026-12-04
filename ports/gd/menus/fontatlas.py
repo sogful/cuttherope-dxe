@@ -106,13 +106,13 @@ def glyphshape(char):
 
 @lru_cache(maxsize=256)
 def glyphmesh(char, detail=1, corner=0):
-    from ports.gd.menus.trace import objects
+    from ports.gd.menus.trace import lighter, objects
 
     shape = glyphshape(char)
     x1,y1,x2,y2 = shape.bounds
     origin = complex(-(x1+x2)/2,(y1+y2)/2)
     result = []
-    for line in objects(shape.simplify(detail, preserve_topology=True),1,origin,1,corner):
+    for line in objects(lighter(shape,emheight*.009).simplify(detail, preserve_topology=True),1,origin,1,corner):
         parts = line.rstrip(";").split(",")
         row = dict(zip(parts[::2],parts[1::2]))
         result.append(tuple(float(row[key]) for key in ("2","3","6","128","129")))
@@ -155,13 +155,13 @@ def positions(text,x,y,size,maxwidth):
 @lru_cache(maxsize=128)
 def decoration(char):
     from shapely.affinity import translate
-    from ports.gd.menus.trace import objects
+    from ports.gd.menus.trace import lighter, objects
 
     shape = additions(char)[0]
     edge = shape.buffer(3.5,quad_segs=2)
     edge = edge.union(translate(edge,xoff=1.5,yoff=3))
     rows = []
-    for back,layer in ((True,edge),(False,shape)):
+    for back,layer in ((True,edge),(False,lighter(shape,emheight*.009))):
         for raw in objects(layer.simplify(1.3,preserve_topology=True),1,0j,1,.9):
             pairs = raw.rstrip(";").split(",")
             row = dict(zip(pairs[::2],pairs[1::2]))

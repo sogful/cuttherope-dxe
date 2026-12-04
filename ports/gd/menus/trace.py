@@ -51,6 +51,17 @@ def outline(fontpath, text, tracking=0):
 #//////////////////////////////////////////////////////////////////////#
 
 
+def lighter(shape, inset):
+    from shapely import get_parts
+    from shapely.ops import unary_union
+
+    faces = []
+    for part in get_parts(shape):
+        distance = min(inset,.075*part.area/max(part.length,.001))
+        faces.append(part.buffer(-distance,quad_segs=2,join_style="mitre"))
+    return unary_union(faces)
+
+
 def glyphobjects(shape, scale, origin, color, corner):
     from shapely import constrained_delaunay_triangles, prepare
     from shapely.geometry import Polygon

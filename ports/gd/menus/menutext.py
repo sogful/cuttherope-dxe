@@ -107,7 +107,7 @@ def meshmetrics(text, size, maxwidth, language, styled):
 @lru_cache(maxsize=1024)
 def meshrows(text, size, maxwidth, language, styled):
     from shapely.affinity import translate
-    from .trace import glyphobjects, objects
+    from .trace import glyphobjects, lighter, objects
 
     _,shape,size,weight,stroke,shadow_x,shadow_y,scale,origin = meshmetrics(text,size,maxwidth,language,styled)
     localized = language in locale_fonts
@@ -117,7 +117,8 @@ def meshrows(text, size, maxwidth, language, styled):
         tolerance = min(0.24, size * 0.014) if styled else min(0.23, size * 0.02)
     weighted = shape.buffer(weight, quad_segs=2) if styled else shape
     face = weighted.simplify(tolerance / scale, preserve_topology=True)
-    layers = [(False, face)]
+    fill = lighter(weighted,min(size/scale,256)*.009).simplify(tolerance / scale, preserve_topology=True)
+    layers = [(False, fill)]
     if styled:
         outline = (weighted if localized else face).buffer(stroke, quad_segs=2)
         silhouette = outline.union(translate(outline, xoff=shadow_x, yoff=shadow_y))
