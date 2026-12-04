@@ -112,8 +112,4 @@ def build(builder,slots):
     for event in ("game/fed commit","game/popped commit"):
         g.compare(event,"game/float",1,"pickups/pop")
     g.spawn("game/pop bubble","pickups/pop")
-    for slot in range(slots["bubble"]):
-        start = f"pickups/pop {slot}"
-        g.assign(f"contact/take bubble{slot}","pickups/carried",slot)
-        g.compare("pickups/pop","pickups/carried",slot,start)
-        burst(builder,"bubble",slot,"obj_bubble",range(18,30),g.group("rope/tail reference"),start)
+    burst(builder,"bubble",0,"obj_bubble",range(18,30),g.group("rope/tail reference"),"pickups/pop")

@@ -36,7 +36,7 @@ def relative(builder, node, slot, precision):
 
 def spikegeometry(g, init, slot, size, angle, scale, precision):
     unit = scale*precision/3
-    half = (212, 333, 453, 566)[size-1] / 2
+    half = (212, 333, 453, 566, 433)[size-1] / 2
     dx, dy = math.cos(math.radians(angle)), -math.sin(math.radians(angle))
     for axis, along, cross in (("x", dx, dy), ("y", dy, dx)):
         g.assign(init, slot+axis+"dir", round(1000*along))

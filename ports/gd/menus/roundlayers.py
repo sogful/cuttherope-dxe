@@ -1,5 +1,5 @@
 support = 0
-target = 1
+target = 26
 tutorialtext = 2
 tutorialsign = 3
 bubbleback = 4

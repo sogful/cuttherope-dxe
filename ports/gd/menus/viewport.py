@@ -4,7 +4,15 @@ def build(builder):
     step = "viewport/intro half step"
     track = "viewport/track"
     draw = "viewport/draw"
-    start,end = "level data/load 15","level data/clear 15"
+    from .gameplay import mapdoc
+    start,end = "viewport/start tall room","viewport/clear tall room"
+    for i in range(1,101):
+        height = int(mapdoc(i).find("./layer/map").get("height"))
+        if height>480:
+            g.spawn(f"level data/load {i}",start)
+            g.spawn(f"level data/clear {i}",end)
+    g.assign(start,"viewport/tall",1)
+    g.assign(end,"viewport/tall",0)
     g.assign("boot/start","viewport/input",1)
     g.assign(start,"viewport/input",0)
     g.assign(end,"viewport/input",1)
@@ -19,7 +27,7 @@ def build(builder):
     g.spawn(end,draw)
     g.compare("game/allow pointer","viewport/input",0,"viewport/accelerate")
     g.assign("viewport/accelerate","viewport/fast",1)
-    g.compare("game/contacts","game/layout",15,"viewport/update")
+    g.compare("game/contacts","viewport/tall",1,"viewport/update")
     g.compare("viewport/update","viewport/intro running",0,track)
     g.compare("viewport/update","viewport/intro running",1,"viewport/intro tick")
     for _ in range(2):
@@ -63,6 +71,6 @@ def build(builder):
             continue
         for kind,fields in commands.copy():
             if kind==901 and fields[51]==world:
-                for n in range(6):
+                for n in range(7):
                     g.move(node,f"game/rope{n}",0,fields[29])
                     g.move(node,f"rope/pieces {n}",0,fields[29])
