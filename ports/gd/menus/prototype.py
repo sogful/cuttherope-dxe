@@ -116,6 +116,9 @@ class demo:
                        "menu_options_packed#0","menu_options_packed#1"):
                 from .buttonart import button
                 geometry = button(source)
+            elif key=="obj_hook#8":
+                from .railart import track
+                geometry = track(source)
             elif key=="menu_pack_selection#0":
                 from .materials import carton
                 geometry = carton(source)
@@ -420,24 +423,33 @@ class demo:
         for (code,name),row in zip(self.languages.items(),rows):
             _,x,y,w,h,_ = row
             action=f"language/select {code}"
-            self.sprite(scene,"menu_buttons#3",x,y,w,h,z=1)
-            self.heldbutton(scene,("menu_buttons#3",x,y,w,h,0),action,1)
+            linked = self.sprite(scene,"menu_buttons#3",x,y,w,h,z=1)
+            if len(self.locales)>1:
+                self.heldbuttons[scene,action] = linked
+            else:
+                self.heldbutton(scene,("menu_buttons#3",x,y,w,h,0),action,1)
             self.button(scene,name,x,y,w,h,action,False,caption=False)
             self.label(scene,name,x,y+1,15,w-12,False)
             if code in self.locales:
                 self.route(scene,"settings",action)
             if len(self.locales)>1:
-                self.changelanguage(code,action,x,y)
+                self.changelanguage(code,action,x,y,linked)
 
-    def changelanguage(self,code,select,x,y):
+    def changelanguage(self,code,select,x,y,linked):
         target = self.locales.index(code)
         dot = f"art/language tick {code}"
-        tickoffset = 0 if code=="en" else statepark
-        self.sprite("language","menu_buttons#2",x,y+tickoffset,93.35,38.67,
+        self.sprite("language","menu_buttons#2",x,y,93.35,38.67,
                     (self.g.group(dot),),3)
         if code!="en":
             self.g.toggle("boot/start","locale/"+code,False)
             self.g.toggle("boot/start",dot,False)
+        restore = f"button/restore {linked}"
+        unpress = f"language/release {code}"
+        self.g.toggle(f"button/hold {linked}",dot,True)
+        self.g.compare("game/release","input/held button",linked,restore)
+        for mode in (1,2):
+            self.g.compare(restore,"language",target,unpress,mode)
+        self.g.toggle(unpress,dot,False)
         change = f"language/change {code}"
         show = f"language/show {code}"
         hide = f"language/hide {code}"
@@ -448,12 +460,10 @@ class demo:
         self.g.compare("language/hide current","language",target,hide)
         self.g.move(hide,"locale/"+code,0,self.langpark[code])
         self.g.toggle(hide,"locale/"+code,False)
-        self.g.move(hide,dot,0,statepark)
         self.g.toggle(hide,dot,False)
         self.g.assign(show,"language",target)
         self.g.toggle(show,"locale/"+code,True)
         self.g.move(show,"locale/"+code,0,-self.langpark[code])
-        self.g.move(show,dot,0,-statepark)
         self.g.toggle(show,dot,True)
 
     def drawabout(self):
