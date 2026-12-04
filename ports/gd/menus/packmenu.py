@@ -130,7 +130,8 @@ def draw(d):
                 d.label(scene,hint,x,144,7,133,codes=(code,),literal=True,extra=(strip,locked))
         if n>1:
             icon(d,2,x,189,(strip,locked))
-            icon(d,3,x+8,181,(strip,locked),z=7)
+            d.sprite(scene,"menu_results#13",x+8,181,13.3,13.3,
+                     (g.group(strip),g.group(locked)),z=7)
             d.label(scene,str(pack["unlockStars"]),x-6,181,9,21,False,(strip,locked))
         for row in g.objects[start:]:
             row[57] = f"{row[57]}.{g.group(card)}"
