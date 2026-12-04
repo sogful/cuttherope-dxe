@@ -1,104 +1,135 @@
 import math
+from collections import defaultdict
+from dataclasses import dataclass
+
+from .shelf import bounds, parkintro
 
 
-categories = {
-    "ropes": ("rope","rope solve","rope opening","cut","hook art"),
-    "physics": ("game","contact","movement","draw x","draw y"),
-    "rooms": ("level data","tutorial","trail","animation","hud"),
-    "menus": ("home","box","levels","settings","language","about","quit","reset","pause","rainbow"),
-    "results": ("results",),
-    "transitions": ("switch","doors","loading","transition","shadow","splash","intro"),
-    "captions": ("captions","caption positions","caption shelf","locale"),
-    "system": ("boot","input","camera","viewport","shelf","audio","music"),
+sections = {
+    "controls": (42, ("input", "camera")),
+    "system": (42, ("boot", "save", "viewport")),
+    "ropes": (35, ("rope", "rope solve", "rope opening", "cut", "hook art")),
+    "physics": (36, ("game", "contact", "movement", "draw x", "draw y")),
+    "rooms": (37, ("level data", "hud")),
+    "menus": (38, ("home", "box", "levels", "settings", "language", "about", "quit", "reset", "pause", "rainbow")),
+    "results": (39, ("results",)),
+    "effects": (37, ("tutorial", "trail", "animation")),
+    "transitions": (40, ("switch", "doors", "loading", "transition", "shadow", "splash", "intro")),
+    "captions": (41, ("captions", "caption positions", "caption shelf", "caption scene", "locale")),
+    "audio": (42, ("audio", "music", "shelf")),
 }
-titles = {"rope":"rope movement","cut":"cut detection","rope solve":"rope constraints","draw x":"horizontal movement",
-          "draw y":"vertical movement","level data":"room setup","about":"credits","game":"round simulation"}
-columns = 16
-rows = 7
-pitch = 39
-width = columns*pitch+28
-rowpitch = 52
-height = rows*rowpitch+49
-perrow = 3
-tiers = 11
-scale = .455
-base = 190
-top = 5000
+underground = {"effects", "results", "transitions", "captions", "audio"}
+titles = {
+    "boot": "startup", "about": "credits", "game": "round simulation", "draw x": "horizontal movement",
+    "draw y": "vertical movement", "cut": "cut detection", "rope": "rope movement", "rope solve": "rope constraints",
+    "rainbow": "round navigation", "viewport": "camera transitions", "switch": "scene changes",
+    "audio": "sound effects", "captions": "translated labels", "results": "results navigation",
+}
+unit = 20
+rowpitch = 21
+nodesize = .32
+trigger_scale = .455
 
 
 #//////////////////////////////////////////////////////////////////////#
 
 
-def panels(nodes):
-    panel = []
-    taken = [0]*rows
-    for name,events in nodes:
-        caption = name.partition("/")[2] or name
-        start = 0
-        while start<len(events):
-            count = min(columns*rows,len(events)-start)
-            minimum = math.ceil((len(caption)+10)*3.9/pitch)
-            w = min(columns,max(2,minimum,count))
-            h = math.ceil(count/w)
-            mask = (1<<w)-1
-            place = next(((x,y) for y in range(rows-h+1) for x in range(columns-w+1)
-                          if all(not occupied & (mask<<x) for occupied in taken[y:y+h])),None)
-            if place is None:
-                yield panel
-                panel = []
-                taken = [0]*rows
-                continue
-            x,y = place
-            for iy in range(y,y+h):
-                taken[iy] |= mask<<x
-            panel.append((name,start,x,y,w,h,events[start:start+count]))
-            start += count
-    if panel:
-        yield panel
+@dataclass
+class tile:
+    width: float
+    height: float
+    contents: object
 
 
-def shelves(sections):
-    lanes = [[] for i in range(tiers)]
-    for key,nodes in sections.items():
-        previous = None
-        for panel in panels(nodes):
-            if previous!=panel[0][0]:
-                lane = min(lanes,key=len)
-            lane.append((key,panel))
-            previous = panel[-1][0]
-    return lanes
+def pack(items, limit, gap, vertical=False):
+    lanes = []
+    placed = []
+    extent = 0
+    for item in sorted(items, key=lambda item: item.width if vertical else item.height, reverse=True):
+        length, depth = (item.height, item.width) if vertical else (item.width, item.height)
+        lane = next((line for line in lanes if line[1]+length <= limit), None)
+        if lane is None:
+            lane = [extent, 0]
+            lanes.append(lane)
+            extent += depth+gap
+        x, y = (lane[0], lane[1]) if vertical else (lane[1], lane[0])
+        placed.append((x, y, item))
+        lane[1] += length+gap
+    return placed
 
 
-def heading(key,panel):
-    names = {part[0].partition("/")[2] for part in panel}
-    if key=="level data" and len(names)==1:
-        action,room = next(iter(names)).split(" ",1)
-        return f"Room {room} "+("setup" if action=="load" else "cleanup")
-    actions = {name.partition(" ")[0] for name in names}
-    names = {"rope":{"material":"Rope shading","lift":"Rope lift","lower":"Rope drop","limit":"Rope slack"},
-             "cut":{"tap":"Tap to cut","swipe":"Swipe to cut"},
-             "levels":{"show":"Earned stars","hide":"Empty stars"},
-             "results":{"flight":"Star flight","mark":"Awarded stars","score":"Score display","record":"Best scores",
-                        "rewind":"Score reset","confetti":"Confetti","unlock":"Unlock next room"}}
-    if len(actions)==1:
-        title = names.get(key,{}).get(next(iter(actions)))
-        if title:
-            return title
-    return titles.get(key,key).capitalize()
+def dimensions(placed):
+    return max(x+item.width for x,y,item in placed), max(y+item.height for x,y,item in placed)
 
 
-def blocked(objects,low,high):
+def textwidth(text, size):
+    return len(text)*16*size+12
+
+
+def panelname(key, node):
+    words = node.partition("/")[2].split()
+    action = words[0] if words else ""
+    if key=="level data" and len(words)==2:
+        return "room "+words[1]
+    if key=="rope opening" and action=="room":
+        return "opening swing "+words[1].partition(".")[0]
+    if key=="rope" and action in ("material","lift","lower","limit"):
+        return {"material":"rope shading","lift":"rope lift","lower":"rope drop","limit":"rope slack"}[action]
+    if key=="cut" and action in ("tap","swipe"):
+        return action+" to cut"
+    if key=="tutorial" and action in ("hide","show","hand","rewind"):
+        return "tutorial "+action
+    if key=="results" and action in ("mark","flight","score","unpaid","record","rewind","minutes","seconds","unlock","confetti"):
+        return {"mark":"awarded stars","flight":"star flight","score":"score display","unpaid":"pending points",
+                "record":"best scores","rewind":"score reset","minutes":"minute counter","seconds":"second counter",
+                "unlock":"unlock next room","confetti":"confetti"}[action]
+    if key=="trail" and action=="stroke":
+        return "cursor stroke "+words[1]
+    if key=="levels" and action in ("show","hide"):
+        return {"show":"earned stars","hide":"empty stars"}[action]
+    return titles.get(key,key)
+
+
+def nodebox(g, name, events):
+    label = f"{g.group(name)}  {name.partition('/')[2] or name}".lower().replace("_"," ")
+    depth = min(12, math.ceil(math.sqrt(len(events))))
+    across = math.ceil(len(events)/depth)
+    width = max(textwidth(label,nodesize), 22+(across-1)*unit+(depth-1)*1.1)
+    return tile(width, 33+(depth-1)*rowpitch, (name,label,events,depth))
+
+
+def panelbox(title, nodes, narrow):
+    area = sum(node.width*node.height for node in nodes)
+    target = 154 if narrow else max(240,min(1350,math.sqrt(area)*1.18))
+    layout = pack(nodes,target,9)
+    width,height = dimensions(layout)
+    while not narrow and height>2010:
+        target *= 1.25
+        layout = pack(nodes,target,9)
+        width,height = dimensions(layout)
+    return tile(max(textwidth(title,.65),width+16),height+45,(title,layout))
+
+
+def categorybox(title, panels):
+    if title=="controls":
+        layout = pack(panels,0,14)
+    else:
+        area = sum(p.width*p.height for p in panels)
+        target = min(2080,max(340,math.sqrt(area)*.92))
+        layout = pack(panels,target,12,vertical=True)
+    width,height = dimensions(layout)
+    return tile(width+22,height+55,(title,layout))
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def blocked(objects, low, high):
     spans = set()
-    for obj in objects:
-        scale = abs(obj.get(32,1))
-        sx = abs(obj.get(128,scale))
-        sy = abs(obj.get(129,scale))
-        side = 32
-        if obj[1] == 914:
-            side = max(side,len(obj[31])*12)
-        radius = side*math.hypot(sx,sy)
-        if obj[3]+radius >= low and obj[3]-radius <= high:
-            spans.add((math.floor(obj[2]-radius)-40,math.ceil(obj[2]+radius)+40))
+    for row in objects:
+        x0,y0,x1,y1 = bounds((row,))
+        if y1>=low and y0<=high:
+            spans.add((math.floor(x0)-30,math.ceil(x1)+30))
     merged = []
     for left,right in sorted(spans):
         if merged and left<=merged[-1][1]:
@@ -108,7 +139,7 @@ def blocked(objects,low,high):
     return merged
 
 
-def freeleft(x,length,spans):
+def freeleft(x, length, spans):
     for left,right in spans:
         if x+length<left:
             break
@@ -117,96 +148,112 @@ def freeleft(x,length,spans):
     return x
 
 
-def draw(g,section):
-    lookup = {key:group for group,keys in categories.items() for key in keys}
-    sections = {}
+def plan(g, section):
+    lookup = {key:title for title,(_,keys) in sections.items() for key in keys}
+    buckets = defaultdict(lambda: defaultdict(list))
     for name,events in g.pending.items():
         if events:
             key = section(name)
-            sections.setdefault(lookup.get(key,"system"),{}).setdefault(key,[]).append((name,events))
-    white = g.tint("ffffff")
-    from .shelf import parkintro
-    parkintro(g)
-    spans = [(a/scale,b/scale) for a,b in blocked(g.objects,(base-30)*scale,(top+30)*scale)]
-    indexwidth = 330
-    index = freeleft(450,indexwidth+24,spans)
-    cursor = index+indexwidth+36
-    plans = []
-    for rank,title in enumerate(categories):
-        lanes = shelves(sections.get(title,{}))
-        length = max(map(len,lanes))
-        count = math.ceil(length/perrow)
-        for number in range(count):
-            page = [(row,col,part) for row,lane in enumerate(lanes)
-                    for col,part in enumerate(lane[number*perrow:(number+1)*perrow])]
-            extent = 44+min(perrow,length-number*perrow)*(width+26)
-            left = freeleft(cursor,extent,spans)
-            plans.append((35+rank,title,number+1,count,left,extent,page))
-            cursor = left+extent+24
+            buckets[lookup.get(key,"system")][panelname(key,name)].append(nodebox(g,name,events))
+    categories = [categorybox(title,[panelbox(label,nodes,title=="controls") for label,nodes in buckets[title].items()])
+                  for title in sections if title in buckets]
+    positions = []
+    for lower in (False,True):
+        cards = [c for c in categories if c.contents[0]!="controls" and (c.contents[0] in underground)==lower]
+        if not cards:
+            continue
+        columns = defaultdict(list)
+        for x,y,card in pack(cards,2210,24,vertical=True):
+            columns[x].append((y,card))
+        ceiling = -125 if lower else 2310
+        low = ceiling-max(y+c.height for col in columns.values() for y,c in col)
+        obstacles = blocked(g.objects,low-12,ceiling+12)
+        for col in columns.values():
+            width = max(c.width for y,c in col)
+            left = freeleft(360,width,obstacles)
+            for y,card in col:
+                top = ceiling-y
+                x = left
+                if card.contents[0]=="captions":
+                    top = 3875
+                    obstaclesabove = blocked(g.objects,top-card.height-12,top+12)
+                    x = freeleft(left,card.width,obstaclesabove)
+                positions.append((x,top,card))
+            obstacles = sorted([*obstacles,[left-12,left+width+12]])
+    return positions,next((c for c in categories if c.contents[0]=="controls"),None)
 
-    def rule(x,y,length,vertical=False,thickness=2.4):
-        pieces = max(1,math.ceil(length/420))
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def draw(g, section):
+    parkintro(g)
+    artleft,_,artright,_ = bounds(g.objects)
+    tag = g.group("editor/directions")
+    g.toggle("boot/start","editor/directions",False)
+    positions,controls = plan(g,section)
+    indexright = min(-24,artleft-18)
+    indexwidth = max(180,controls.width if controls else 0)
+    indexleft = indexright-indexwidth
+    indexheight = 50+len(positions)*38+(38 if controls else 0)
+    indextop = 180+indexheight
+    if controls:
+        positions.insert(0,(indexleft,indextop+controls.height+24,controls))
+
+    white = g.tint("ffffff")
+    divider = g.tint("ffffff",.5)
+    layer = 0
+
+    def label(value,x,y,size):
+        g.text(value,x,y,size,white,(tag,))
+        g.objects[-1][20] = layer
+
+    def line(x,y,length,vertical=False,color=white,thick=1.4):
+        pieces = max(1,math.ceil(length/192))
         step = length/pieces
         for i in range(pieces):
             offset = (i+.5)*step
-            w,h = (thickness,step+.4) if vertical else (step+.4,thickness)
-            g.object(495,(x+(0 if vertical else offset))*scale,(y+(offset if vertical else 0))*scale,
-                     {21:white,22:white,24:3,20:editor,64:1,67:1,96:1,121:1,128:w*scale/40,129:h*scale/40,134:1})
+            w,h = (thick,step) if vertical else (step,thick)
+            g.rect(x+(0 if vertical else offset),y+(offset if vertical else 0),w,h,color,(tag,),z=3)
+            g.objects[-1][20] = layer
 
-    def label(text,x,y,size,groups=()):
-        g.text(text,x*scale,y*scale,size*scale,white,groups)
-        g.objects[-1][20] = editor
+    def frame(x,y,w,h):
+        for yy in (y,y-h):
+            line(x,yy,w)
+        for xx in (x,x+w):
+            line(xx,y-h,h,True)
 
-    editor = 0
-    tag = (g.group("editor/directions"),)
-    for x,y in ((235,195),(1200,1160)):
-        for text,dy,size in ((f"Trigger index  >  X {int(index*scale)}",0,.42),("Select All layers",-24,.32)):
-            label(text,x/scale,(y+dy)/scale,size/scale,tag)
-            g.objects[-1][135] = 1
+    frame(indexleft,indextop,indexwidth,indexheight)
+    label("trigger index",indexleft+indexwidth/2,indextop-16,.78)
+    for i,(left,top,category) in enumerate(positions):
+        title = category.contents[0]
+        y = indextop-43-i*38
+        label(f"{title}   layer {sections[title][0]}",indexleft+indexwidth/2,y,.51)
+        label(f"x {round(left)}   y {round(top)}",indexleft+indexwidth/2,y-16,.38)
 
-    firsts = [(layer,title,left) for layer,title,n,count,left,extent,page in plans if n==1]
-    indexbase = 125
-    indexheight = (len(firsts)+2)*34
-    for y in (indexbase,indexbase+indexheight):
-        rule(index,y,indexwidth)
-    for x in (index,index+indexwidth):
-        rule(x,indexbase,indexheight,True)
-    label("Trigger index",index+indexwidth/2,indexbase+indexheight-22,.62)
-    for i,(layer,title,left) in enumerate(firsts):
-        label(f"{title.title()}   L{layer}   X {int(left*scale)}",index+indexwidth/2,indexbase+indexheight-64-i*34,.44)
-
-    lastx = {}
-    for editor,title,num,count,left,extent,page in plans:
-        physics = title in ("ropes","physics")
-        spacing = 3 if physics else 1
-        pagehead = f"{title.title()}   {num}/{count}" if count>1 else title.title()
-        rule(left,base,top-base,True,5)
-        rule(left+extent-9,base,top-base,True,5)
-        label(pagehead,left+extent/2,top-20,.85)
-        label(pagehead,left+extent/2,base-23,.58)
-        for row,col,(key,panel) in page:
-            x = left+21+col*(width+26)
-            y = top-55-row*(height+20)
-            for line in (y,y-height):
-                rule(x,line,width)
-            for line in (x,x+width):
-                rule(line,y-height,height,True)
-            label(heading(key,panel),x+width/2,y-16,.47)
-            rule(x,y-30,width)
-            for node,start,ix,iy,span,depth,events in panel:
-                xx = x+28+ix*pitch
-                yy = y-71-iy*rowpitch
-                text = f"{g.group(node)}  {node.partition('/')[2] or node}"
-                if start:
-                    text += f"  +{start}"
-                size = min(.25,(pitch*span-3)/(len(text)*15))
-                label(text,xx+(span-1)*pitch/2,yy+22,size)
+    for left,top,category in positions:
+        title,panels = category.contents
+        layer = sections[title][0]
+        frame(left,top,category.width,category.height)
+        label(title,left+category.width/2,top-17,.92)
+        for px,py,panel in panels:
+            name,nodes = panel.contents
+            x,y = left+11+px,top-40-py
+            frame(x,y,panel.width,panel.height)
+            label(name,x+panel.width/2,y-13,.65)
+            line(x,y-26,panel.width,color=divider)
+            for nx,ny,node in nodes:
+                group,caption,events,depth = node.contents
+                xx,yy = x+8+nx,y-34-ny
+                if nx:
+                    line(xx-5,yy-node.height+3,node.height,True,color=divider)
+                label(caption,xx+node.width/2,yy-3,nodesize)
                 for i,(kind,data) in enumerate(events):
-                    across,down = divmod(i,depth)
-                    tx = xx+across*pitch+spacing*down
-                    column = math.floor(tx*scale) if physics else tx*scale
-                    if node in lastx and column<=lastx[node]:
-                        raise ValueError(f"overlapping trigger columns in {node}")
-                    lastx[node] = column
-                    g.object(kind,tx*scale,(yy-down*rowpitch)*scale,
-                             {20:editor,32:scale,57:g.group(node),62:1,87:1,**data})
+                    col,row = divmod(i,depth)
+                    g.object(kind,xx+10+col*unit+row*1.1,yy-22-row*rowpitch,
+                             {20:layer,32:trigger_scale,57:g.group(group),62:1,87:1,**data})
+
+    layer = 0
+    text = "This space intentionally left blank"
+    right = max(artright,*(x+c.width for x,y,c in positions))
+    label(text,right+100+textwidth(text,1.8)/2,180,1.8)
