@@ -40,6 +40,7 @@ def buildmusic(demo):
         g.compare("settings/music 1 apply",context,mode,play)
 
     stop("boot/start")
+    g.trigger("boot/start",3605,{36:1,417:1,432:0})
     g.assign("boot/start",context,0)
     enter("music/intro",intro,"music/play intro")
     enter("music/menu",menu,"music/play menu")
@@ -66,3 +67,34 @@ def buildmusic(demo):
         g.trigger("music/round silence",3605,{36:1,432:channel,417:1})
     timer("music/fade round",4.07,"music/round silence")
     timer("music/round silence",.2,"music/play round")
+
+    position = g.item("round song position")
+    def track(node,start):
+        g.trigger(node,3614,{80:position,467:start,470:1})
+
+    track("music/play round",0)
+    pause = "rainbow/open pause"
+    g.trigger(pause,3619,{80:position,476:2,51:g.item("song quarter seconds"),478:1,482:3,479:4,485:1})
+    g.trigger(pause,3617,{80:position,472:1})
+    stop(pause)
+    g.assign(pause,context,4)
+    for node in ("pause/open rainbow","pause/advance"):
+        g.assign(node,context,roundtrack)
+        g.compare(node,"music",1,"music/resume round")
+    g.trigger("music/resume round",1934,{36:1,392:1573070,406:1,408:0,410:94870,411:4070,432:5,399:1})
+    g.assign("music/resume round","music next channel 3",1)
+    for slot in range(381):
+        start = slot/4
+        node = f"music/seek {slot}"
+        g.compare("music/resume round","song quarter seconds",slot,node)
+        if start>=94.87:
+            timer(node,max(.01,95.07-start),"music/play round")
+            continue
+        track(node,start)
+        gain = min(1,(94.87-start)/4.07)
+        g.trigger(node,1934,{36:1,392:1573070,406:gain,408:slot*250,410:94870,411:4070,432:roundtrack})
+        if start<90.8:
+            timer(node,90.8-start,"music/fade round")
+        else:
+            g.trigger(node,3605,{36:1,432:roundtrack,418:1,406:0,10:94.87-start})
+            timer(node,94.87-start,"music/round silence")
