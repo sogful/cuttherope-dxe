@@ -70,7 +70,7 @@ def choreograph(demo):
     g.assign(after("transition/reveal reload",.15,"clear"),"menu transition",0)
     g.assign(restart,"game/active",0)
     g.spawn("pause/advance","transition/reload round")
-    for level in range(1,26):
+    for level in range(1,101):
         caption = f"captions/hide tutorial {level}"
         if caption in g.groups:
             g.compare("transition/reload round","game/layout",level,caption)
@@ -214,10 +214,12 @@ def choreograph(demo):
             reseal(node,source,target)
         elif source=="results" and target=="loading":
             g.assign(node,"menu transition",1)
-            done = after(node,.54,"park result")
+            done = after(node,.08,"park result")
             deferpark(node,done,("results",),("captions/hide results",))
-            alpha(node,"art/loading",0)
+            alpha(node,"art/loading",1)
             alpha(node,"art/binding",0)
+            g.toggle(node,"art/loading cutter",False)
+            g.toggle("loading/reveal round","art/loading cutter",True)
             g.assign(node,"first opening",0)
             g.spawn(node,"loading/open rainbow",.3)
         elif source=="results" and target in ("levels","home"):

@@ -222,8 +222,18 @@ class demo:
         for side,direction in (("left",-1),("right",1)):
             x = center+direction*width/2
             y = middle+(.5*scale if direction==1 else 0)
-            self.sprite("covers",key,x,y,width,camera_height,(self.g.group("art/cover "+side),),-3,
-                        rotation=180 if direction==1 else 0,geometry=paper)
+            for box in range(1,5):
+                skin = f"pack/cover {box}"
+                asset = f"bgr_0{box}_cover#0"
+                tile = self.catalog[asset]
+                wide = camera_height*tile["width"]/tile["height"]
+                self.sprite("covers",asset,center+direction*wide/2,y,wide,camera_height,
+                            (self.g.group("art/cover "+side),self.g.group(skin)),-3,
+                            rotation=180 if direction==1 else 0,geometry=paper if box==1 else None)
+                if side=="left":
+                    self.g.toggle("boot/start",skin,box==1)
+                    self.g.toggle("pack/refresh",skin,False)
+                    self.g.compare("pack/refresh","pack",box,skin)
             self.g.rect(x,middle+self.park["loading dim"],width+.2,camera_height,
                         self.g.tint(ink),(self.viewgroup("loading dim"),self.g.group("art/cover "+side),
                                           self.g.group("art/flap shade "+side)),-1,-900)
