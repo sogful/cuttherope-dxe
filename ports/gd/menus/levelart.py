@@ -1,9 +1,7 @@
 from functools import cache
 
 import numpy as np
-import cv2
-from .buttonart import capsule, hull
-from .materials import geometry
+import math
 from PIL import Image
 
 
@@ -60,47 +58,70 @@ def stamp(builder,rows,name,x,y,width,height,scale,groups,z):
 #//////////////////////////////////////////////////////////////////////#
 
 
-@cache
-def hud(source,matte):
-    with Image.open(source) as image:
-        pixels = np.asarray(image.convert("RGBA"),dtype=float)
-    rgb,alpha = pixels[:,:,:3],pixels[:,:,3]/255
-    white = (rgb.min(2)>206)&(alpha>.8)
-    face = hull(white)
-    outer = hull(alpha>.40)
-    canvas = np.array(matte,dtype=float)
-    coverage = alpha[:,:,None]*.67
-    composite = canvas+(rgb-canvas)*coverage
-    result = []
-    circular = abs(alpha.shape[0]-alpha.shape[1])<=3
-    for rank,(cut,opacity) in enumerate(((.08,.065),(.30,.14),(.58,.26))):
-        mask = hull(alpha>cut)
-        if circular:
-            result.append((*ellipse(mask),0,0,0,0,0,round(255*opacity),5,rank,0))
-        else:
-            result.extend(capsule(mask,(0,0,0),round(255*opacity),rank))
-    for mask,color,rank in ((outer,canvas*.68,4),(face,canvas*.33+255*.67,5)):
-        color = np.rint(color).astype(int)
-        for row in ([ellipse(mask)] if circular else geometry(mask,.44)):
-            result.append((*row,0,0,*color,255,5,rank,0))
-    intensity = composite.mean(2)
-    inside = cv2.erode(face.astype("uint8"),np.ones((7,7),"uint8")).astype(bool)
-    whitelevel = (canvas*.33+255*.67).mean()
-    for rank,shade in enumerate((.96,.85,.75,.63,.50,.42,.33),6):
-        mask = inside&(intensity<whitelevel*shade)
-        group = mask&(intensity>=whitelevel*(shade-.10))
-        if not np.any(group):
+def trapezoid(left,right,top,bottom):
+    a,b = left
+    c,d = right
+    innerleft,innerright = max(a,b),min(c,d)
+    if innerright<=innerleft:
+        center = (min(a,b)+max(c,d))/2
+        width = (c-a+d-b)/2
+        if width>0:
+            yield 495,center,(top+bottom)/2,width/38.4,(bottom-top)/38.4,0
+        return
+    yield 495,(innerleft+innerright)/2,(top+bottom)/2,(innerright-innerleft)/38.4,(bottom-top)/38.4,0
+    for outer,inner,peak in ((min(a,b),innerleft,top if a<b else bottom),
+                              (max(c,d),innerright,top if c>d else bottom)):
+        if abs(outer-inner)<.05:
             continue
-        color = np.rint(np.median(composite[group],axis=0)).astype(int)
-        for row in geometry(mask,.65):
-            result.append((*row,0,0,*color,255,5,rank,0))
+        x=complex(outer-inner,0)
+        y=complex(0,(bottom-top)*(1 if peak==bottom else -1))
+        if (x.conjugate()*y).imag>0:
+            x,y=y,x
+        yield 693,(outer+inner)/2,(top+bottom)/2,abs(x)/30,abs(y)/30,-math.degrees(math.atan2(-x.imag,-x.real))
+
+
+def spans(mask):
+    rows=[]
+    for line in mask:
+        stops=np.flatnonzero(np.diff(np.r_[False,line,False]))
+        rows.append(stops.reshape(-1,2))
+    y=0
+    while y<len(rows):
+        first=rows[y]
+        end=y+1
+        while end<len(rows) and rows[end].shape==first.shape:
+            if first.size and np.max(np.abs(rows[end]-rows[end-1]))>3:
+                break
+            length=end-y
+            fit=np.linspace(first,rows[end],length+1)
+            if first.size and np.abs(np.array(rows[y:end+1])-fit).max()>.65:
+                break
+            end+=1
+        slope=(rows[end-1]-first)/max(1,end-y-1)
+        upper,lower=first-slope/2,rows[end-1]+slope/2
+        for (a,c),(b,d) in zip(upper,lower):
+            yield from trapezoid((a,b),(c,d),y,end)
+        y=end
+
+
+@cache
+def hud(source):
+    with Image.open(source) as image:
+        size = tuple(round(dim*.65) for dim in image.size)
+        sx,sy = image.width/size[0],image.height/size[1]
+        samples = np.asarray(image.convert("RGBA").resize(size,Image.Resampling.LANCZOS),dtype=float)
+    shade = samples[:,:,:3].mean(axis=2)/255
+    opacity = samples[:,:,3]/255*.67
+    black = shade*opacity
+    white = 1-opacity+black
+    paints = ((0,0),(0,.08),(0,.19),(0,.36),(0,.56),(0,.67),
+              (80,.42),(155,.50),(210,.59),(255,.67))
+    errors = [((black-tone/255*a)**2+(white-(1-a+tone/255*a))**2)
+              for tone,a in paints]
+    selected = np.argmin(errors,axis=0)
+    result = []
+    for i,(color,alpha) in enumerate(paints[1:],1):
+        for kind,x,y,w,h,angle in spans(selected==i):
+            scale = (sy,sx) if abs(angle)%180==90 else (sx,sy)
+            result.append((kind,x*sx,y*sy,w*scale[0],h*scale[1],angle,0,0,color,color,color,round(255*alpha),5,i,0))
     return result
-
-
-def hudmatte(demo,x,y):
-    source = demo.data/demo.catalog["backgrounds/bgr_01_p1#image"]["source"]
-    with Image.open(source) as background:
-        cx = round(x*background.width/569)
-        cy = round((366-y)*background.height/320)
-        sample = background.crop((cx-44,cy-44,cx+44,cy+44)).convert("RGB")
-        return tuple(map(int,np.rint(np.array(sample).mean((0,1)))))

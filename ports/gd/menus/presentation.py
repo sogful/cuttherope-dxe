@@ -218,12 +218,11 @@ def build(builder,slots,segments,readmap):
     hooks(builder,slots["grab"],readmap)
     edge = 569-8*unit
     bottom = 46+8*unit
-    matte = levelart.hudmatte(builder.demo,edge-34,bottom+11)
     for key,index,action in (("pause",12,"hud/pause request"),("restart",0,"game/restart request")):
         art = builder.demo.catalog[f"hud_ui#{index}"]
         w,h = art["width"]*unit,art["height"]*unit
         x,y = edge-w/2,bottom+h/2
-        artwork = levelart.hud(builder.demo.data/art["source"],matte)
+        artwork = levelart.hud(builder.demo.data/art["source"])
         builder.demo.sprite("rainbow",f"hud_ui#{index}",x,y,w,h,z=roundlayers.hud,geometry=artwork)
         builder.demo.button("rainbow",key,x,y,w+2,h+2,action,caption=False)
         edge -= w+8*unit
@@ -247,7 +246,7 @@ def backdrop(builder,box=1):
     seambottom = seamtop+seam["height"]*unit
     tileheight = tile["height"]*unit
     first = len(g.objects)
-    builder.sprite(base,284.5,206,569,320,("viewport/world",active),-3)
+    builder.sprite(base,284.5,206,569,320,("viewport/world",active),-16)
     origin = 206+tileheight/2+demo.park["rainbow"]
     bridge = g.group(f"object/rainbow/box {box} seam backing")
     baseobjects = g.objects[first:]
@@ -264,7 +263,7 @@ def backdrop(builder,box=1):
         if above and below:
             g.objects.append({**row,3:row[3]-tileheight/2,57:f"{groups}.{g.group(extra)}",108:bridge})
     y = 206+tileheight-seamtop-seam["height"]*unit/2
-    builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,"viewport/world",active),-1)
+    builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,"viewport/world",active),-8)
     g.toggle("boot/start",extra,False)
     for index in range(box*25-24,box*25+1):
         if int(mapdoc(index).find("./layer/map").get("height"))<=480:
