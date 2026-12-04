@@ -92,11 +92,19 @@ def draw(d):
     scene = "box"
     _,cx,cy,w,h,_ = d.matches(scene,"menu_pack_selection#0")[0]
     g.assign("boot/start","pack",1)
+    from .prototype import camera_bottom, camera_height, camera_width
+
+    center = camera_width/2
+    middle = camera_bottom+camera_height/2
+    tile = json.loads((images/"menu_pack_ui.json").read_bytes())["frames"][1]
+    source,part = tile["sourceSize"],tile["spriteSourceSize"]
+    mx = center+(part["x"]+(part["w"]-source["w"])/2)*2/9
+    my = middle-(part["y"]+(part["h"]-source["h"])/2)*2/9
     first = len(g.objects)
-    icon(d,1,cx+3*2/9,cy-(352+176/2-337.5)*2/9,z=3)
+    icon(d,1,mx,my,z=3)
     rows = g.objects[first:]
     del g.objects[first:]
-    packclip.reveal(g,rows,cx+(340-330)*2/9,pitch)
+    packclip.reveal(g,rows,center+(340-source["w"]/2)*2/9,pitch)
     for n,pack in enumerate(packs,1):
         offset = (n-1)*pitch
         x = cx+offset
