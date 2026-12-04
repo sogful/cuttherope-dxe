@@ -87,21 +87,38 @@ def parkcaptions(demo):
         parktranslations(demo)
     g = demo.g
     scenes = {demo.viewgroup(name) for name in demo.park}
-    ropes = {str(group) for name,group in g.groups.items()
+    strands = {str(group) for name,group in g.groups.items()
              if (name.startswith("game/rope") and name.removeprefix("game/rope").isdigit())
-             or name.startswith("rope/pieces ")}
+             or name.startswith("rope/pieces ")
+             or (name.startswith("trail/stroke ") and name.removeprefix("trail/stroke ").isdigit())}
+    weights = {}
+    for name,group in g.groups.items():
+        if name.startswith(("rope/pin ","rope/head weight ","rope/tail weight ")):
+            direction = -1 if name.startswith("rope/tail") else 1
+            weights[str(group)] = direction*int(name.rsplit(".",1)[1])/4
+        elif name.startswith("trail/stroke ") and " offset " in name and name.count(" ")==3:
+            weights[str(group)] = 1<<int(name.rsplit(" ",1)[1])
+    offsets = {}
     lines = defaultdict(list)
     entries = defaultdict(list)
     for row in g.objects:
         if 108 in row or 57 not in row:
             continue
         groups = str(row[57])
-        rope = next((group for group in groups.split(".") if group in ropes),None)
+        rope = next((group for group in groups.split(".") if group in strands),None)
         if rope:
+            for group in groups.split("."):
+                if group in weights:
+                    row[2] += weights[group]
+                    offsets[group] = weights[group]
             lines[rope].append(row)
         elif int(groups.split(".",1)[0]) in scenes:
             key = int(groups.split(".",1)[0]),math.floor(row[2]/400),math.floor(row[3]/240)
+            if row[1] in (693,914):
+                key += (groups,)
             entries[key].append(row)
+    for group,offset in offsets.items():
+        g.trigger("boot/start",901,{51:int(group),28:-offset,29:0,10:0})
     for group,rows,dx,dy in demo.gallery.arrange(lines):
         g.trigger("boot/start",901,{51:int(group),28:-dx,29:-dy,10:0})
         for row in rows:
