@@ -1,20 +1,33 @@
-from pathlib import Path
-from functools import cache
+import gzip
+import hashlib
 import json
+from functools import cache
+from pathlib import Path
+
 import numpy as np
 
+from ..textures.rectangles import join
 from .materialfit import pixels, shape
 from .underpaint import underpaint
-from ..textures.rectangles import join
 
 
-@cache
-def background(source,geometry,layers,scale):
+def originals(source,geometry,layers,scale):
     with Path(geometry).open() as file:
         pack=json.load(file)["layers"]
     rows=list(underpaint(source,scale,True))
     rows.extend(row for layer in layers for row in sorted(join(pack[str(layer)]),key=lambda r:tuple(r[12:15])))
-    factor,sourceimage=pixels(source,1280)
+    return rows
+
+
+def signature(source,geometry,scale):
+    return [hashlib.sha256(path.read_bytes()).hexdigest() for path in (source,geometry)]+[round(scale,8)]
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def fitrows(rows,source,width):
+    factor,sourceimage=pixels(source,width)
     goal=sourceimage[:,:,:3]
     height,width=goal.shape[:2]
     canvas=np.zeros_like(goal)
@@ -52,6 +65,31 @@ def background(source,geometry,layers,scale):
         rows[index]=(*row[:8],*map(int,color),*row[11:])
         loss=visible*(old-color)
         scores.append((float((loss*(loss-2*residual[bounds])).sum()),index))
+    return rows,sorted(scores)
+
+
+def prune(rows,scores,count):
+    discarded={i for _,i in scores[:count]}
+    return [row for i,row in enumerate(rows) if i not in discarded]
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+@cache
+def background(source,geometry,layers,scale):
+    rows=originals(source,geometry,layers,scale)
+    path=Path(__file__).with_name("cardboard-shading.json.gz")
+    if path.is_file():
+        with gzip.open(path,"rt",encoding="utf-8") as file:
+            shading=json.load(file)
+        if shading["signature"]==signature(source,geometry,scale):
+            removed=set(shading["removed"])
+            retained=[row for i,row in enumerate(rows) if i not in removed]
+            colors=bytes.fromhex(shading["colors"])
+            if len(colors)==3*len(retained):
+                output=[(*row[:8],*colors[3*i:3*i+3],*row[11:]) for i,row in enumerate(retained)]
+                return output+shading["ellipses"]
     budget=(len(rows)-1)//100*100
-    discard={i for _,i in sorted(scores)[:len(rows)-budget]}
-    return [row for i,row in enumerate(rows) if i not in discard]
+    fitted,scores=fitrows(rows,source,1280)
+    return prune(fitted,scores,len(fitted)-budget)
