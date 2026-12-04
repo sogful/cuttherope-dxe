@@ -1,4 +1,5 @@
 import math
+from functools import cache
 
 import numpy as np
 from PIL import Image
@@ -14,6 +15,13 @@ def limits(line,cut):
     return int(low[-1]+1),int(center+high[0])
 
 
+@cache
+def outershade(source):
+    with Image.open(source) as src:
+        sample = src.convert("RGBA").getpixel((src.width//5,src.height//2))
+    return bytes(sample[:3]).hex(),sample[3]
+
+
 def curtain(demo,x,y,size):
     g = demo.g
     frame = demo.catalog["menu_bgr_shadow#0"]
@@ -21,8 +29,7 @@ def curtain(demo,x,y,size):
         pixels = np.asarray(src.convert("RGBA"))
     h,w = pixels.shape[:2]
     alpha = pixels[:,:,3]
-    tone = bytes(pixels[h//2,w//5,:3]).hex()
-    opacity = int(alpha[h//2,w//5])
+    tone,opacity = outershade(demo.data/frame["source"])
     layer = demo.viewgroup("shadow")
     parts = g.group("art/rotating shadow")
     pivot = g.group("art/shadow pivot")

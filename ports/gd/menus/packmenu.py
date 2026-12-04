@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from . import packclip
 from .materials import geometry
 from .presentation import images
 
@@ -56,6 +57,9 @@ def trimart(index):
     x,y,w,h = (atlas[k] for k in ("x","y","w","h"))
     with Image.open(images/"menu_pack_ui.png") as page:
         tile = page.crop((x,y,x+w,y+h)).convert("RGBA")
+    if index==1:
+        from .packpaint import mascot
+        return w,h,mascot(tile)
     if index==2:
         return w,h,lockart(tile)
     rgb = tile.convert("RGB").quantize(12,method=Image.Quantize.MEDIANCUT)
@@ -88,14 +92,21 @@ def draw(d):
     scene = "box"
     _,cx,cy,w,h,_ = d.matches(scene,"menu_pack_selection#0")[0]
     g.assign("boot/start","pack",1)
+    first = len(g.objects)
+    icon(d,1,cx+3*2/9,cy-(352+176/2-337.5)*2/9,z=3)
+    rows = g.objects[first:]
+    del g.objects[first:]
+    packclip.reveal(g,rows,cx+(340-330)*2/9,pitch)
     for n,pack in enumerate(packs,1):
         offset = (n-1)*pitch
         x = cx+offset
         card = f"pack/card {n}"
         start = len(g.objects)
         unlocked,locked = f"pack/open {n}",f"pack/locked {n}"
-        for sprite,z in (("menu_pack_ui#0",1),("char_animations#0",3)):
-            d.placed(scene,d.matches(scene,sprite)[0],z,(g.group(strip),g.group(unlocked)),dx=offset)
+        _,hx,hy,hw,hh,_ = d.matches(scene,"menu_pack_ui#0")[0]
+        color = bytes(pack["boxHoleBgColor"]).hex()
+        g.rect(hx+offset,hy+d.park[scene],hw,hh,g.tint(color),
+               (d.viewgroup(scene),g.group(strip),g.group(unlocked)),1)
         key = f"menu_pack_selection#{n-1}"
         frame = d.catalog[key]
         d.sprite(scene,key,x,cy,frame["width"]*2/9,frame["height"]*2/9,(g.group(strip),),z=5)
@@ -115,10 +126,21 @@ def draw(d):
             d.label(scene,str(pack["unlockStars"]),x-6,181,9,21,False,(strip,locked))
         for row in g.objects[start:]:
             row[57] = f"{row[57]}.{g.group(card)}"
+        pivot = g.group(card+" center")
+        g.rect(x,cy+d.park[scene],.1,.1,g.tint("000000",0),(d.viewgroup(scene),g.group(strip),pivot))
+        squash = card+" settle"
+        g.compare("pack/at rest","pack",n,squash)
+        oldx = oldy = 1
+        for i,(sx,sy,delay,dt) in enumerate(((.95,1.05,0,.15),(1.05,.95,.15,.2),(1,1,.35,.25))):
+            step = f"{squash} {i}"
+            g.spawn(squash,step,delay)
+            g.trigger(step,2067,{51:g.group(card),71:pivot,150:sx/oldx,151:sy/oldy,10:dt,30:3})
+            oldx,oldy = sx,sy
         g.toggle("boot/start",card,n<=2)
         for visible in range(1,5):
-            g.toggle(f"pack/view {visible}",card,abs(n-visible)<=1)
+            g.toggle(f"pack/view {visible}",card,abs(n-visible)<=2)
         g.toggle("pack/refresh",unlocked,n==1)
+        g.assign("pack/refresh",f"pack/available {n}",int(n==1))
         if n>1:
             g.toggle("pack/refresh",locked,True)
             ready = f"pack/allow {n}"
@@ -126,6 +148,7 @@ def draw(d):
             g.compare("pack/refresh","save/all boxes",1,ready)
             g.toggle(ready,locked,False)
             g.toggle(ready,unlocked,True)
+            g.assign(ready,f"pack/available {n}",1)
         enter = f"pack/enter {n}"
         g.compare("pack/tap card","pack",n,enter)
         route = d.route(scene,"levels")
@@ -138,12 +161,13 @@ def draw(d):
             g.compare(enter,"save/all boxes",1,allowed)
             g.assign(allowed,"pack/access",1)
             g.compare(enter,"pack/access",1,route)
+    packclip.edges(d)
     for x,seam,mirror in ((74.8,64,False),(494.1,504.9,True)):
         icon(d,4,x,206,mirror=mirror,vertical=mirror,z=1)
-        icon(d,5,seam,206,mirror=mirror,vertical=mirror)
+        icon(d,5,seam,206,mirror=mirror,vertical=mirror,z=9)
     for sign,x in ((-1,44),(1,525)):
         arrow = f"pack/arrow {sign}"
-        icon(d,6,x,206,(arrow,),mirror=sign==1)
+        icon(d,6,x,206,(arrow,),mirror=sign==1,z=9)
         d.button(scene,arrow,x,206,39,51,"pack/shift "+str(sign),caption=False)
         g.toggle("pack/refresh",arrow,True)
         end = f"{arrow} end"
@@ -153,6 +177,7 @@ def draw(d):
     d.startotal(scene,546,352)
     d.back(scene,d.route(scene,"home"))
     g.spawn("box/refresh number","pack/refresh",.01)
+    g.spawn("pack/refresh","pack/draw",.01)
     for n in range(1,5):
         g.compare("pack/refresh","pack",n,f"pack/view {n}")
         g.assign(f"pack/view {n}","pack/painted",n-1)
