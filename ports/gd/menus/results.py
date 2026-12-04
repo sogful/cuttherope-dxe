@@ -377,7 +377,8 @@ class resultpanel(roundbuilder):
         g.assign(entry,"results/frame",0)
         g.assign(entry,"results/unlocked",0)
         self.alpha("boot/start",panel,0)
-        self.alpha(entry,panel,1,31/60)
+        self.alpha(entry,panel,0)
+        self.alpha(entry+" park round",panel,1,.2)
         g.assign(self.at(16),"results/unlocked",1)
         g.compare("game/clock","scene",10,tick)
         records = g.pending[tick]
