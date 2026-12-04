@@ -54,6 +54,7 @@ def build(demo):
     g.trigger(enable,3022,{51:station,155:1,13:1,350:1,460:1})
     arrive = "cursor/position jetpack"
     g.spawn(enable,arrive,.10)
+    g.trigger(arrive,1819,{})
     g.trigger(arrive,3022,{51:start,155:1,13:1,350:1,460:1})
     arena = "cursor/jetpack bounds"
     g.toggle("boot/start",arena,False)
