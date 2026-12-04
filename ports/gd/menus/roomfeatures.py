@@ -275,6 +275,18 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
     ink=group+" ink"
     if group not in g.groups:
         presentation.quad(builder,"obj_hat",band,(group,ink),roundlayers.support,scale=unit*.7,restore=False)
+        hatsize=unit*.7
+        ref=presentation.atlas("obj_hat")[band]
+        base=builder.demo.catalog[f"obj_hat#{band}"]
+        for frame in (2,3,4):
+            mark=group+f" flash {frame}"
+            offset=presentation.atlas("obj_hat")[frame]
+            art=builder.demo.catalog[f"obj_hat#{frame}"]
+            dx=(offset[0]-ref[0]+(art["width"]-base["width"])/2)*hatsize
+            dy=(161-offset[1]+ref[1]+(base["height"]-art["height"])/2)*hatsize
+            presentation.quad(builder,"obj_hat",frame,(group,ink,mark),roundlayers.pickupeffect,
+                              x=presentation.center[0]+dx,y=presentation.center[1]+dy,scale=hatsize,restore=False)
+            g.toggle("boot/start",mark,False)
         g.toggle("boot/start",group,False)
         g.move("boot/start",group,parking,0)
     layout(g,init,clear,group,slot,x,y)
@@ -289,14 +301,32 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
     g.move(clear,ink,-dx,-dy)
     rotate(builder,clear,group,-angle)
     builder.path(index,slot,group,entry,x,y,scale,init,clear)
-    g.assign(init,"hats/cooldown",0)
+    artid=band*2+rank
     test=f"hats/check {n}"
+    read=test+" mouth"
+    g.assign(init,slot+" look",artid)
+    g.assign(init,slot+" cooldown",0)
+    g.assign(init,slot+" phase",0)
+    for frame in (2,3,4):
+        g.toggle(clear,group+f" flash {frame}",False)
+    for stage in (0,2,3,4):
+        event=group+f" show {stage}"
+        if event not in g.pending:
+            for frame in (2,3,4):
+                g.toggle(event,group+f" flash {frame}",frame==stage)
+        route=slot+f" show {stage}"
+        if not any(fields.get(51)==g.group(event) for _,fields in g.pending.get(route,())):
+            g.compare(route,slot+" look",artid,event)
     channel(g,"hats/ready",slot,init,clear,test)
     hit=test+" enter "+str(mate)
     g.assign(init,slot+" pair",mate)
     if hit not in g.groups:
         g.compare(test+" inside",slot+" pair",mate,hit)
-        g.assign(hit,"hats/cooldown",24)
+        g.assign(hit,"hats/transit",3)
+        g.assign(hit,"hats/destination",mate)
+        g.assign(hit,other+" cooldown",24)
+        g.spawn(hit,slot+" flash")
+        g.toggle(hit,"game/candy",False)
         for axis in "xy":
             v="hat velocity "+axis
             builder.calc(hit,"hat square "+axis,v,3,v)
@@ -308,13 +338,7 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
         for _ in range(4):
             builder.calc(hit,"hat quotient","hat norm squared",4,"hat speed")
             builder.calc(hit,"hat speed","hat speed",1,"hat quotient",.5)
-        builder.calc(hit,"hat speed","hat speed",factor=1.26)
-        for axis in "xy":
-            builder.calc(hit,axis,other+axis,factor=16)
-            builder.calc(hit,"exit offset",other+" normal "+axis,factor=16*16*unit/1024)
-            builder.calc(hit,axis,axis,1,"exit offset")
-            builder.calc(hit,"exit velocity","hat speed",3,other+" normal "+axis,factor=1024,divide=True)
-            builder.calc(hit,"last"+axis,axis,2,"exit velocity")
+        builder.calc(hit,"hat exit speed","hat speed",factor=1.26)
         g.assign(hit,"rope settling",0)
         g.assign(hit,"game/float",0)
         builder.calc(hit,"game/acceleration","game/gravity")
@@ -323,18 +347,57 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
             g.compare(hit,f"grab{k}state",1,f"cut/release {k}")
     if test in g.pending:
         return
+    exit=f"hats/exit {n}"
+    g.compare("hats/emerge","hats/destination",n,exit)
     for axis in "xy":
-        builder.calc(test,"hat velocity "+axis,axis,2,"last"+axis)
-        builder.calc(test,"feature "+axis,"pos"+axis,2,slot+axis)
+        builder.calc(exit,axis,slot+axis,factor=16)
+        builder.calc(exit,"exit offset",slot+" normal "+axis,factor=16*16*unit/1024)
+        builder.calc(exit,axis,axis,1,"exit offset")
+        builder.calc(exit,"exit velocity","hat exit speed",3,slot+" normal "+axis,factor=1024,divide=True)
+        builder.calc(exit,"last"+axis,axis,2,"exit velocity")
+    g.spawn(exit,slot+" flash")
+    g.toggle(exit,"game/candy",True)
+    #//////////////////////////////////////////////////////////////////////#
+    clock=slot+" clock"
+    g.compare("hats/tick",slot+" present",1,clock)
+    g.compare(clock,slot+" cooldown",0,slot+" cool",1)
+    g.trigger(slot+" cool",1817,{80:g.item(slot+" cooldown"),77:-1})
+    g.assign(slot+" flash",slot+" phase",1)
+    g.spawn(slot+" flash",slot+" show 2")
+    g.compare(clock,slot+" phase",0,slot+" animation",1)
+    g.trigger(slot+" animation",1817,{80:g.item(slot+" phase"),77:1})
+    for phase,frame in ((3,3),(4,4),(7,0)):
+        g.compare(slot+" animation",slot+" phase",phase,slot+f" show {frame}")
+    g.assign(slot+" show 0",slot+" phase",0)
+    g.compare(test,slot+" cooldown",0,test+" available")
+    g.compare(test+" available","hats/transit",0,read)
+    for axis in "xy":
+        builder.calc(read,"hat velocity "+axis,axis,2,"last"+axis)
+        builder.calc(read,"feature origin",slot+axis,factor=16)
+        builder.calc(read,"feature "+axis,axis,2,"feature origin")
     dx,dy=slot+" normal x",slot+" normal y"
-    dot(builder,test,"hat inward","hat velocity x","hat velocity y",dx,dy)
+    dot(builder,read,"hat inward","hat velocity x","hat velocity y",dx,dy)
     eligible=test+" facing"
-    g.compare(test,"hat inward",1,eligible,2)
-    for perpendicular,label in ((False,"depth"),(True,"width")):
-        dot(builder,eligible,label,"feature x","feature y",dx,dy,perpendicular)
-        builder.calc(eligible,label,label,absolute=True)
-    g.compare(eligible,"depth",round(16*scale)+1,test+" close",2)
-    g.compare(test+" close","width",round(38*scale)+1,test+" inside",2)
+    g.compare(read,"hat inward",1,eligible,2)
+    dot(builder,eligible,"hat depth","feature x","feature y",dx,dy)
+    dot(builder,eligible,"hat across","feature x","feature y",dx,dy,True)
+    dot(builder,eligible,"hat slide","hat velocity x","hat velocity y",dx,dy,True)
+    half=round(20*unit*16)
+    depth=round(15*unit*16)
+    width=round(70*unit*16)+half
+    g.compare(eligible,"hat depth",half+1,test+" front",2)
+    builder.calc(test+" front","hat previous depth","hat depth",2,"hat inward")
+    g.compare(test+" front","hat previous depth",-depth-half-1,test+" crosses",1)
+    swept=test+" sweep"
+    g.compare(test+" crosses","hat depth",-depth-half,swept,2)
+    builder.calc(swept,"hat fraction","hat depth",factor=-1)
+    g.trigger(swept,1817,{80:g.item("hat fraction"),77:-depth-half})
+    builder.calc(swept,"hat intercept","hat fraction",3,"hat slide")
+    builder.calc(swept,"hat intercept","hat intercept",4,"hat inward")
+    builder.calc(swept,"hat across","hat across",1,"hat intercept")
+    g.trigger(test+" crosses",1817,{80:g.item("hat across"),77:-half})
+    builder.calc(test+" crosses","hat distance","hat across",absolute=True)
+    g.compare(test+" crosses","hat distance",width+1,test+" inside",2)
 
 
 def electro(builder,index,entry,x,y,n,init,clear):
@@ -462,9 +525,12 @@ def features(builder):
     g=builder.g
     for node in ("game/contacts","game/outcome motion"):
         g.compare(node,"game/layout",25,"expansion/motion",1)
-    g.compare("game/contacts","hats/cooldown",0,"hats/cool",1)
-    g.trigger("hats/cool",1817,{80:g.item("hats/cooldown"),77:-1})
-    g.compare("game/contacts","hats/cooldown",0,"hats/ready")
+    g.assign("game/prepare","hats/transit",0)
+    g.spawn("game/contacts","hats/ready")
+    g.compare("game/step","hats/transit",0,"hats/count transit",1)
+    g.trigger("hats/count transit",1817,{80:g.item("hats/transit"),77:-1})
+    g.compare("hats/count transit","hats/transit",0,"hats/emerge")
+    g.spawn("game/step","hats/tick")
     for box in range(2,5):
         room=f"expansion/box {box}"
         g.toggle("boot/start",room,False)

@@ -416,7 +416,8 @@ class roundbuilder:
         g.spawn("game/clock","game/clock",.0333)
         g.compare("game/clock","animation/winning",1,"game/outcome motion")
         g.compare("game/clock","scene",8,"game/while playing")
-        g.compare("game/while playing","game/active",1,node)
+        g.compare("game/while playing","game/active",1,"game/step")
+        g.compare("game/step","hats/transit",0,node)
 
     def distance(self,node,slot):
         prefix = slot+" contact "
