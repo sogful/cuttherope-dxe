@@ -31,12 +31,9 @@ def buildsave(demo):
     persistent.append("save/language")
     for index,code in enumerate(demo.locales):
         if index:
-            g.compare(restore,"save/language",index,f"language/en to {code}")
-        for previous in demo.locales:
-            if code!=previous:
-                apply = f"language/{previous} to {code}"
-                g.assign(apply,"save/language",index)
-                g.spawn(apply,"save/request")
+            g.compare(restore,"save/language",index,f"language/change {code}")
+        g.assign(f"language/show {code}","save/language",index)
+        g.spawn(f"language/show {code}","save/request")
 
     for item in persistent:
         g.object(3641,0,420,{80:g.item(item),491:1})

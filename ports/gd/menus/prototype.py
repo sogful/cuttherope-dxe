@@ -70,6 +70,7 @@ class demo:
         self.park["binding"] = self.park["loading dim"] = self.park["covers"]
         self.langpark = {code:18000+i*690 for i,code in enumerate(self.locales)}
         self.hitboxes = {scene:[] for scene in screens}
+        self.heldbuttons = {}
         self.g.item("scene")
         self.g.item("level")
         self.g.item("language")
@@ -134,6 +135,8 @@ class demo:
                 paints.insert(0,underpaint(self.data/frame["source"],scale,backdrop))
         else:
             paints = [geometry]
+        if getattr(self,"variantfilter",None):
+            paints = self.variantfilter(key,paints,scale,rotation)
         cosine = math.cos(math.radians(rotation))
         sine = math.sin(math.radians(rotation))
         linked = self.g.group("object/"+scene+"/"+key+"/"+str(len(self.g.objects)))
@@ -164,12 +167,24 @@ class demo:
     def control(self,scene,row,text,action,caption=True,size=16):
         key,x,y,w,h,_ = row
         self.placed(scene,row,3)
+        self.heldbutton(scene,row,action,3)
         if caption:
             self.label(scene,text,x,y+.5,size,w-12)
         self.button(scene,text,x,y,w,h,action,caption=False)
 
     def back(self,scene,action):
         self.button(scene,"back",23,69,46,45,action,caption=False)
+
+    def heldbutton(self,scene,row,action,z,order=80):
+        variants = {"menu_buttons#0":"menu_buttons#1","menu_buttons#3":"menu_buttons#2",
+                    "menu_options_packed#0":"menu_options_packed#1"}
+        key,x,y,w,h,angle = row
+        if key not in variants:
+            return
+        linked = self.sprite(scene,variants[key],x,y,w,h,z=z,order=order,rotation=angle)
+        self.heldbuttons[scene,action] = linked
+        self.g.trigger("boot/start",1007,{51:linked,35:0,10:0})
+        self.g.trigger("game/release",1007,{51:linked,35:0,10:0})
 
     def button(self,scene,text,x,y,w,h,action,localized=True,caption=True,art=None):
         area = w-10
@@ -180,6 +195,7 @@ class demo:
             h = frame["height"]*scale
             area = w-14
             self.sprite(scene,art,x,y,w,h,z=9 if scene=="quit" else 5,order=-600 if scene=="quit" else 4)
+            self.heldbutton(scene,(art,x,y,w,h,0),action,9 if scene=="quit" else 5,-540 if scene=="quit" else 80)
         if caption:
             size = min(16.5,h*.43) if art else min(13,h*.38)
             self.label(scene,text,x,y,size,area,localized)
@@ -488,6 +504,7 @@ class demo:
             _,x,y,w,h,_ = row
             action=f"language/select {code}"
             self.sprite(scene,"menu_buttons#3",x,y,w,h,z=1)
+            self.heldbutton(scene,("menu_buttons#3",x,y,w,h,0),action,1)
             self.button(scene,name,x,y,w,h,action,False,caption=False)
             self.label(scene,name,x,y+1,15,w-12,False)
             if code in self.locales:
@@ -504,21 +521,23 @@ class demo:
         if code!="en":
             self.g.toggle("boot/start","locale/"+code,False)
             self.g.toggle("boot/start",dot,False)
-        for oldcode in self.locales:
-            if oldcode==code:
-                continue
-            event = f"language/{oldcode} to {code}"
-            self.g.compare(select,"language",self.locales.index(oldcode),event)
-            self.g.move(event,"locale/"+oldcode,0,self.langpark[oldcode])
-            self.g.toggle(event,"locale/"+oldcode,False)
-            previousdot = f"art/language tick {oldcode}"
-            self.g.move(event,previousdot,0,statepark)
-            self.g.toggle(event,previousdot,False)
-            self.g.assign(event,"language",target)
-            self.g.toggle(event,"locale/"+code,True)
-            self.g.move(event,"locale/"+code,0,-self.langpark[code])
-            self.g.move(event,dot,0,-statepark)
-            self.g.toggle(event,dot,True)
+        change = f"language/change {code}"
+        show = f"language/show {code}"
+        hide = f"language/hide {code}"
+        for mode in (1,2):
+            self.g.compare(select,"language",target,change,mode)
+        self.g.spawn(change,"language/hide current")
+        self.g.spawn(change,show,.01)
+        self.g.compare("language/hide current","language",target,hide)
+        self.g.move(hide,"locale/"+code,0,self.langpark[code])
+        self.g.toggle(hide,"locale/"+code,False)
+        self.g.move(hide,dot,0,statepark)
+        self.g.toggle(hide,dot,False)
+        self.g.assign(show,"language",target)
+        self.g.toggle(show,"locale/"+code,True)
+        self.g.move(show,"locale/"+code,0,-self.langpark[code])
+        self.g.move(show,dot,0,-statepark)
+        self.g.toggle(show,dot,True)
 
     def drawabout(self):
         from .credits import drawcredits
@@ -591,6 +610,14 @@ class demo:
         resultpanel(self).build()
 
     def wirehitboxes(self):
+        self.g.assign("input/click","input/releasing",0)
+        self.g.assign("input/click","input/release id",0)
+        self.g.compare("game/release","input/held button",0,"input/release button",1)
+        self.g.assign("input/release button","input/releasing",1)
+        self.g.trigger("input/release button",3619,{80:self.g.item("input/held button"),476:1,
+            51:self.g.item("input/release id"),478:1,479:1,481:1,482:3,485:1})
+        self.g.assign("input/release button","input/held button",0)
+        self.g.compare("input/release button","menu transition",0,"input/check cover")
         self.g.compare("input/click","menu transition",0,"input/check cover")
         self.g.compare("input/check cover","box opening",0,"input/ready")
         for scene,targets in self.hitboxes.items():
@@ -609,7 +636,18 @@ class demo:
                         checks[check] = link
                     hit = checks[check]
                 commit = f"{contact} commit"
-                self.g.spawn(hit,commit,.01)
+                held = self.heldbuttons.get((scene,action))
+                if held is None:
+                    if any(page==scene for page,_ in self.heldbuttons):
+                        self.g.compare(hit,"input/releasing",0,commit)
+                    else:
+                        self.g.spawn(hit,commit,.01)
+                else:
+                    press = f"{contact} press"
+                    self.g.compare(hit,"input/releasing",0,press)
+                    self.g.trigger(press,1007,{51:held,35:1,10:0})
+                    self.g.assign(press,"input/held button",held)
+                    self.g.compare(hit,"input/release id",held,commit)
                 ready = f"{contact} ready"
                 self.g.compare(commit,"scene",states[scene],ready)
                 self.g.compare(ready,"menu transition",0,action)
