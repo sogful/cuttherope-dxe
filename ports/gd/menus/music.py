@@ -39,6 +39,8 @@ def buildmusic(demo):
         g.compare(node,"music",1,play)
         g.compare("settings/music 1 apply",context,mode,play)
 
+    stop("boot/start")
+    g.assign("boot/start",context,0)
     enter("music/intro",intro,"music/play intro")
     enter("music/menu",menu,"music/play menu")
     enter("music/round",roundtrack,"music/play round")
@@ -47,7 +49,7 @@ def buildmusic(demo):
     if "intro/reveal custom screen" in g.groups:
         g.spawn("intro/reveal custom screen","music/intro")
     g.spawn("intro/show home","music/menu")
-    g.compare("loading/open rainbow",context,roundtrack,"music/round",2)
+    g.spawn("game/prepare","music/round")
     for node,(source,target) in g.routes.items():
         if source in ("pause","results") and target in ("levels","home"):
             g.spawn(node,"music/menu")
