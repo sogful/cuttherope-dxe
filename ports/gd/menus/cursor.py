@@ -8,11 +8,16 @@ def build(demo):
     anchor = 600,1440
     g.object(2016,*anchor,{57:g.group(mouse),274:g.group(mouse),155:1})
     demo.park["cursor"] = 0
+    hint = demo.catalog["tutorial_signs#9"]
+    factor = hint["height"]*(camera_height/480)/3/demo.catalog["cursor#image"]["height"]
     for key,state in (("cursor#image",idle),("cursor_active#image",held)):
         frame = demo.catalog[key]
-        width,height = frame["width"]*camera_width/2560,frame["height"]*camera_width/2560
+        width,height = frame["width"]*factor,frame["height"]*factor
         demo.sprite("cursor",key,anchor[0]+width/2,anchor[1]-height/2,width,height,
                     extra=(g.group(mouse),g.group(state)),z=11,order=28000)
+    for node,opacity in (("intro/pan to custom screen",0),("intro/reveal custom screen",1),
+                         ("intro/pan to home",0),("intro/show home",1)):
+        g.trigger(node,1007,{51:g.group(mouse),35:opacity,10:0})
     g.text(f"inf_inp:2 cursor {g.group(mouse)}",700,1420)
     g.text(f"inf_inp:2 modLoaded {g.group('cursor/mod ready')}",700,1395)
     g.assign("cursor/mod ready","cursor/mod",1)
