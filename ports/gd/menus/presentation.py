@@ -43,7 +43,7 @@ def quad(builder,name,index,groups,z,x=center[0],y=center[1],scale=unit,angle=0,
         x,y = x+dx*c+dy*s,y-dx*s+dy*c
     if name!="hud_ui":
         groups = (*groups,"viewport/world")
-    builder.sprite(key,x,y,width*scale,height*scale,groups,z,angle)
+    return builder.sprite(key,x,y,width*scale,height*scale,groups,z,angle)
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -197,22 +197,31 @@ def hooks(builder,slots,readmap):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def build(builder,slots,segments,readmap):
-    from . import levelart
+def clock(g):
+    from .prototype import states
 
-    g = builder.g
-    backdrop(builder)
     g.spawn("boot/start","animation/clock",.05)
     g.spawn("animation/clock","animation/clock",.05)
-    g.compare("animation/clock","scene",8,"animation/in game")
+    g.compare("animation/clock","scene",states["rainbow"],"animation/in game")
+    g.compare("animation/clock","animation/winning",1,"animation/win clock")
+    g.compare("animation/win clock","scene",states["results"],"animation/in game")
     g.trigger("animation/in game",1817,{80:g.item("animation/phase"),77:1})
     g.compare("animation/in game","animation/phase",2,"animation/decimated")
     g.assign("animation/decimated","animation/phase",0)
     g.compare("animation/decimated","game/active",1,"animation/advance")
     g.spawn("animation/advance","animation/hud advance")
     g.compare("animation/decimated","animation/winning",1,"animation/hud advance")
+
+
+def build(builder,slots,segments,readmap):
+    from . import levelart, pickups
+
+    g = builder.g
+    backdrop(builder)
+    clock(g)
     characters(builder)
     stars(builder)
+    pickups.build(builder,slots)
     mass = f"game/draw{segments}"
     for frame in range(3):
         quad(builder,"candies/obj_candy_01_new",frame,(mass,"game/candy"),roundlayers.candy+frame,scale=unit*.71)

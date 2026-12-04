@@ -13,7 +13,7 @@ sections = {
     "rooms": (37, ("level data", "hud")),
     "menus": (38, ("home", "box", "levels", "settings", "language", "about", "quit", "reset", "pause", "rainbow")),
     "results": (39, ("results",)),
-    "effects": (37, ("tutorial", "trail", "animation")),
+    "effects": (37, ("tutorial", "trail", "animation", "pickups")),
     "transitions": (40, ("switch", "doors", "loading", "transition", "shadow", "splash", "intro")),
     "captions": (41, ("captions", "caption positions", "caption shelf", "caption scene", "locale")),
     "audio": (42, ("audio", "music", "shelf")),

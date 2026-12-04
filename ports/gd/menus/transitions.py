@@ -192,6 +192,7 @@ def choreograph(demo):
             g.assign(node,"menu transition",1)
             done = after(node,flaptime+.02,"park round")
             deferpark(node,done,("rainbow",),("shelf/return","captions/hide rainbow"))
+            g.assign(done,"animation/winning",0)
             g.spawn(node,"doors/fold now")
             g.spawn(node,"doors/close results",.012)
             g.assign(done,"menu transition",0)
