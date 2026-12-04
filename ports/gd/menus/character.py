@@ -1,5 +1,5 @@
 from . import frameblend, roundlayers
-from .presentation import frameoffset, quad
+from .presentation import quad
 
 
 def build(builder):
@@ -24,18 +24,7 @@ def build(builder):
     def draw(key):
         return quad(builder,*key,("game/target",),roundlayers.target)
 
-    if reduced:
-        images = frameblend.layers(g,"animation/target",keys,draw)
-    else:
-        images = {}
-        artwork = {}
-        for key in keys:
-            atlas,frame = key
-            asset = builder.demo.catalog[f"{atlas}#{frame}"]
-            signature = asset["geometry"],tuple(asset["layers"]),frameoffset(builder,atlas,frame)
-            if signature not in artwork:
-                artwork[signature] = frozenset((draw(key),))
-            images[key] = artwork[signature]
+    images = frameblend.layers(g,"animation/target",keys,draw)
     groups = frozenset().union(*images.values())
     cursor = "animation/target frame"
     sample = "animation/target sample"

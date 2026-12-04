@@ -62,6 +62,10 @@ def layers(g, name, frames, draw):
     # Preserve scarce GD group IDs for the other rooms.
     budget = max(2,len(frames)//3)
     keep = set(shared[:budget])
+    if name=="animation/target":
+        for mask in shared[budget:budget*2]:
+            if counts[mask]*(mask.bit_count()-1)>=32:
+                keep.add(mask)
     available = sorted(available,reverse=True)
     sets = defaultdict(set)
     groups = {}
