@@ -390,6 +390,10 @@ class demo:
                 clear = f"reset/lock tile {index:02}"
                 self.g.compare(select,marked,1,action)
                 self.g.compare(f"results/mark {index-1:02}",marked,0,show)
+                skip = f"pause/skip to {index:02}"
+                self.g.compare("pause/skip","level",index-1,skip)
+                self.g.compare(skip,marked,0,show)
+                self.g.spawn(skip,"save/request",.03)
                 self.g.compare("reset/confirm",marked,1,clear)
                 for event,active in ((show,True),(clear,False)):
                     self.g.assign(event,marked,int(active))
@@ -680,6 +684,8 @@ class demo:
         buildsound(self)
         from .music import buildmusic
         buildmusic(self)
+        from .cursor import build as buildcursor
+        buildcursor(self)
         self.g.labels(lambda event:event.split("/")[0])
         gateboot(self.g,starter)
         return self.g
@@ -705,4 +711,7 @@ if __name__=="__main__":
     if args.fixture:
         title = "Swipe test"
     export(args.output,args.name or title,compiled.objects,compiled.colors,font=5 if args.font6 else None)
+    if args.font6 and not args.english_test and not args.fixture and args.data == defaultdata:
+        from ..textures.review.costs import publish
+        publish(compiled)
     print(f"{len(compiled.objects)} objects, {len(compiled.groups)} groups")
