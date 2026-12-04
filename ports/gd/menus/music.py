@@ -48,7 +48,7 @@ def buildmusic(demo):
 
     if "intro/reveal custom screen" in g.groups:
         g.spawn("intro/reveal custom screen","music/intro")
-    g.spawn("intro/show home","music/menu")
+    g.spawn("intro/show home","music/menu",.5)
     stop("music/loading")
     g.assign("music/loading",context,0)
     g.compare("music/show round",context,0,"music/round")
