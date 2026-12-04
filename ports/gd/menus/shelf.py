@@ -166,6 +166,7 @@ def parktranslations(demo):
     languages = {graph.groups["locale/"+code]:code for code in demo.locales}
     chapters = {graph.groups[name]:n for n in range(1,101)
                 if (name := f"tutorial/level {n}") in graph.groups}
+    strip = graph.groups.get("pack/strip")
     banks = {}
     memberships = {}
     pages = {}
@@ -176,7 +177,7 @@ def parktranslations(demo):
         if groups not in memberships:
             ids = tuple(map(int,groups.split(".")))
             scene = scenes.get(ids[0])
-            if scene is None:
+            if scene is None or strip in ids:
                 memberships[groups] = None
                 continue
             code = next((languages[i] for i in ids if i in languages),None)

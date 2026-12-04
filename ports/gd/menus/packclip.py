@@ -59,33 +59,45 @@ def groupcolumns(g,rows):
     return columns
 
 
-def edges(d):
-    from .prototype import camera_width
-    from .shadow import outershade
+def clipstrip(g,start,travel,full):
+    from .fontatlas import glyphs
+    from .graph import encode
+    from base64 import urlsafe_b64decode
 
-    g = d.g
-    member = d.viewgroup("box")
-    rows = [row for row in g.objects if row.get(57)==str(d.viewgroup("backdrop")) and row[1]==495]
-    for left,right in ((0,leftedge),(rightedge,camera_width)):
-        name = f"pack/edge mask {leftedge if left==0 else rightedge}"
-        mark = g.group(f"object/box/edge mask {left}")
-        mask = g.group(name)
-        members = f"{member}.{mask}"
-        g.toggle("boot/start",name,False)
-        g.toggle("pack/clear masks",name,False)
-        for row in rows:
-            x,y = row[2],row[3]-d.park["backdrop"]
-            halfw,halfh = row[128]*19.2,row[129]*19.2
-            x0,x1 = max(left,x-halfw),min(right,x+halfw)
-            y0,y1 = max(126,y-halfh),min(284,y+halfh)
-            if x1<=x0 or y1<=y0:
+    rows = g.objects[start:]
+    del g.objects[start:]
+    columns = {}
+    for row in rows:
+        if str(full) in str(row[57]).split("."):
+            g.objects.append(row)
+            continue
+        if row[1]==914 and 32 in row:
+            text = urlsafe_b64decode(row[31]).decode()
+            metrics = glyphs("-uhd")
+            if len(text)>1 and all(c in metrics for c in text):
+                advances = [metrics[c]["xadvance"]*row[32]/4 for c in text]
+                x = row[2]-sum(advances)/2
+                for char,advance in zip(text,advances):
+                    if char.strip():
+                        part = {**row,2:x+advance/2,31:encode(char)}
+                        columns.setdefault(math.floor(part[2]/width),[]).append(part)
+                    x += advance
                 continue
-            if row.get(6,0)%360:
-                raise ValueError("rotated cardboard mask needs polygon clipping")
-            g.objects.append({**row,2:(x0+x1)/2,3:(y0+y1)/2+d.park["box"],24:7,
-                              25:1200+row[25],57:members,108:mark,128:(x1-x0)/38.4,129:(y1-y0)/38.4})
-        color,opacity = outershade(d.data/d.catalog["menu_bgr_shadow#0"]["source"])
-        g.rect((left+right)/2,205+d.park["box"],right-left,158,g.tint(color,opacity/255),(member,mask),7,6500)
+        columns.setdefault(math.floor(row[2]/width),[]).append(row)
+    for column,parts in columns.items():
+        mid = (column+.5)*width
+        if mid-travel<leftedge or mid>rightedge:
+            name = f"pack/column {column}"
+            group = g.group(name)
+            left = mid<=rightedge
+            at = math.ceil(leftedge-mid) if left else math.floor(rightedge-mid)
+            for show,value,mode in ((True,at-1 if left else at+1,1 if left else 2),
+                                    (False,at,2 if left else 1)):
+                g.trigger("pack/clip cards",1811,{80:g.item("pack/offset"),77:value,88:mode,
+                                                 51:group,56:int(show)})
+            for part in parts:
+                part[57] += f".{group}"
+        g.objects.extend(parts)
 
 
 def cardwindow(g,card,x):
@@ -95,13 +107,19 @@ def cardwindow(g,card,x):
     g.compare("pack/clip cards","pack/offset",math.floor(leftedge-60-x),left,1)
     g.compare(left,"pack/offset",math.ceil(rightedge+60-x),active,2)
     g.toggle(active,card,True)
-    g.compare(active,"pack/offset",math.ceil(leftedge+66-x),f"pack/edge mask {leftedge}",2)
-    g.compare(active,"pack/offset",math.floor(rightedge-66-x),f"pack/edge mask {rightedge}",1)
+    full = card+" whole"
+    clipped = card+" partial"
+    g.toggle("boot/start",clipped,False)
+    g.toggle(active,full,False)
+    g.toggle(active,clipped,True)
+    g.compare(active,"pack/offset",math.ceil(leftedge+65-x)-1,full+" left",1)
+    g.compare(full+" left","pack/offset",math.floor(rightedge-65-x)+1,full+" inside",2)
+    g.toggle(full+" inside",full,True)
+    g.toggle(full+" inside",clipped,False)
 
 
 def reveal(g,rows,cx,pitch):
     columns = groupcolumns(g,rows)
-    g.spawn("pack/draw","pack/clear masks")
     g.spawn("pack/draw","pack/clip cards")
     for n in range(1,5):
         shift = (n-1)*pitch

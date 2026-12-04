@@ -1,4 +1,5 @@
 import json
+import math
 from functools import cache
 
 import cv2
@@ -88,6 +89,7 @@ def icon(d,index,x,y,group=(),mirror=False,vertical=False,z=6):
 
 
 def draw(d):
+    from .packpaint import stripart
     g = d.g
     scene = "box"
     _,cx,cy,w,h,_ = d.matches(scene,"menu_pack_selection#0")[0]
@@ -96,28 +98,38 @@ def draw(d):
 
     center = camera_width/2
     middle = camera_bottom+camera_height/2
-    tile = json.loads((images/"menu_pack_ui.json").read_bytes())["frames"][1]
-    source,part = tile["sourceSize"],tile["spriteSourceSize"]
-    mx = center+(part["x"]+(part["w"]-source["w"])/2)*2/9
-    my = middle-(part["y"]+(part["h"]-source["h"])/2)*2/9
+    ui = json.loads((images/"menu_pack_ui.json").read_bytes())["frames"]
+    cards = json.loads((images/"menu_pack_selection.json").read_bytes())["frames"]
+    def anchor(tile):
+        source,part = tile["sourceSize"],tile["spriteSourceSize"]
+        return (center+(part["x"]+(part["w"]-source["w"])/2)*2/9,
+                middle-(part["y"]+(part["h"]-source["h"])/2)*2/9)
+    mx,my = anchor(ui[1])
     first = len(g.objects)
     icon(d,1,mx,my,z=3)
     rows = g.objects[first:]
     del g.objects[first:]
-    packclip.reveal(g,rows,center+(340-source["w"]/2)*2/9,pitch)
+    packclip.reveal(g,rows,center+(340-ui[1]["sourceSize"]["w"]/2)*2/9,pitch)
     for n,pack in enumerate(packs,1):
         offset = (n-1)*pitch
         x = cx+offset
         card = f"pack/card {n}"
         start = len(g.objects)
+        full,partial = g.group(card+" whole"),g.group(card+" partial")
         unlocked,locked = f"pack/open {n}",f"pack/locked {n}"
-        _,hx,hy,hw,hh,_ = d.matches(scene,"menu_pack_ui#0")[0]
+        hx,hy = anchor(ui[0])
+        hw,hh = (ui[0]["frame"][axis]*2/9 for axis in ("w","h"))
         color = bytes(pack["boxHoleBgColor"]).hex()
-        g.rect(hx+offset,hy+d.park[scene],hw,hh,g.tint(color),
-               (d.viewgroup(scene),g.group(strip),g.group(unlocked)),1)
+        for column in range(math.ceil(hw/3)):
+            span = hw/math.ceil(hw/3)
+            g.rect(hx+offset-hw/2+(column+.5)*span,hy+d.park[scene],span+.03,hh,g.tint(color),
+                   (d.viewgroup(scene),g.group(strip),g.group(unlocked)),1)
         key = f"menu_pack_selection#{n-1}"
         frame = d.catalog[key]
-        d.sprite(scene,key,x,cy,frame["width"]*2/9,frame["height"]*2/9,(g.group(strip),),z=5)
+        tx,ty = anchor(cards[n-1])
+        d.sprite(scene,key,tx+offset,ty,frame["width"]*2/9,frame["height"]*2/9,(g.group(strip),full),z=5)
+        d.sprite(scene,key,tx+offset,ty,frame["width"]*2/9,frame["height"]*2/9,(g.group(strip),partial),z=5,
+                 geometry=stripart(images/"menu_pack_selection.png",n-1))
         for code in d.locales:
             strings = json.loads((images.parent/"locales"/(code+".json")).read_bytes())
             d.label(scene,f"{n}. "+strings[pack["packName"]],x,239,11,w-8,codes=(code,),literal=True,extra=(strip,))
@@ -129,16 +141,20 @@ def draw(d):
                 hint = hint.replace("*","").replace("%d",str(pack["unlockStars"]))
                 d.label(scene,hint,x,144,7,133,codes=(code,),literal=True,extra=(strip,locked))
         if n>1:
-            icon(d,2,x,189,(strip,locked))
+            icon(d,2,x,189,(strip,locked,card+" whole"))
+            lw,lh,_ = trimart(2)
+            d.sprite(scene,"menu_pack_ui#2",x,189,lw*2/9,lh*2/9,(g.group(strip),g.group(locked),partial),z=6,
+                     geometry=stripart(images/"menu_pack_ui.png",2))
             d.sprite(scene,"menu_results#13",x+8,181,13.3,13.3,
                      (g.group(strip),g.group(locked)),z=7)
             d.label(scene,str(pack["unlockStars"]),x-6,181,9,21,False,(strip,locked))
         for row in g.objects[start:]:
             row[57] = f"{row[57]}.{g.group(card)}"
+        packclip.clipstrip(g,start,(len(packs)-1)*pitch,full)
         pivot = g.group(card+" center")
         g.rect(x,cy+d.park[scene],.1,.1,g.tint("000000",0),(d.viewgroup(scene),g.group(strip),pivot))
         squash = card+" settle"
-        g.compare("pack/at rest","pack",n,squash+" check")
+        g.compare("pack/finish scroll","pack",n,squash+" check")
         g.compare(squash+" check",squash,0,squash)
         g.assign(squash,squash,1)
         g.spawn(squash,squash+" ready",.61)
@@ -173,7 +189,6 @@ def draw(d):
             g.compare(enter,"save/all boxes",1,allowed)
             g.assign(allowed,"pack/access",1)
             g.compare(enter,"pack/access",1,route)
-    packclip.edges(d)
     for x,seam,mirror in ((74.8,64,False),(494.1,504.9,True)):
         icon(d,4,x,206,mirror=mirror,vertical=mirror,z=1)
         icon(d,5,seam,206,mirror=mirror,vertical=mirror,z=9)
@@ -264,4 +279,8 @@ def gestures(d,cx,cy,w,h):
     g.compare("pack/settle","pack/distance",3,"pack/at rest",2)
     copy(g,"pack/at rest","pack/offset","pack/destination")
     g.assign("pack/at rest","pack/settling",0)
+    b.calc("pack/at rest","pack/settled change","pack",2,"pack/last settled",absolute=True)
+    g.compare("pack/at rest","pack/settled change",0,"pack/finish scroll",1)
+    copy(g,"pack/at rest","pack/last settled","pack")
+    g.assign("boot/start","pack/last settled",1)
     g.spawn("pack/settle","pack/draw")
