@@ -56,7 +56,18 @@ def choreograph(demo):
     g.rect(cx,cy,.1,.1,g.tint("000000",0),(g.group("art/screen pivot"),))
     restart = "rainbow/restart"
     g.spawn(restart,"transition/reload round")
-    fade(restart,.15,"ffffff")
+    switch(restart,.15)
+    alpha(restart,"art/fade ffffff",1,.15)
+    g.assign(restart,"room reveal",2)
+    g.assign("pause/advance","menu transition",1)
+    g.assign("pause/advance","room reveal",2)
+    alpha("pause/advance","art/fade ffffff",1)
+    g.spawn("game/ready","transition/room settled",.08)
+    for mode,event in ((1,"loading/reveal round"),(2,"transition/reveal reload")):
+        g.compare("transition/room settled","room reveal",mode,event)
+        g.assign(event,"room reveal",0)
+    alpha("transition/reveal reload","art/fade ffffff",0,.15)
+    g.assign(after("transition/reveal reload",.15,"clear"),"menu transition",0)
     g.assign(restart,"game/active",0)
     g.spawn("pause/advance","transition/reload round")
     for level in range(1,26):
@@ -176,13 +187,15 @@ def choreograph(demo):
             g.assign(core,"first opening",1)
             g.spawn(core,"loading/open rainbow",.525)
         elif source=="loading":
-            hidden = after(node,flaptime+.005,"hide flaps")
-            done = after(node,flaptime+.035,"park flaps")
+            g.assign(node,"room reveal",1)
+            ready = "loading/reveal round"
+            hidden = after(ready,flaptime+.005,"hide flaps")
+            done = after(ready,flaptime+.035,"park flaps")
             g.spawn(done,"music/show round")
             deferpark(node,done,shared)
             g.compare(node,"first opening",1,"loading/return cutter")
             g.move("loading/return cutter","art/loading cutter",0,-278)
-            g.spawn(node,"doors/fold")
+            g.spawn(ready,"doors/fold")
             g.spawn(hidden,"doors/unfold now")
             for layer in shared:
                 alpha(hidden,"art/"+layer,0)
@@ -199,7 +212,6 @@ def choreograph(demo):
         elif source=="pause" and target in ("levels","home"):
             reseal(node,source,target)
         elif source=="results" and target=="loading":
-            g.spawn(node,"music/hide round")
             g.assign(node,"menu transition",1)
             done = after(node,.54,"park result")
             deferpark(node,done,("results",),("captions/hide results",))
@@ -207,5 +219,5 @@ def choreograph(demo):
             alpha(node,"art/binding",0)
             g.assign(node,"first opening",0)
             g.spawn(node,"loading/open rainbow",.018)
-        elif source=="results" and target=="levels":
+        elif source=="results" and target in ("levels","home"):
             reseal(node,source,target)
