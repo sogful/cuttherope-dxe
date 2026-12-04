@@ -92,7 +92,7 @@ if __name__ == "__main__":
     parser.add_argument("command", choices=[
         "status", "tree", "screen", "click", "play", "update", "loadsave", "pause", "trace", "left", "right", "resize",
         "mouse-down", "mouse-up", "mouse-move", "screen-down", "screen-up", "screen-move",
-        "restart", "group", "fontsample", "film", "replay", "replay-screen", "edit", "editor-view",
+        "restart", "group", "fontsample", "film", "navigate", "test-clock", "replay", "replay-screen", "edit", "editor-view",
     ])
     parser.add_argument("argument", nargs="*")
     args = parser.parse_args()

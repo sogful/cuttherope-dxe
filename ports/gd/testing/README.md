@@ -27,12 +27,14 @@ use `edit "Cardboard menus"` to open the fixture in the level editor. `editor-vi
 
 ## DX pointer replays
 
-a room tape records pointer events at 60 Hz in a 2560 by 1440 playfield, with the origin at the top left. each event contains a frame, action, x and y. use 1 for press, -1 for motion and 0 for release. the game clock in the GD port runs at 30 Hz. replay preserves event order and schedules odd frames on the next tick.
+a room tape records pointer events at 60 Hz in a 2560 by 1440 playfield, with the origin at the top left. each event contains a frame, action, x and y. use 1 for press, -1 for motion and 0 for release. use the clock rate of the level build. the 60 Hz port consumes the original DX frame numbers through its gameplay frame counter. for older 30 Hz builds, use `--hz 30` to schedule odd frames on the next tick.
 
 open the matching box's grid in the isolated game with swipe controls enabled. use the item map from the same level build. arm the probe and select the room.
 
 ```powershell
-python ports/gd/testing/replay.py route.json names.json --arm
+python ports/gd/testing/replay.py route.json names.json --hz 60 --arm
 ```
 
-the fixture writes delivered events and gameplay samples to `game/probe/replay.txt`. the six sample columns after the tick give collected stars, candy x and y in sixteenths of a GD unit, rope 0 state, loss and win. the final row also includes the scene, room and clock. a missed input tick invalidates the comparison.
+the fixture writes delivered events and gameplay samples to `game/probe/replay.txt`. the six sample columns after the tick give collected stars, candy x and y in sixteenths of a GD unit, rope 0 state, loss and win. the final row also includes the scene, room and clock. each time row reports the corresponding native level time. a missed input tick invalidates the comparison.
+
+use `test-clock 4` in the isolated fixture to advance four native scheduler steps of 1/120 second per render. this gives the installed input mod a regular opportunity to sample the mouse between gameplay frames. use `test-clock 0` for ordinary real-time capture. `navigate scene group` invokes a menu action in its specified scene, so separate room tapes can run in one session.

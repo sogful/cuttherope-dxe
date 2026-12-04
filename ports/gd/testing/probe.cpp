@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GJEffectManager.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/utils/Keyboard.hpp>
@@ -11,6 +12,8 @@
 
 using namespace geode::prelude;
 namespace fs = std::filesystem;
+
+static int replaysteps = 0;
 
 class probe : public CCObject
 {
@@ -224,6 +227,7 @@ class probe : public CCObject
         for (int id : observed)
             replaylog << " " << value(id);
         replaylog << "\n";
+        replaylog << "time " << tick << " " << play->m_gameState.m_levelTime << "\n";
         if (nextinput < inputs.size() && inputs[nextinput].tick < tick)
         {
             replaylog << "missed " << inputs[nextinput].tick << " " << tick << "\n";
@@ -332,6 +336,31 @@ class probe : public CCObject
         std::ostringstream out;
         if (command.rfind("replay ", 0) == 0 || command.rfind("replay-screen ", 0) == 0)
             out << (arm(command) ? "armed" : "invalid replay");
+        else if (command.rfind("test-clock ",0)==0 && play && menu(play->m_level))
+        {
+            int steps = 0;
+            std::istringstream args(command.substr(11));
+            if (args >> steps && steps>=0 && steps<=12)
+            {
+                replaysteps = steps;
+                out << "clock " << replaysteps;
+            }
+        }
+        else if (command.rfind("navigate ", 0) == 0 && play && menu(play->m_level))
+        {
+            int sceneid, target;
+            std::istringstream args(command.substr(9));
+            auto const& values = play->m_effectManager->m_itemCountMap;
+            auto state = values.find(1);
+            if (args >> sceneid >> target && sceneid >= 1 && sceneid <= 12 &&
+                target >= 1 && target <= 9999 && state != values.end() && state->second == sceneid)
+            {
+                play->spawnGroup(target,false,0,{},0,0);
+                out << "selected";
+            }
+            else
+                out << "wrong scene";
+        }
         else if (command == "screen")
         {
             out << "saved " << capture(scene, folder / "screen.png");
@@ -613,5 +642,17 @@ class $modify(probeclock, GJEffectManager)
     {
         GJEffectManager::updateCountForItem(id, count);
         probe::countchanged(this, id);
+    }
+};
+
+class $modify(probescheduler, cocos2d::CCScheduler)
+{
+    void update(float dt)
+    {
+        if (!replaysteps || !PlayLayer::get())
+            return CCScheduler::update(dt);
+        int count = replaysteps;
+        for (int i=0;i<count;++i)
+            CCScheduler::update(1.f/120);
     }
 };
