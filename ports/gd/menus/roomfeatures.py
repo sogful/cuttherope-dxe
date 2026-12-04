@@ -7,6 +7,7 @@ from . import presentation, ropes, roundcontacts, roundlayers
 scale = 2/3
 unit = scale/3
 parking = 1536
+stepseconds = .016
 
 
 def direction(angle):
@@ -89,7 +90,10 @@ def pump(builder,entry,x,y,n,init,clear):
     for axis,v in zip("xy",direction(angle)):
         g.assign(init,slot+" direction "+axis,v)
     tick,press,hit=(f"cushion/{n} "+s for s in ("tick","test","press"))
-    g.assign(init,slot+" age",6)
+    g.assign(clear,slot+" delay",0)
+    g.assign(init,slot+" age",12)
+    g.assign(init,slot+" delay",0)
+    g.assign(init,slot+" tracking",0)
     for i in range(4):
         g.toggle(init,slot+f" frame {i}",i==0)
     channel(g,"expansion/press",slot,init,clear,press)
@@ -98,32 +102,52 @@ def pump(builder,entry,x,y,n,init,clear):
     within(builder,press,"pointer",slot,round(87.5*unit),hit)
     g.assign(hit,"pointer consumed",1)
     g.assign(hit,"rope settling",0)
-    g.assign(hit,slot+" age",0)
+    g.assign(hit,slot+" delay",4)
+    g.assign(hit,slot+" tracking",1)
+    for axis in "xy":
+        builder.calc(hit,slot+" down "+axis,"mouse "+axis)
+    g.assign("game/release",slot+" tracking",0)
+    delay=hit+" countdown"
+    g.compare("game/contacts",slot+" delay",0,delay,1)
+    g.compare(delay,slot+" tracking",1,hit+" check drag")
+    for axis in "xy":
+        builder.calc(hit+" check drag","jet drag "+axis,"mouse "+axis,2,slot+" down "+axis)
+        builder.calc(hit+" check drag","jet drag "+axis,"jet drag "+axis,3,"jet drag "+axis)
+    builder.calc(hit+" check drag","jet drag squared","jet drag x",1,"jet drag y")
+    g.compare(hit+" check drag","jet drag squared",int((10*unit)**2),hit+" cancel",1)
+    g.assign(hit+" cancel",slot+" delay",0)
+    g.compare(delay,slot+" delay",0,delay+" tick",1)
+    g.trigger(delay+" tick",1817,{80:g.item(slot+" delay"),77:-1})
+    fire=hit+" fire"
+    g.compare(delay+" tick",slot+" delay",0,fire)
+    g.assign(fire,slot+" age",0)
     for i in range(4):
-        g.toggle(hit,slot+f" frame {i}",i==1)
+        g.toggle(fire,slot+f" frame {i}",i==1)
     g.compare("game/contacts",slot+" present",1,tick+" available")
-    g.compare(tick+" available",slot+" age",6,tick,2)
+    g.compare(tick+" available",slot+" age",12,tick,2)
     g.trigger(tick,1817,{80:g.item(slot+" age"),77:1})
-    for age,old,new in ((2,1,2),(3,2,3),(5,3,0)):
+    for age,old,new in ((4,1,2),(6,2,3),(10,3,0)):
         event=tick+f" {age}"
         g.compare(tick,slot+" age",age,event)
         g.toggle(event,slot+f" frame {old}",False)
         g.toggle(event,slot+f" frame {new}",True)
     for axis in "xy":
-        builder.calc(hit,"feature "+axis,"pos"+axis,2,slot+axis)
+        builder.calc(fire,"jet origin",slot+axis,factor=16)
+        builder.calc(fire,"jet origin","jet origin",1,slot+axis+" residual")
+        builder.calc(fire,"feature "+axis,axis,2,"jet origin")
     for perpendicular,label in ((False,"depth"),(True,"width")):
-        dot(builder,hit,label,"feature x","feature y",slot+" direction x",slot+" direction y",perpendicular)
-    builder.calc(hit,"width","width",absolute=True)
-    length=round(624*unit)
-    g.compare(hit,"depth",-1,hit+" front",1)
-    g.compare(hit+" front","depth",length+1,hit+" range",2)
+        dot(builder,fire,label,"feature x","feature y",slot+" direction x",slot+" direction y",perpendicular)
+    builder.calc(fire,"width","width",absolute=True)
+    length=round(624*unit*16)
+    g.compare(fire,"depth",0,hit+" front",1)
+    g.compare(hit+" front","depth",round((624+87.5)*unit*16),hit+" range",2)
     blow=hit+" blow"
-    g.compare(hit+" range","width",round(175*unit)+1,blow,2)
+    g.compare(hit+" range","width",round(175*unit*16),blow,2)
     g.assign(blow,"jet length",length)
-    builder.calc(blow,"jet force","jet length",2,"depth",factor=2*.016*2*16)
+    builder.calc(blow,"jet force","jet length",2,"depth",factor=2*stepseconds)
     for axis in "xy":
         builder.calc(blow,"jet component","jet force",3,slot+" direction "+axis,factor=1024,divide=True)
-        builder.calc(blow,"last"+axis,"last"+axis,2,"jet component")
+        builder.calc(blow,axis,axis,1,"jet component")
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -188,7 +212,14 @@ def rail(builder,entry,x,y,n,rank,init,clear):
     g.assign(press,"pointer consumed",1)
     g.assign(press,"game/drag",0)
     g.assign(press,"rope settling",0)
-    g.compare("game/contacts",name+" dragging",1,drag)
+    sample=drag+" sample"
+    g.compare("game/before physics",name+" dragging",1,sample)
+    for coordinate in "xy":
+        builder.calc(press,name+" pointer "+coordinate,"mouse "+coordinate)
+        builder.calc(sample,"rail moved "+coordinate,"mouse "+coordinate,2,name+" pointer "+coordinate,absolute=True)
+        builder.calc(sample,name+" pointer "+coordinate,"mouse "+coordinate)
+    builder.calc(sample,"rail moved","rail moved x",1,"rail moved y")
+    g.compare(sample,"rail moved",0,drag,1)
     builder.calc(drag,"rail position","mouse "+axis,2,"game/mouse origin "+axis)
     if axis=="y":
         builder.calc(drag,"rail position","rail position",2,"viewport/offset")
@@ -242,12 +273,11 @@ def pose(builder,index,entry,group,slot,x,y,angle,init,clear,update):
         return
     center=pivot(builder,group)
     count=36
-    ticks=max(count,round(360/abs(speed)*30))
+    ticks=max(count,round(360/abs(speed)/stepseconds))
     cycle=f"movement/{index} turn {slot}"
     turn=math.copysign(360/count,speed)
     g.assign(init,cycle,0)
-    for node in ("game/contacts","game/outcome motion"):
-        g.compare(node,"game/layout",index,cycle)
+    g.compare("features/move","game/layout",index,cycle)
     g.trigger(cycle,1817,{80:g.item(cycle),77:1})
     g.assign(init,cycle+" pose",0)
     for i in range(1,count+1):
@@ -297,6 +327,14 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
         dx,dy=direction(a-90)
         g.assign(node,slot+" normal x",dx)
         g.assign(node,slot+" normal y",dy)
+        normal=(dx/1024,dy/1024)
+        tangent=(-normal[1],normal[0])
+        fixed=unit*16
+        for axis,t,v in zip("xy",tangent,normal):
+            g.assign(node,slot+" bound "+axis,round((20+70*abs(t))*fixed))
+            for edge,depth in enumerate((0,15)):
+                g.assign(node,slot+f" line {edge} "+axis,round((20*t-depth*v)*fixed))
+        g.assign(node,slot+" normal bound",round(20*sum(map(abs,normal))*fixed))
     pose(builder,index,entry,group,slot,x,y,angle,init,clear,update)
     g.move(clear,ink,-dx,-dy)
     rotate(builder,clear,group,-angle)
@@ -322,9 +360,9 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
     g.assign(init,slot+" pair",mate)
     if hit not in g.groups:
         g.compare(test+" inside",slot+" pair",mate,hit)
-        g.assign(hit,"hats/transit",3)
+        g.assign(hit,"hats/transit",7)
         g.assign(hit,"hats/destination",mate)
-        g.assign(hit,other+" cooldown",24)
+        g.assign(hit,other+" cooldown",50)
         g.spawn(hit,slot+" flash")
         g.toggle(hit,"game/candy",False)
         for axis in "xy":
@@ -338,7 +376,7 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
         for _ in range(4):
             builder.calc(hit,"hat quotient","hat norm squared",4,"hat speed")
             builder.calc(hit,"hat speed","hat speed",1,"hat quotient",.5)
-        builder.calc(hit,"hat exit speed","hat speed",factor=1.26)
+        builder.calc(hit,"hat exit speed","hat speed",3,"hat speed ratio",factor=1024,divide=True)
         g.assign(hit,"rope settling",0)
         g.assign(hit,"game/float",0)
         builder.calc(hit,"game/acceleration","game/gravity")
@@ -351,6 +389,7 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
     g.compare("hats/emerge","hats/destination",n,exit)
     for axis in "xy":
         builder.calc(exit,axis,slot+axis,factor=16)
+        builder.calc(exit,axis,axis,1,slot+axis+" residual")
         builder.calc(exit,"exit offset",slot+" normal "+axis,factor=16*16*unit/1024)
         builder.calc(exit,axis,axis,1,"exit offset")
         builder.calc(exit,"exit velocity","hat exit speed",3,slot+" normal "+axis,factor=1024,divide=True)
@@ -374,30 +413,27 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
     for axis in "xy":
         builder.calc(read,"hat velocity "+axis,axis,2,"last"+axis)
         builder.calc(read,"feature origin",slot+axis,factor=16)
+        builder.calc(read,"feature origin","feature origin",1,slot+axis+" residual")
         builder.calc(read,"feature "+axis,axis,2,"feature origin")
     dx,dy=slot+" normal x",slot+" normal y"
     dot(builder,read,"hat inward","hat velocity x","hat velocity y",dx,dy)
     eligible=test+" facing"
     g.compare(read,"hat inward",1,eligible,2)
     dot(builder,eligible,"hat depth","feature x","feature y",dx,dy)
-    dot(builder,eligible,"hat across","feature x","feature y",dx,dy,True)
-    dot(builder,eligible,"hat slide","hat velocity x","hat velocity y",dx,dy,True)
-    half=round(20*unit*16)
-    depth=round(15*unit*16)
-    width=round(70*unit*16)+half
-    g.compare(eligible,"hat depth",half+1,test+" front",2)
-    builder.calc(test+" front","hat previous depth","hat depth",2,"hat inward")
-    g.compare(test+" front","hat previous depth",-depth-half-1,test+" crosses",1)
-    swept=test+" sweep"
-    g.compare(test+" crosses","hat depth",-depth-half,swept,2)
-    builder.calc(swept,"hat fraction","hat depth",factor=-1)
-    g.trigger(swept,1817,{80:g.item("hat fraction"),77:-depth-half})
-    builder.calc(swept,"hat intercept","hat fraction",3,"hat slide")
-    builder.calc(swept,"hat intercept","hat intercept",4,"hat inward")
-    builder.calc(swept,"hat across","hat across",1,"hat intercept")
-    g.trigger(test+" crosses",1817,{80:g.item("hat across"),77:-half})
-    builder.calc(test+" crosses","hat distance","hat across",absolute=True)
-    g.compare(test+" crosses","hat distance",width+1,test+" inside",2)
+    for edge,depth in enumerate((0,15)):
+        line=test+f" line {edge}"
+        builder.calc(eligible,"hat line distance","hat depth")
+        if depth:
+            g.trigger(eligible,1817,{80:g.item("hat line distance"),77:round(depth*16*unit)})
+        builder.calc(eligible,"hat line distance","hat line distance",absolute=True)
+        builder.calc(eligible,"hat gap","hat line distance",2,slot+" normal bound")
+        g.compare(eligible,"hat gap",1,line,2)
+        for axis in "xy":
+            builder.calc(line,"hat gap "+axis,"feature "+axis,2,slot+f" line {edge} "+axis,absolute=True)
+            builder.calc(line,"hat gap "+axis,"hat gap "+axis,2,slot+" bound "+axis)
+        g.compare(line,"hat gap x",1,line+" column",2)
+        g.compare(line+" column","hat gap y",1,test+" crossing",2)
+    g.compare(test+" crossing","hats/transit",0,test+" inside")
 
 
 def electro(builder,index,entry,x,y,n,init,clear):
@@ -413,11 +449,11 @@ def electro(builder,index,entry,x,y,n,init,clear):
     layout(g,init,clear,group,slot,x,y)
     rotate(builder,init,group,angle)
     rotate(builder,clear,group,-angle)
-    on=round(float(entry.get("onTime"))*30)
-    off=round(float(entry.get("offTime"))*30)
+    on=math.ceil(float(entry.get("onTime"))/stepseconds)
+    off=math.ceil(float(entry.get("offTime"))/stepseconds)
     g.assign(init,slot+" on",max(1,on))
     g.assign(init,slot+" off",max(1,off))
-    g.assign(init,slot+" clock",max(1,off+round(float(entry.get("initialDelay"))*30)))
+    g.assign(init,slot+" clock",max(1,off+math.ceil(float(entry.get("initialDelay"))/stepseconds)))
     roundcontacts.spikegeometry(g,init,slot,5,angle,scale,16)
     builder.path(index,slot,group,entry,x,y,scale,init,clear)
     g.assign(init,slot+"active",0)
@@ -480,11 +516,11 @@ def spider(builder,entry,n,init,clear):
     g.toggle(clear,group,False)
     g.toggle(init,name+" pose 0",True)
     g.toggle(init,name+" pose 1",False)
-    g.assign(init,name+" age",-22)
+    g.assign(init,name+" age",-44)
     length=float(entry.get("length","0"))
     if float(entry.get("radius",-1))>=0:
         length=float(entry.get("radius"))+14
-    g.assign(init,name+" duration",max(1,round((length+35)*3/117*30)))
+    g.assign(init,name+" duration",max(1,math.ceil((length+35)*3/117/stepseconds)))
     g.assign(init,name+" attached",1)
     g.assign(clear,name+" attached",0)
     reset=name+" rewind"
@@ -521,10 +557,12 @@ def spider(builder,entry,n,init,clear):
 
 
 def features(builder):
-    from .gameplay import readmap
+    from .gameplay import mapdoc, readmap
     g=builder.g
-    for node in ("game/contacts","game/outcome motion"):
-        g.compare(node,"game/layout",25,"expansion/motion",1)
+    g.spawn("game/before physics","features/move")
+    for _ in range(2):
+        g.spawn("game/outcome motion","features/move")
+    g.compare("features/move","game/layout",25,"expansion/motion",1)
     g.assign("game/prepare","hats/transit",0)
     g.spawn("game/contacts","hats/ready")
     g.compare("game/step","hats/transit",0,"hats/count transit",1)
@@ -546,12 +584,19 @@ def features(builder):
             g.toggle(init,"expansion/cardboard",False)
             g.toggle(clear,"expansion/cardboard",True)
             _,parts=readmap(index)
+            design=mapdoc(index).find("./layer/gameDesign")
+            speed=float(design.get("ropePhysicsSpeed","1"))
+            g.assign(init,"hat speed ratio",round(1024*.9375/speed))
             counts=Counter()
             hats=[e for e,_,_ in parts if e.tag=="sock"]
             for entry,x,y in parts:
                 kind=entry.tag
                 n=counts[kind]
                 counts[kind]+=1
+                if kind in ("sock","pump","electro"):
+                    size=mapdoc(index).find("./layer/map")
+                    slot={"sock":"hat","pump":"pump","electro":"electrode"}[kind]+str(n)
+                    roundcontacts.subpixel(g,init,slot,entry,int(size.get("width")),int(size.get("height")),scale,16)
                 if kind=="pump":
                     pump(builder,entry,x,y,n,init,clear)
                 if kind=="grab" and float(entry.get("moveLength",-1))>0:
@@ -568,12 +613,12 @@ def features(builder):
                     electro(builder,index,entry,x,y,n,init,clear)
                 if kind=="star" and float(entry.get("timeout",-1))>0:
                     slot=f"star{n}"
-                    g.assign(init,slot+" expires",round(float(entry.get("timeout"))*30))
+                    g.assign(init,slot+" expires",math.ceil(float(entry.get("timeout"))/stepseconds))
                     g.assign(clear,slot+" expires",0)
     for n in range(3):
         slot=f"star{n}"
         tick=f"star/expire {n}"
-        g.compare("game/contacts",slot+" expires",0,tick,1)
+        g.compare("game/before physics",slot+" expires",0,tick,1)
         g.trigger(tick,1817,{80:g.item(slot+" expires"),77:-1})
         g.compare(tick,slot+" expires",0,tick+" hide")
         g.assign(tick+" hide",slot+"active",0)

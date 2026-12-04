@@ -28,9 +28,16 @@ def rectangle(builder, node, kind, hit):
     g.compare(node+" column", "contact gap y", 1, hit, 2)
 
 
+def subpixel(g,node,slot,entry,width,height,scale,precision):
+    for axis,dimension,sign in (("x",width,1),("y",height,-1)):
+        value=(float(entry.get(axis))-dimension/2)*scale*sign
+        g.assign(node,slot+axis+" residual",round(value*precision)-round(value)*precision)
+
+
 def relative(builder, node, slot, precision):
     for axis in ("x", "y"):
         builder.calc(node, "contact origin "+axis, slot+axis, factor=precision)
+        builder.calc(node, "contact origin "+axis, "contact origin "+axis, 1, slot+axis+" residual")
         builder.calc(node, "contact "+axis, axis, 2, "contact origin "+axis)
 
 
