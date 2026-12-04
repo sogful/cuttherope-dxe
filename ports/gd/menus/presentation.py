@@ -138,6 +138,8 @@ def hooks(builder,slots,readmap):
         grabs = [entry for entry,_,_ in parts if entry.tag=="grab"]
         init,clear = f"level data/load {level}",f"level data/clear {level}"
         for n,entry in enumerate(grabs):
+            if float(entry.get("moveLength",-1))>0:
+                continue
             radius = float(entry.get("radius",-1))
             base = 4 if radius>=0 else 2*(n%2)
             slot = f"game/grab{n}"

@@ -51,6 +51,8 @@ class demo:
         self.data = data
         catalog = json.loads((data/"index.json").read_bytes())
         self.catalog = {frame["id"]:frame for frame in catalog["frames"]}
+        from .expansion import loadart
+        loadart(self)
         self.stationcache = {}
         self.placements = json.loads(Path(__file__).with_name("placements.json").read_bytes())
         self.languages,self.translations,self.textrows = locales()
@@ -357,8 +359,6 @@ class demo:
             enter = self.route(source,scene)
             close = self.route(scene,source)
             self.g.assign(enter,"popup mode",mode)
-            for index,question in enumerate(("quit","sound")):
-                self.g.trigger(enter,1007,{51:self.g.group(f"art/{question} question"),35:int(mode==index),10:0})
             self.g.compare("quit/no","popup mode",mode,close)
         self.g.compare("quit/yes","popup mode",0,"quit/end level")
         self.g.compare("quit/yes","popup mode",1,"settings/confirm sound")
@@ -373,16 +373,18 @@ class demo:
         scene = "box"
         for sprite,z in (("menu_pack_ui#0",1),("char_animations#0",3),
                          ("menu_pack_selection#0",5),("menu_results#13",5)):
-            self.placed(scene,self.matches(scene,sprite)[0],z,dx=-23 if sprite=="menu_results#13" else 0)
+            self.placed(scene,self.matches(scene,sprite)[0],z)
         _,x,y,w,h,_ = self.matches(scene,"menu_pack_selection#0")[0]
         self.label(scene,"cardboard",x,239,11,w-8,prefix="1. ")
-        self.startotal(scene,523,352)
+        self.startotal(scene,546,352)
         self.button(scene,"cardboard",x,y,w,h,self.route(scene,"levels"),caption=False)
+        from .expansion import previews
+        previews(self)
         self.back(scene,self.route(scene,"home"))
 
     def drawlevels(self):
         scene = "levels"
-        self.placed(scene,self.matches(scene,"menu_pack_ui#3")[0],1,dx=-23)
+        self.placed(scene,self.matches(scene,"menu_pack_ui#3")[0],1)
         tiles = self.matches(scene,"menu_level_ui#0")+self.matches(scene,"menu_level_ui#1")
         tiles.sort(key=lambda row:(round((320-row[2])/57),row[1]))
         for index,row in enumerate(tiles,1):
@@ -422,7 +424,7 @@ class demo:
             self.sprite(scene,"menu_level_ui#0",x,y+offset,42.23,43.56,identities,3)
             self.markedstars(index,x,y,identities,offset)
             self.label(scene,str(index),x+.5,y+3+offset,18.4,28,False,groups)
-        self.startotal(scene,523,352)
+        self.startotal(scene,546,352)
         self.back(scene,self.route(scene,"box"))
 
     def audiotoggle(self,key):
@@ -562,7 +564,7 @@ class demo:
         self.control("pause",levels,"levels",self.route("pause","levels"))
         self.control("pause",home,"mainmenu",self.route("pause","home"))
         self.control("pause",skip,"skip","pause/skip")
-        self.g.compare("pause/skip","level",25,self.route("pause","levels"))
+        self.g.compare("pause/skip","level",24,self.route("pause","levels"),1)
         self.g.compare("pause/skip","level",25,"pause/advance",2)
         self.g.trigger("pause/advance",1817,{80:self.g.item("level"),77:1})
         self.route("pause","rainbow","pause/advance")
@@ -601,7 +603,7 @@ class demo:
         self.control(scene,replay,"restart","results/press restart")
         self.control(scene,nextbutton,"next","results/press next")
         self.control(scene,menu,"menu","results/press menu")
-        self.g.compare("results/next","level",25,self.route(scene,"levels"))
+        self.g.compare("results/next","level",24,self.route(scene,"levels"),1)
         self.g.compare("results/next","level",25,"results/advance",2)
         self.g.trigger("results/advance",1817,{80:self.g.item("level"),77:1})
         self.route(scene,"loading","results/advance")
@@ -718,6 +720,8 @@ class demo:
         opening(self)
         from .shelf import localizescenes
         localizescenes(self)
+        from .popup import bankcaptions
+        bankcaptions(self)
         from .sound import buildsound
         buildsound(self)
         from .music import buildmusic

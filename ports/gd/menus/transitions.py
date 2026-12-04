@@ -168,7 +168,7 @@ def choreograph(demo):
             scale(hidden,"art/popup content","art/popup pivot",.05,.05,inverse=True)
             alpha(core,"art/popup content",1)
             g.assign(core,"menu transition",0)
-        elif source=="levels" and target=="loading":
+        elif source in ("levels","box") and target=="loading":
             dissolve = 19/60
             core = switch(node,dissolve)
             g.spawn(node,"music/loading")
@@ -176,7 +176,7 @@ def choreograph(demo):
             defer(core,node,lambda k,p:k in (901,1049) and p.get(51)==group)
             alpha(node,"art/loading dim",0)
             alpha(after(node,.01,"darken covers"),"art/loading dim",1,dissolve-.01)
-            for layer in ("levels","navigation"):
+            for layer in (source,"navigation"):
                 alpha(node,"art/"+layer,0,dissolve)
                 alpha(core,"art/"+layer,1)
             scale(node,"art/rotating shadow","art/screen pivot",2.5,2.5,dissolve)

@@ -29,7 +29,7 @@ def contribution(value, part):
 def materiallayouts():
     from .gameplay import readmap
     layouts = []
-    for level in range(1,26):
+    for level in range(1,29):
         hooks = []
         for entry,_,_ in readmap(level)[1]:
             if entry.tag=="grab":

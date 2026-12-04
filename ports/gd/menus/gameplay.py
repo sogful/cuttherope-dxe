@@ -13,8 +13,13 @@ slots = {"grab": 7, "star": 3, "bubble": 3}
 axes = ("x", "y")
 
 
+def mapfile(index):
+    box, number = (1,index) if index<=25 else (index-24,1)
+    return root / f"content/maps/{box}_{number}.xml"
+
+
 def readmap(index):
-    doc = xml.parse(root / f"content/maps/1_{index}.xml")
+    doc = xml.parse(mapfile(index))
     size = doc.find("./layer/map")
     width, height = (int(size.get(key)) for key in ("width", "height"))
     scale = min(320 / min(height,480),569 / width)
@@ -58,7 +63,7 @@ class roundbuilder:
         g.compare("game/initialize","level",index,init)
         g.compare("game/prepare","game/layout",index,clear)
         g.assign(init,"game/layout",index)
-        settings = xml.parse(root / f"content/maps/1_{index}.xml").find("./layer")
+        settings = xml.parse(mapfile(index)).find("./layer")
         dimensions = settings.find("map")
         design = settings.find("gameDesign")
         speed = 1.4*float(design.get("ropePhysicsSpeed","1"))
@@ -102,6 +107,8 @@ class roundbuilder:
                     g.assign(init,slot+axis,value)
                 roundcontacts.spikegeometry(g,init,slot,size,angle,scale,precision)
                 self.path(index,slot,group,entry,x,y,scale,init,clear)
+                continue
+            if kind in ("pump","sock"):
                 continue
             slot = kind
             if kind in slots:
@@ -165,7 +172,6 @@ class roundbuilder:
         g.compare("game/outcome motion","game/layout",index,prefix)
         g.trigger(prefix,1817,{80:g.item(prefix),77:1})
         movements = {}
-        rewinds = {}
         for i,point in enumerate(points):
             previous = points[i-1]
             dx,dy = point[0]-previous[0],point[1]-previous[1]
@@ -178,14 +184,22 @@ class roundbuilder:
                         if amount:
                             g.trigger(moved,1817,{80:g.item(slot+axis),77:amount})
                 g.compare(prefix,prefix,len(points) if i==0 else i,movements[dx,dy])
-            home = (0,0) if slot.startswith("spike") else (x,y)
-            undo = -home[0]-point[0],-home[1]-point[1]
-            if undo!=(0,0):
-                if undo not in rewinds:
-                    rewound = f"{prefix} return {len(rewinds)}"
-                    rewinds[undo] = rewound
-                    g.move(rewound,group,*undo)
-                g.compare(clear,prefix,i,rewinds[undo])
+        for axis,n,origin in (("x",0,x),("y",1,y)):
+            home = origin if slot.startswith("spike") else 0
+            offsets = [origin+p[n]-home for p in points]
+            if not any(offsets):
+                continue
+            remainder = f"{prefix} rewind {axis}"
+            g.assign(clear,remainder,home)
+            self.calc(clear,remainder,slot+axis,2,remainder)
+            for sign in (-1,1):
+                limit = max(sign*v for v in offsets)
+                for bit in reversed(range(max(0,limit).bit_length())):
+                    amount = sign*(1<<bit)
+                    move = f"{remainder} {amount}"
+                    g.compare(clear,remainder,amount-sign,move,1 if sign>0 else 2)
+                    g.trigger(move,1817,{80:g.item(remainder),77:-amount})
+                    g.move(move,group,-amount if n==0 else 0,-amount if n==1 else 0)
         reset = prefix+" loop"
         g.compare(prefix,prefix,len(points),reset)
         g.assign(reset,prefix,0)
@@ -449,6 +463,8 @@ class roundbuilder:
         g.assign("game/press","pointer consumed",0)
         g.assign("game/press","game/drag",1)
         g.assign("game/press","trail armed",1)
+        for preview in (26,27):
+            g.compare("game/press","game/layout",preview,f"expansion/press {preview}")
         g.compare("game/press","game/float",1,"game/test pop")
         for axis in axes:
             self.calc("game/test pop","pointer fixed "+axis,"pointer"+axis,factor=precision)
@@ -480,11 +496,13 @@ class roundbuilder:
 def drawgameplay(demo):
     builder = roundbuilder(demo)
     builder.art()
-    for index in range(1,26):
+    for index in range(1,29):
         builder.map(index)
     builder.physics()
     builder.contacts()
     builder.input()
+    from . import expansion
+    expansion.features(builder)
     builder.tutorial()
     from . import viewport
     viewport.build(builder)
