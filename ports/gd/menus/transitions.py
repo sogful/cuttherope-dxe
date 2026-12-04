@@ -216,7 +216,7 @@ def choreograph(demo):
             done = after(node,.54,"park result")
             deferpark(node,done,("results",),("captions/hide results",))
             alpha(node,"art/loading",0)
-            alpha(node,"art/binding",0)
+            alpha(node,"art/binding",1)
             g.assign(node,"first opening",0)
             g.spawn(node,"loading/open rainbow",.018)
         elif source=="results" and target in ("levels","home"):

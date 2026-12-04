@@ -213,7 +213,10 @@ def parktranslations(demo):
                 action = "show" if movement<0 else "hide"
                 hooks.add((node,f"captions/{action} {scene}"))
     for node,event in sorted(hooks):
-        graph.spawn(node,event)
+        if node=="boot/start" and event=="captions/show home":
+            graph.spawn("save/restore",event,.01)
+        else:
+            graph.spawn(node,event)
     for num in chapters.values():
         page = f"tutorial {num}"
         if page in pages:
