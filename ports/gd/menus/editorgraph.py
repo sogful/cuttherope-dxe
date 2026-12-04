@@ -203,19 +203,25 @@ def draw(g, section):
     white = g.tint("ffffff")
     divider = g.tint("ffffff",.5)
     layer = 0
+    decorations = []
+
+    def decorate():
+        row = g.objects.pop()
+        row[20] = layer
+        decorations.append(row)
 
     def label(value,x,y,size):
         g.text(value,x,y,size,white,(tag,))
-        g.objects[-1][20] = layer
+        decorate()
 
     def line(x,y,length,vertical=False,color=white,thick=1.4):
-        pieces = max(1,math.ceil(length/192))
+        pieces = max(1,math.ceil(length/576))
         step = length/pieces
         for i in range(pieces):
             offset = (i+.5)*step
             w,h = (thick,step) if vertical else (step,thick)
             g.rect(x+(0 if vertical else offset),y+(offset if vertical else 0),w,h,color,(tag,),z=3)
-            g.objects[-1][20] = layer
+            decorate()
 
     def frame(x,y,w,h):
         for yy in (y,y-h):
@@ -257,3 +263,4 @@ def draw(g, section):
     text = "This space intentionally left blank"
     right = max(artright,*(x+c.width for x,y,c in positions))
     label(text,right+100+textwidth(text,1.8)/2,180,1.8)
+    g.objects.extend(decorations)

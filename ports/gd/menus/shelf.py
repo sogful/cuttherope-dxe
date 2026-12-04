@@ -164,7 +164,7 @@ def parktranslations(demo):
     graph = demo.g
     scenes = {demo.viewgroup(name):name for name in demo.hitboxes}
     languages = {graph.groups["locale/"+code]:code for code in demo.locales}
-    chapters = {graph.groups[name]:n for n in range(1,26)
+    chapters = {graph.groups[name]:n for n in range(1,101)
                 if (name := f"tutorial/level {n}") in graph.groups}
     banks = {}
     memberships = {}
@@ -315,6 +315,8 @@ def gateboot(g,starter):
     target = starter[51]
     gate = g.group("boot/runtime")
     starter[51] = gate
-    # the editor previews a direct spawn's toggles, but leaves the item comparison to play mode.
     g.object(1811,starter[2]+30,starter[3],{57:gate,62:1,87:1,80:g.item("boot/runtime"),
              77:0,88:0,56:1,51:target})
+    gateobject = g.objects.pop()
+    index = next(i for i,row in enumerate(g.objects) if row is starter)
+    g.objects.insert(index+1,gateobject)
