@@ -51,24 +51,13 @@ def fit(g,cx,cy,width,guide):
                 g.compare(decide,"camera/logical width",logical-2,check,1)
             g.compare(check,"camera/logical width",widths[i+1]-1,node,2)
 
-    def edit(node,out,a,op=1,b=None,factor=1,absolute=False,divide=False):
-        g.trigger(node,3619,{80:g.item(a),476:1,95:g.item(b) if b else 0,477:int(b is not None),
-                             51:g.item(out),478:1,480:0,481:op,482:4 if divide else 3,
-                             479:factor,578:int(absolute),485:1})
-
-    g.text(f"inf_inp:2 mouseX {g.item('camera/screen x')}",700,1465)
-    g.object(3641,0,510,{80:g.item("camera/screen x"),491:1})
-    g.assign("boot/start","camera/center x",round(cx))
+    logical = g.item("camera/logical width")
+    last = g.item("camera/last width")
+    diff = g.item("camera/width difference")
     sample = "camera/sample viewport"
     g.spawn("boot/start",sample,.4)
     g.spawn(sample,sample,.25)
-    read = "camera/read viewport"
-    g.compare(sample,"cursor/physical x",0,read,1)
-    g.compare(sample,"cursor/physical x",0,read,2)
-    edit(read,"camera/from center","cursor/physical x",2,"camera/center x")
-    edit(read,"camera/on screen","camera/from center",3,"camera/zoom width")
-    edit(read,"camera/on screen","camera/on screen",factor=width,divide=True)
-    edit(read,"camera/logical width","camera/screen x",2,"camera/on screen",2)
-    edit(read,"camera/width difference","camera/logical width",2,"camera/last width",absolute=True)
-    g.compare(read,"camera/width difference",3,decide,1)
-    edit(decide,"camera/last width","camera/logical width")
+    g.trigger(sample,3619,{80:g.item("cursor/screen extent x"),476:1,51:logical,478:1,482:3,479:1})
+    g.trigger(sample,3619,{80:logical,476:1,95:last,477:1,51:diff,478:1,481:2,482:3,479:1,578:1})
+    g.compare(sample,"camera/width difference",3,decide,1)
+    g.trigger(decide,3619,{80:logical,476:1,51:last,478:1,482:3,479:1})

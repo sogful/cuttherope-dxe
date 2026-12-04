@@ -12,15 +12,23 @@ def build(demo):
     hint = demo.catalog["tutorial_signs#9"]
     factor = hint["height"]*(camera_height/480)/3/demo.catalog["cursor#image"]["height"]
     normal = demo.catalog["cursor#image"]
-    dx,dy = -round(normal["width"]*factor*.72),round(normal["height"]*factor*.72)
-    for source,ox,oy in ((mouse,0,0),(ship,dx,dy)):
+    dx,dy = -round(normal["width"]*factor+5),round(normal["height"]*factor+5)
+    tip = "cursor/ship tip"
+    raw = "cursor/uncorrected tip"
+    touch = "cursor/touch artwork"
+    for source,ox,oy in ((mouse,0,0),(ship,dx,dy),(touch,0,0)):
         group = g.group(source)
         g.object(2016,*anchor,{57:group,274:group,155:1})
+        art = (group,g.group(tip)) if source==ship else (group,)
+        if source==ship:
+            for name in (raw,tip):
+                marker = g.group(name)
+                g.object(2016,anchor[0]+dx,anchor[1]+dy,{57:f"{group}.{marker}",274:marker,155:1})
         for key,state in (("cursor#image",idle),("cursor_active#image",held)):
             frame = demo.catalog[key]
             width,height = frame["width"]*factor,frame["height"]*factor
             demo.sprite("cursor",key,anchor[0]+ox+width/2,anchor[1]+oy-height/2,width,height,
-                        extra=(group,g.group(state),g.group(display)),z=11,order=28000)
+                        extra=(*art,g.group(state),g.group(display)),z=11,order=28000)
     g.toggle("boot/start",display,False)
     g.toggle("intro/show home",display,True)
     for event,usekeys in (("boot/start",False),("cursor/default jetpack",True),
@@ -30,6 +38,14 @@ def build(demo):
     g.text(f"inf_inp:2 cursor {g.group(mouse)}",700,1420)
     g.text(f"inf_inp:2 modLoaded {g.group('cursor/mod ready')}",700,1395)
     g.assign("cursor/mod ready","cursor/mod",1)
+    g.text(f"inf_inp:2 modLoadedMobile {g.group('cursor/mobile ready')}",700,1370)
+    g.assign("cursor/mobile ready","cursor/mobile",1)
+    for event,visible in (("boot/start",False),("cursor/check jetpack",False),("cursor/touch press",True)):
+        g.trigger(event,1007,{51:g.group(touch),35:int(visible),10:0})
+    g.trigger("cursor/mobile ready",1007,{51:g.group(mouse),35:0,10:0})
+    g.trigger("cursor/touch press",1007,{51:g.group(mouse),35:0,10:0})
+    g.trigger("cursor/touch press",1007,{51:g.group(ship),35:0,10:0})
+    g.trigger("cursor/touch press",2899,{162:1})
     g.toggle("boot/start",held,False)
     g.toggle("input/click",idle,False)
     g.toggle("input/click",held,True)
@@ -41,8 +57,7 @@ def build(demo):
     sample = "cursor/sample jetpack"
     g.spawn("intro/show home",check,.03)
     g.assign(check,"cursor/controls ready",1)
-    g.compare(check,"cursor/physical x",0,"cursor/mod ready",1)
-    g.compare(check,"cursor/physical x",0,"cursor/mod ready",2)
+    g.compare(check,"cursor/screen extent x",0,"cursor/mod ready",1)
     g.spawn(check,enable)
     request = "cursor/request jetpack"
     g.compare(request,"cursor/controls ready",1,"cursor/check jetpack")
@@ -54,6 +69,7 @@ def build(demo):
     g.assign("cursor/default jetpack","cursor/source",1)
     g.compare(enable,"cursor/mod",1,"cursor/hide jetpack")
     g.trigger("cursor/hide jetpack",2899,{162:1})
+    g.compare("cursor/hide jetpack","cursor/mobile",1,"cursor/mobile ready")
     g.spawn("cursor/mouse press","cursor/hide jetpack")
     start = g.group("cursor/jetpack start")
     cx,cy = originx+camera_width/2,originy+camera_bottom+camera_height/2
@@ -74,16 +90,16 @@ def build(demo):
         g.object(kind,stationx,cy,{57:g.group(arena),111:1,155:1,460:1})
     left,bottom = round(originx),round(originy+camera_bottom)
     leftwall = left-dx-9
-    floor = bottom-dy-9
-    rightwall = left+camera_width-dx+8
+    floor = bottom+1
+    rightwall = left+camera_width-1
     ceiling = bottom+camera_height-dy+8
     solid = {57:g.group(arena),64:1,67:1,96:1,135:1,155:1}
-    for x in range(leftwall-15,rightwall+30,30):
-        for y in (floor-15,ceiling+15):
-            g.object(1,x,y,solid)
-    for y in range(floor-15,ceiling+30,30):
-        for x in (leftwall-15,rightwall+15):
-            g.object(1,x,y,solid)
+    for x in range(leftwall-60,rightwall+61,30):
+        for y in (floor-30,ceiling+30):
+            g.object(1,x,y,{**solid,128:1.1,129:2})
+    for y in range(floor-60,ceiling+61,30):
+        for x in (leftwall-30,rightwall+30):
+            g.object(1,x,y,{**solid,128:2,129:1.1})
 
     block = 40
     g.object(1816,anchor[0]+dx,anchor[1]+dy,{57:g.group(ship),80:block,94:1,128:.01,129:.01,155:1})
@@ -121,6 +137,24 @@ def build(demo):
                                    478:1,481:2,482:3,479:1})
             g.trigger(sample,3619,{80:parity,476:1,51:dest,478:1,480:1,482:3,479:step})
 
+    g.trigger(sample,901,{51:g.group(tip),71:g.group(raw),100:1,10:0})
+    for axis,sign,edge,amount in (("x",1,round(pointeroriginx)+camera_width,10-dx),
+                                  ("y",-1,round(pointeroriginy+camera_bottom),10+dy)):
+        name = "cursor/jetpack "+axis
+        correction = "cursor/edge "+axis
+        delta = g.item(correction)
+        g.trigger(sample,3619,{80:g.item(name),476:1,51:delta,478:1,482:3,479:sign})
+        g.trigger(sample,1817,{80:delta,77:2*amount-sign*edge})
+        g.compare(sample,correction,amount,correction+" limit",1)
+        g.assign(correction+" limit",correction,amount)
+        for bit in reversed(range(amount.bit_length())):
+            step = 1<<bit
+            shift = correction+" "+str(step)
+            g.compare(sample,correction,step-1,shift,1)
+            g.trigger(shift,1817,{80:delta,77:-step})
+            g.trigger(shift,1817,{80:g.item(name),77:sign*step})
+            g.move(shift,tip,step if axis=="x" else 0,-step if axis=="y" else 0)
+
     compatible = "cursor/read screen coordinates"
     for axis,center,screen,extent in (("x",cx,"mouseX","windowWidth"),
                                       ("y",pointeroriginy+camera_bottom+camera_height/2,"mouseY","windowHeight")):
@@ -137,13 +171,14 @@ def build(demo):
         g.trigger(compatible,1817,{80:dest,77:round(center)})
     g.assign("boot/start","camera/zoom width",camera_width)
 
-    for source,name,index in (("physical","mouse",0),("jetpack","key",1)):
+    for source,name,index in (("screen","mouse",0),("jetpack","key",1)):
         read = "cursor/read "+name
-        for axis in ("x","y"):
-            g.trigger(read,3619,{80:g.item("cursor/"+source+" "+axis),476:1,51:g.item("mouse "+axis),
-                                 478:1,479:1,482:3})
-        if not index:
-            g.compare(read,"cursor/physical x",0,compatible)
+        if index:
+            for axis in ("x","y"):
+                g.trigger(read,3619,{80:g.item("cursor/"+source+" "+axis),476:1,51:g.item("mouse "+axis),
+                                     478:1,479:1,482:3})
+        else:
+            g.spawn(read,compatible)
         for tick in ("game/clock","about/frame"):
             g.compare(tick,"cursor/source",index,read)
             g.pending[tick].insert(0,g.pending[tick].pop())
@@ -169,13 +204,8 @@ def build(demo):
     for i,key in enumerate(("r","escape","f4","p")):
         action = "hud/pause request" if key=="p" else "game/restart request"
         g.text(f"inf_inp:1 {key} 1 {g.group(action)}",735,1395-25*i)
-    g.assign("game/clock","cursor/capture shortcuts",0)
-    g.pending["game/clock"].insert(0,g.pending["game/clock"].pop())
-    g.compare("game/while playing","game/active",1,"cursor/enable shortcuts")
-    g.assign("cursor/enable shortcuts","cursor/capture shortcuts",1)
-    g.text(f"inf_inp:2 captureShortcuts {g.item('cursor/capture shortcuts')}",735,1295)
-    g.text(f"inf_inp:2 dragPixelsSquared {g.item('cursor/pixel drag')}",735,1270)
-    g.assign("boot/start","cursor/pixel drag",-1)
+    from .touch import mobile
+    mobile(g,touch,left,bottom,camera_width,camera_height,pointeroriginy-originy)
     beneathplayer(g)
 
 #//////////////////////////////////////////////////////////////////////#

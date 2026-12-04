@@ -3,17 +3,24 @@ import base64
 
 def swipe(anchors, obj, trigger, item, assign, calc, cut, tick):
     press, release, sample = 5, 6, 7
+    center = 200
+    obj(2016,285,160,{57:center,155:1,506:1})
+    trigger(1914,2,{71:center,155:1,212:1,10:0})
     for label in [
-        f"inf_inp:2 worldMouseX {item('mousex')}",
-        f"inf_inp:2 worldMouseY {item('worldy')}",
+        f"inf_inp:2 mouseX {item('screenx')}",
+        f"inf_inp:2 mouseY {item('screeny')}",
+        f"inf_inp:2 windowWidth {item('width')}",
+        f"inf_inp:2 windowHeight {item('height')}",
         f"inf_inp:1 leftMouse 1 {press}",
         f"inf_inp:1 leftMouse 0 {release}",
     ]:
         obj(914, 450, 390, {31: base64.urlsafe_b64encode(label.encode()).decode()})
     assign("one", 1)
-    assign("originy", 90)
-    calc("mousey", "worldy", 2, "originy", group=press)
-    calc("mousey", "worldy", 2, "originy", group=sample)
+    for group in (press,sample):
+        for axis,extent,value in (("x","width",285),("y","height",160)):
+            calc("half"+axis,extent,factor=.5,group=group)
+            calc("mouse"+axis,"screen"+axis,2,"half"+axis,group=group)
+            trigger(1817,group,{80:item("mouse"+axis),77:value})
     for axis in "xy":
         calc("previous" + axis, "mouse" + axis, group=press)
     assign("dragging", 1, press)
