@@ -195,6 +195,7 @@ def opening(demo,gallery=None,selection=None):
 
 
 def customscreen(g,cx,cy,width,height,curtain):
+    from .panels import draw
     y = 1800
     distance = y-cy
     anchor = g.group("camera/custom screen")
@@ -203,6 +204,7 @@ def customscreen(g,cx,cy,width,height,curtain):
     white = g.tint("ffffff")
     g.object(2016,cx,y,{57:anchor,155:1,371:1,506:1})
     g.rect(cx,y,width+4,height+4,g.tint("000000"),z=-5,order=-32000)
+    draw(g,"inputs",cx-width/2,y+height/2,(),5000,z=9)
     for side in (-1,1):
         g.rect(cx,y+side*(height+2)/2,width+4,2,white,group)
         g.rect(cx+side*(width+2)/2,y,2,height,white,group)
