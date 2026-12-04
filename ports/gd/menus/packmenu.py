@@ -130,7 +130,7 @@ def draw(d):
                 d.label(scene,hint,x,144,7,133,codes=(code,),literal=True,extra=(strip,locked))
         if n>1:
             icon(d,2,x,189,(strip,locked))
-            icon(d,3,x+8,181,(strip,locked))
+            icon(d,3,x+8,181,(strip,locked),z=7)
             d.label(scene,str(pack["unlockStars"]),x-6,181,9,21,False,(strip,locked))
         for row in g.objects[start:]:
             row[57] = f"{row[57]}.{g.group(card)}"
@@ -149,8 +149,7 @@ def draw(d):
             g.trigger(step,2067,{51:g.group(card),71:pivot,150:sx/oldx,151:sy/oldy,10:dt,30:3})
             oldx,oldy = sx,sy
         g.toggle("boot/start",card,n<=2)
-        for visible in range(1,5):
-            g.toggle(f"pack/view {visible}",card,abs(n-visible)<=2)
+        packclip.cardwindow(g,card,x)
         g.toggle("pack/refresh",unlocked,n==1)
         g.assign("pack/refresh",f"pack/available {n}",int(n==1))
         if n>1:

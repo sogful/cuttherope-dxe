@@ -67,7 +67,12 @@ def edges(d):
     member = d.viewgroup("box")
     rows = [row for row in g.objects if row.get(57)==str(d.viewgroup("backdrop")) and row[1]==495]
     for left,right in ((0,leftedge),(rightedge,camera_width)):
+        name = f"pack/edge mask {leftedge if left==0 else rightedge}"
         mark = g.group(f"object/box/edge mask {left}")
+        mask = g.group(name)
+        members = f"{member}.{mask}"
+        g.toggle("boot/start",name,False)
+        g.toggle("pack/clear masks",name,False)
         for row in rows:
             x,y = row[2],row[3]-d.park["backdrop"]
             halfw,halfh = row[128]*19.2,row[129]*19.2
@@ -78,13 +83,26 @@ def edges(d):
             if row.get(6,0)%360:
                 raise ValueError("rotated cardboard mask needs polygon clipping")
             g.objects.append({**row,2:(x0+x1)/2,3:(y0+y1)/2+d.park["box"],24:7,
-                              25:1200+row[25],57:str(member),108:mark,128:(x1-x0)/38.4,129:(y1-y0)/38.4})
+                              25:1200+row[25],57:members,108:mark,128:(x1-x0)/38.4,129:(y1-y0)/38.4})
         color,opacity = outershade(d.data/d.catalog["menu_bgr_shadow#0"]["source"])
-        g.rect((left+right)/2,205+d.park["box"],right-left,158,g.tint(color,opacity/255),(member,),7,6500)
+        g.rect((left+right)/2,205+d.park["box"],right-left,158,g.tint(color,opacity/255),(member,mask),7,6500)
+
+
+def cardwindow(g,card,x):
+    left = card+" starts"
+    active = card+" visible"
+    g.toggle("pack/clip cards",card,False)
+    g.compare("pack/clip cards","pack/offset",math.floor(leftedge-60-x),left,1)
+    g.compare(left,"pack/offset",math.ceil(rightedge+60-x),active,2)
+    g.toggle(active,card,True)
+    g.compare(active,"pack/offset",math.ceil(leftedge+66-x),f"pack/edge mask {leftedge}",2)
+    g.compare(active,"pack/offset",math.floor(rightedge-66-x),f"pack/edge mask {rightedge}",1)
 
 
 def reveal(g,rows,cx,pitch):
     columns = groupcolumns(g,rows)
+    g.spawn("pack/draw","pack/clear masks")
+    g.spawn("pack/draw","pack/clip cards")
     for n in range(1,5):
         shift = (n-1)*pitch
         node = f"pack/reveal {n}"

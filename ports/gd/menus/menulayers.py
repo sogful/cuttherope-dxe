@@ -30,7 +30,7 @@ def beneathplayer(g):
         elif scene in underpopup or primary==logo:
             target = -1 if source<=5 else 1
         elif scene in pages:
-            target = 1 if source<=5 else 3
+            target = 1 if source<=6 else 3
         elif scene==states["quit"]:
             target = 1 if source<=9 else 3
         else:
