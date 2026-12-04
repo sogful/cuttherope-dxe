@@ -78,18 +78,13 @@ def prune(rows,scores,count):
 
 @cache
 def background(source,geometry,layers,scale):
-    rows=originals(source,geometry,layers,scale)
     path=Path(__file__).with_name("cardboard-shading.json.gz")
     if path.is_file():
         with gzip.open(path,"rt",encoding="utf-8") as file:
             shading=json.load(file)
         if shading["signature"]==signature(source,geometry,scale):
-            removed=set(shading["removed"])
-            retained=[row for i,row in enumerate(rows) if i not in removed]
-            colors=bytes.fromhex(shading["colors"])
-            if len(colors)==3*len(retained):
-                output=[(*row[:8],*colors[3*i:3*i+3],*row[11:]) for i,row in enumerate(retained)]
-                return output+shading["ellipses"]
+            return shading["rows"]
+    rows=originals(source,geometry,layers,scale)
     budget=(len(rows)-1)//100*100
     fitted,scores=fitrows(rows,source,1280)
     return prune(fitted,scores,len(fitted)-budget)
