@@ -4,13 +4,14 @@ import json
 from pathlib import Path
 import re
 import heapq
+import math
 
 import cv2
 import numpy as np
 from PIL import Image
 
 from .materials import geometry
-from .trace import objects, outline
+from .trace import objects, outline, outlinefont
 from .menutext import vectorbackend
 
 
@@ -165,6 +166,23 @@ def allerline(font,text,x,y,height,tone):
     return rows
 
 
+def slashstrokes(font,text,x,y,height,tone):
+    line = outline(font,text,0).bounds
+    scale = height/(line[3]-line[1])
+    from PySide6.QtGui import QFontMetricsF
+    metrics = QFontMetricsF(outlinefont(font,0))
+    advance = metrics.horizontalAdvance("/")
+    bottom = metrics.descent()*.13
+    top = -metrics.capHeight()
+    dx,dy = advance*.72*scale,(top-bottom)*scale
+    for i,ch in enumerate(text):
+        if ch=="/":
+            pen = metrics.horizontalAdvance(text[:i])
+            cx = x+(pen+advance/2-line[0])*scale
+            cy = y+((top+bottom)/2-line[1])*scale
+            yield [495,cx,cy,math.hypot(dx,dy)/38.4,1.1/38.4,math.degrees(math.atan2(dy,dx)),tone]
+
+
 def build(home,icon,aller,resources):
     vectorbackend()
     with Image.open(home) as source:
@@ -192,8 +210,13 @@ def build(home,icon,aller,resources):
         line = allerline(aller,text,166,y,height,tone)
         labels.extend(line)
         if tone=="8ddaff":
+            slashes = list(slashstrokes(aller,text,166,y,height,tone))
+            labels.extend(slashes)
             width = outline(aller,text,0).bounds
             length = (width[2]-width[0])*height/(width[3]-width[1])
+            for _,cx,_,sx,sy,angle,_ in slashes:
+                rad = math.radians(angle)
+                length = max(length,cx-166+19.2*(abs(sx*math.cos(rad))+abs(sy*math.sin(rad))))
             labels.append([495,166+length/2,y+height+1.5,length/38.4,.8/38.4,0,tone])
     labels = transform(labels,50,5,1)
     for name,rows in (("quit",background),("inputs",labels)):
