@@ -179,12 +179,12 @@ def bankcaptions(demo):
         if key not in dispatched:
             event = f"popup/motion {len(dispatched)+1}"
             dispatched[key] = event
-            for index,code in enumerate(demo.locales):
-                active = event+" "+code
-                g.compare(event,"language",index,active)
+            for code in demo.locales:
+                enabled = g.group("captions/enabled "+code)
+                membership = f"{g.group(event)}.{enabled}"
                 for kind,fields in actions:
                     for part in ("buttons",prompt):
                         if (part,code) in banks:
-                            g.trigger(active,kind,{**fields,51:banks[part,code]})
+                            g.trigger(event,kind,{**fields,51:banks[part,code],57:membership})
         g.spawn(node,dispatched[key])
 

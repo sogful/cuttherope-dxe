@@ -284,9 +284,9 @@ def localizescenes(demo):
                 event = f"caption scene/{scenes[scene]} {action} {len(operations)+1}"
                 operations[key] = event
                 for i,bank in banks[scene].items():
-                    selected = event+" "+demo.locales[i]
-                    g.compare(event,"language",i,selected)
-                    g.trigger(selected,kind,{**fields,51:bank})
+                    enabled = g.group("captions/enabled "+demo.locales[i])
+                    membership = f"{g.group(event)}.{enabled}"
+                    g.trigger(event,kind,{**fields,51:bank,57:membership})
             g.spawn(node,operations[key])
 
 
