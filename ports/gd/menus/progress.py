@@ -1,4 +1,6 @@
 def buildsave(demo):
+    from .prototype import states
+
     g = demo.g
     restore = "save/restore"
     g.spawn("boot/start",restore,.06)
@@ -47,7 +49,21 @@ def buildsave(demo):
     g.assign("save/queue","save/has data",1)
     g.compare("save/queue","save/busy",0,"save/wait")
     g.assign("save/wait","save/busy",1)
-    g.spawn("save/wait","save/write",.15)
+    g.spawn("save/wait","save/check scene",.15)
+    g.compare("save/check scene","menu transition",0,"save/stable scene")
+
+    for scene in ("home","box","levels","settings","language","about","reset","results"):
+        g.compare("save/stable scene","scene",states[scene],"save/write")
+        if scene!="home":
+            route = demo.route(scene,"home")
+            if scene=="about":
+                g.spawn(route,"about/rewind")
+            g.compare("save/return to title","scene",states[scene],route)
+    g.compare("save/check scene","save/dirty",1,"save/retry write")
+    g.spawn("save/retry write","save/check scene",.10)
+    g.assign("save/resume","level",1)
+    g.spawn("save/resume","music/menu")
+    g.spawn("save/resume","save/return to title",.02)
     g.assign("save/write","save/dirty",0)
     g.trigger("save/write",3619,{80:g.item("save/slot"),476:1,51:g.item("save/current"),478:1,
                                 480:0,481:1,482:3,479:1,485:1})
@@ -56,7 +72,7 @@ def buildsave(demo):
         stamp = f"save/write {slot}"
         park = f"save/park {slot}"
         x = 600+30*slot
-        g.object(2063,x,15,{57:g.group(point),99:1,11:1,36:1})
+        g.object(2063,x,15,{57:g.group(point),99:1,11:1,36:1,448:g.group("save/resume")})
         g.compare("save/write","save/current",slot,stamp)
         g.assign(stamp,"save/slot",1-slot)
         g.move(stamp,point,-x,0)
