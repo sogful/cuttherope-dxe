@@ -1,6 +1,55 @@
-from . import roundlayers
-from .presentation import quad
+from functools import cache
 
+import numpy as np
+from PIL import Image
+
+from . import roundlayers
+from .presentation import center, frameoffset, quad, unit
+
+
+@cache
+def starglints(path):
+    from .materials import geometry
+
+    with Image.open(path) as image:
+        pixels = np.asarray(image.convert("RGBA"))
+    alpha = pixels[:,:,3]
+    limits = (10,42,90,154,214,247,256)
+    bands = []
+    previous = np.zeros(3)
+    coverage = 0
+    for low,high in zip(limits,limits[1:]):
+        band = (alpha>=low)&(alpha<high)
+        if not band.any():
+            continue
+        fraction = float(alpha[band].mean())/255
+        opacity = (fraction-coverage)/(1-coverage)
+        premul = pixels[band,:3].mean(axis=0)*fraction
+        rgb = np.clip((premul-previous*(1-opacity))/opacity,0,255).round().astype(int)
+        bands.append((alpha>=low,tuple(map(int,rgb)),round(opacity*255)))
+        coverage,previous = fraction,premul
+    tolerance = 2.2
+    while True:
+        rows = [(*row,0,0,*rgb,opacity,5,rank,0)
+                for rank,(mask,rgb,opacity) in enumerate(bands)
+                for row in geometry(mask,tolerance)]
+        if len(rows)<=180:
+            return rows
+        tolerance *= 1.18
+
+
+def starframe(builder,atlas,frame,position):
+    d,g = builder.demo,builder.g
+    key = f"{atlas}#{frame}"
+    asset = d.catalog[key]
+    w,h = asset["width"],asset["height"]
+    ox,oy = frameoffset(builder,atlas,frame)
+    x,y = center[0]+(ox+w/2)*unit,center[1]-(oy+h/2)*unit
+    return d.sprite("rainbow",key,x,y,w*unit,h*unit,(g.group(position),g.group("viewport/world")),
+                    roundlayers.pickupeffect,geometry=starglints(d.data/asset["source"]))
+
+
+#//////////////////////////////////////////////////////////////////////#
 
 def burst(builder,kind,slot,atlas,frames,reference,start):
     g = builder.g
@@ -10,17 +59,25 @@ def burst(builder,kind,slot,atlas,frames,reference,start):
     g.rect(0,800,.1,.1,g.tint("000000",0),(marker,))
     g.trigger("pickups/follow",1347,{51:g.group(position),71:marker,72:1,73:1,10:600})
     g.trigger(start,901,{51:marker,71:reference,100:1,10:0})
-    g.assign(start,name,0)
+    reveal = name+" reveal"
+    g.assign(start,name,-2)
+    g.spawn(start,name+" placed",.025)
+    g.compare(name+" placed",name,-2,reveal)
+    g.assign(reveal,name,0)
+    g.assign("game/prepare",name,-1)
     g.assign("game/initialize",name,-1)
     step = name+" step"
     g.compare("animation/in game",name,-1,step,1)
     g.trigger(step,1817,{80:g.item(name),77:1})
     previous = None
     for index,frame in enumerate(frames):
-        linked = quad(builder,atlas,frame,(position,),roundlayers.pickupeffect)
+        linked = (starframe(builder,atlas,frame,position) if kind=="star" else
+                  quad(builder,atlas,frame,(position,),roundlayers.pickupeffect))
         for reset in ("boot/start","game/initialize"):
             g.trigger(reset,1049,{51:linked,56:0})
-        g.trigger(start,1049,{51:linked,56:int(index==0)})
+        g.trigger(start,1049,{51:linked,56:0})
+        if index==0:
+            g.trigger(reveal,1049,{51:linked,56:1})
         if index:
             count = {80:g.item(name),77:index,88:0}
             g.trigger(step,1811,{**count,51:previous,56:0})
