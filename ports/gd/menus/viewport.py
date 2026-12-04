@@ -1,52 +1,49 @@
-def introduction():
-    speed = 20
-    position = 0
-    samples = [0]
-    while position<1440:
-        for _ in range(2):
-            position = min(1440,position+speed/60)
-            if position<720:
-                speed = min(1000,speed+800/60)
-            else:
-                speed = max(300,speed-400/60)
-        samples.append(round(position*2/9))
-    return samples
-
-
 def build(builder):
     g = builder.g
     group = "viewport/world"
-    step = "viewport/intro"
+    step = "viewport/intro half step"
     track = "viewport/track"
     draw = "viewport/draw"
     start,end = "level data/load 15","level data/clear 15"
-    offsets = introduction()
     g.assign("boot/start","viewport/input",1)
     g.assign(start,"viewport/input",0)
     g.assign(end,"viewport/input",1)
-    g.assign(start,"viewport/age",0)
+    g.assign(start,"viewport/intro running",1)
+    g.assign(end,"viewport/intro running",0)
+    g.assign(start,"viewport/fast",0)
+    g.assign(start,"viewport/distance",0)
+    g.assign(start,"viewport/speed",60)
     g.assign(start,"viewport/offset",-160)
     g.spawn(start,draw)
     g.assign(end,"viewport/offset",0)
     g.spawn(end,draw)
+    g.compare("game/allow pointer","viewport/intro running",1,"viewport/accelerate")
+    g.assign("viewport/accelerate","viewport/fast",1)
     g.compare("game/contacts","game/layout",15,"viewport/update")
-    g.compare("viewport/update","viewport/age",len(offsets)-1,track)
-    g.compare("viewport/update","viewport/age",len(offsets)-1,step,2)
-    g.trigger(step,1817,{80:g.item("viewport/age"),77:1})
-    touches = next(i for i,offset in enumerate(offsets) if 320-offset<100*2/9)
-    g.compare(step,"viewport/age",touches,"viewport/unlock")
+    g.compare("viewport/update","viewport/intro running",0,track)
+    g.compare("viewport/update","viewport/intro running",1,"viewport/intro tick")
+    for _ in range(2):
+        g.compare("viewport/intro tick","viewport/intro running",1,step)
+    builder.calc(step,"viewport/distance","viewport/distance",1,"viewport/speed")
+    g.compare(step,"viewport/distance",1440*180-1,"viewport/finish",1)
+    g.assign("viewport/finish","viewport/distance",1440*180)
+    g.assign("viewport/finish","viewport/intro running",0)
+    g.compare(step,"viewport/distance",1340*180,"viewport/unlock",1)
     g.assign("viewport/unlock","viewport/input",1)
-    previous = None
-    for i,(a,b) in enumerate(zip(offsets,offsets[1:]),1):
-        change = b-a
-        if change!=previous:
-            node = f"viewport/pan {change}"
-            g.compare(step,"viewport/age",i,node)
-            if node not in g.pending:
-                g.assign(node,"viewport/speed",change)
-        previous = change
-    builder.calc(step,"viewport/offset","viewport/offset",1,"viewport/speed")
-    g.spawn(step,draw)
+    g.compare(step,"viewport/fast",1,"viewport/fast step")
+    g.compare("viewport/fast step","viewport/speed",5500*3,"viewport/boost",2)
+    builder.calc("viewport/boost","viewport/speed","viewport/speed",factor=1.5)
+    g.compare(step,"viewport/fast",0,"viewport/normal step")
+    g.compare("viewport/normal step","viewport/distance",720*180,"viewport/speed up",2)
+    g.compare("viewport/normal step","viewport/distance",720*180-1,"viewport/slow down",1)
+    for node,amount,bound,test in (("speed up",40,3000,1),("slow down",-20,900,2)):
+        change = "viewport/"+node
+        g.trigger(change,1817,{80:g.item("viewport/speed"),77:amount})
+        g.compare(change,"viewport/speed",bound,change+" limit",test)
+        g.assign(change+" limit","viewport/speed",bound)
+    builder.calc("viewport/intro tick","viewport/offset","viewport/distance",factor=810,divide=True)
+    g.trigger("viewport/intro tick",1817,{80:g.item("viewport/offset"),77:-160})
+    g.spawn("viewport/intro tick",draw)
     builder.calc(track,"viewport/target","posy",factor=-1)
     for mode,value,endname in ((1,160,"bottom"),(2,-160,"top")):
         node = "viewport/"+endname
