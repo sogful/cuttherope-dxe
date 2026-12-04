@@ -1,6 +1,7 @@
 import json
 from functools import cache
 
+import cv2
 import numpy as np
 from PIL import Image
 
@@ -21,12 +22,42 @@ def add(g,node,dest,src):
     g.trigger(node,3619,{80:g.item(dest),476:1,95:g.item(src),477:1,51:g.item(dest),478:1,481:1,482:3,479:1,485:1})
 
 
+def lockart(tile):
+    rgba = np.array(tile)
+    alpha = rgba[:,:,3]
+    rgb = rgba[:,:,:3]
+    light = cv2.GaussianBlur(rgb[:,:,1],(0,0),1.25)
+    mask = np.zeros(light.shape,np.uint8)
+    h,w = light.shape
+    mask[round(h*.405):,round(w*.30):round(w*.70)] = 1
+    mask &= (light>86).astype(np.uint8)
+    _,islands,stats,_ = cv2.connectedComponentsWithStats(mask)
+    body = islands==(1+np.argmax(stats[1:,cv2.CC_STAT_AREA]))
+    for y in np.flatnonzero(body.any(axis=1)):
+        light[y,body[y]] = round(138-28*(y/h))
+    masks = [(alpha>14,(0,0,0),27),(alpha>47,(0,0,0),48),(alpha>97,(0,0,0),87),
+             (alpha>166,(15,19,22),255)]
+    solid = alpha>166
+    levels = (40,64,88,106,114,121,127,144,173,217)
+    for i,low in enumerate(levels):
+        mask = solid&(light>=low)
+        sample = rgb[mask&(light<(levels[i+1] if i+1<len(levels) else 256))]
+        if sample.size:
+            masks.append((mask,tuple(map(int,np.median(sample,axis=0))),255))
+    art = []
+    for rank,(mask,color,opacity) in enumerate(masks):
+        art.extend((*row,0,0,*color,opacity,5,rank,0) for row in geometry(mask,1.8))
+    return art
+
+
 @cache
 def trimart(index):
     atlas = json.loads((images/"menu_pack_ui.json").read_bytes())["frames"][index]["frame"]
     x,y,w,h = (atlas[k] for k in ("x","y","w","h"))
     with Image.open(images/"menu_pack_ui.png") as page:
         tile = page.crop((x,y,x+w,y+h)).convert("RGBA")
+    if index==2:
+        return w,h,lockart(tile)
     rgb = tile.convert("RGB").quantize(12,method=Image.Quantize.MEDIANCUT)
     palette = rgb.getpalette()
     colors = np.array(rgb)

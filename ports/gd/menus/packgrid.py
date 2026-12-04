@@ -1,4 +1,38 @@
+import json
+from functools import cache
+
+import numpy as np
+from PIL import Image
+
+from .materials import geometry
+from .presentation import atlas, images, unit
 from .packmenu import add, copy, packs
+
+
+@cache
+def ratingart():
+    frames = json.loads((images/"menu_level_ui.json").read_bytes())["frames"][2:6]
+    layers = []
+    previous = None
+    with Image.open(images/"menu_level_ui.png") as sheet:
+        for score,entry in enumerate(frames):
+            x,y,w,h = (entry["frame"][field] for field in ("x","y","w","h"))
+            canvas = Image.new("RGBA",(139,72))
+            canvas.paste(sheet.crop((x,y,x+w,y+h)),(0,0))
+            red,green,blue,alpha = np.array(canvas).transpose(2,0,1)
+            outer = (alpha>125)&(green>116)&(red<green*1.22)
+            if score:
+                fresh = outer&~previous
+                regions = [(fresh,(255,255,255)),(fresh&(blue<128),(255,234,0))]
+            else:
+                rim = (alpha>125)&(red>92)
+                regions = [(alpha>125,(0,0,1)),(rim,(216,141,81)),(rim&(red<182),(148,95,61))]
+            rows = []
+            for rank,(mask,color) in enumerate(regions):
+                rows.extend((*row,0,0,*color,255,5,rank,0) for row in geometry(mask,.78))
+            layers.append(rows)
+            previous = outer
+    return layers
 
 
 def rooms(d):
@@ -22,7 +56,6 @@ def rooms(d):
             d.placed(scene,("menu_level_ui#1",x,y,w,h,0),3,(g.group(lock),))
         d.sprite(scene,"menu_level_ui#0",x,y,42.23,43.56,(g.group(openart),),3)
         d.label(scene,str(n),x+.5,y+3,18.4,28,False,(openart,))
-        from .presentation import atlas,unit
         offsets = atlas("menu_level_ui")
         base = d.catalog["menu_level_ui#0"]
         for score in range(4):
@@ -30,9 +63,12 @@ def rooms(d):
             frame = d.catalog[key]
             dx,dy = (offsets[2+score][i]-offsets[0][i]+(frame[k]-base[k])/2 for i,k in enumerate(("width","height")))
             star = f"grid/rating {n}.{score}"
-            d.sprite(scene,key,x+dx*unit,y-dy*unit,frame["width"]*unit,frame["height"]*unit,(g.group(openart),g.group(star)),5)
-            g.toggle("grid/paint",star,False)
-            g.compare("grid/paint",f"grid/stars {n}",score,star)
+            groups = (g.group(openart),g.group(star)) if score else (g.group(openart),)
+            d.sprite(scene,key,x+dx*unit,y-dy*unit,frame["width"]*unit,frame["height"]*unit,
+                     groups,5,4+score*4,geometry=ratingart()[score])
+            if score:
+                g.toggle("grid/paint",star,False)
+                g.compare("grid/paint",f"grid/stars {n}",score-1,star,1)
         g.toggle("grid/paint",openart,False)
         g.compare("grid/paint",f"grid/open {n}",1,openart)
         if n>1:
