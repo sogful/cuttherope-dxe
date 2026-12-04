@@ -29,7 +29,7 @@ def contribution(value, part):
 def materiallayouts():
     from .gameplay import readmap
     layouts = []
-    for level in range(1,29):
+    for level in range(1,101):
         hooks = []
         for entry,_,_ in readmap(level)[1]:
             if entry.tag=="grab":
@@ -185,7 +185,7 @@ def cutting(builder, slot):
     name = f"grab{slot}"
     event,hit = f"cut/test {slot}",f"cut/release {slot}"
     check = f"game/sample hook {slot}"
-    g.compare("game/sample","cut accepted",0,check)
+    g.compare("cut/sample drag","cut accepted",0,check)
     g.compare(check,name+"state",1,event)
     g.compare("game/tap",name+"state",1,event)
     g.assign(hit,name+"state",0)

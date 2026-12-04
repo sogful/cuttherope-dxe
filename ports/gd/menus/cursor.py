@@ -31,9 +31,13 @@ def build(demo):
     enable = "cursor/start jetpack"
     sample = "cursor/sample jetpack"
     g.spawn("intro/show home",check,.03)
-    g.compare(check,"mouse x",0,"cursor/mod ready",1)
-    g.compare(check,"mouse x",0,"cursor/mod ready",2)
+    g.assign(check,"cursor/controls ready",1)
+    g.compare(check,"cursor/physical x",0,"cursor/mod ready",1)
+    g.compare(check,"cursor/physical x",0,"cursor/mod ready",2)
     g.compare(check,"cursor/mod",0,enable)
+    request = "cursor/request jetpack"
+    g.compare(request,"cursor/controls ready",1,"cursor/check jetpack")
+    g.compare("cursor/check jetpack","cursor/keys",0,enable)
     g.assign(enable,"cursor/keys",1)
     g.trigger(enable,2899,{162:-1,163:1,165:-1,160:1})
     start = g.group("cursor/jetpack start")
@@ -58,7 +62,8 @@ def build(demo):
     g.trigger(sample,901,{51:sensor,100:1,138:1,10:0})
     for axis,edge,extent,startvalue in (("x",left,camera_width,round(pointeroriginx)),
                                        ("y",bottom,camera_height,round(pointeroriginy+camera_bottom))):
-        g.assign(sample,"mouse "+axis,startvalue+1)
+        g.assign(sample,"cursor/jetpack "+axis,startvalue+1)
+        g.assign("boot/start","cursor/jetpack "+axis,startvalue+extent//2)
         for bit in range(1,extent.bit_length()):
             step = 1<<bit
             block += 1
@@ -73,10 +78,39 @@ def build(demo):
                     g.object(1816,x,y,{80:block,128:w/30,129:h/30,155:1})
             add = f"cursor/read {axis} {step}"
             g.trigger(sample,3609,{80:40,95:block,51:g.group(add)})
-            g.trigger(add,1817,{80:g.item("mouse "+axis),77:step})
+            g.trigger(add,1817,{80:g.item("cursor/jetpack "+axis),77:step})
     g.spawn(sample,sample,1/60)
 
-    for code,action in ((69,"input/click"),(70,"game/release"),(71,"game/restart request"),(73,"hud/pause request")):
-        key = "cursor/key "+str(code)
-        g.object(3604,0,1410+(code-69)*30,{430:code,525:2,51:g.group(key),155:1})
-        g.compare(key,"cursor/keys",1,action)
+    for source,name,index in (("physical","mouse",0),("jetpack","key",1)):
+        read = "cursor/read "+name
+        for axis in ("x","y"):
+            g.trigger(read,3619,{80:g.item("cursor/"+source+" "+axis),476:1,51:g.item("mouse "+axis),
+                                 478:1,479:1,482:3})
+        for tick in ("game/clock","about/frame"):
+            g.compare(tick,"cursor/source",index,read)
+            g.pending[tick].insert(0,g.pending[tick].pop())
+        press = f"cursor/{name} press"
+        release = f"cursor/{name} release"
+        g.assign(press,"cursor/source",index)
+        g.pending[press].extend(g.pending[read])
+        g.spawn(press,"input/click")
+        dispatch = release+" active"
+        g.compare(release,"cursor/source",index,dispatch)
+        for kind,fields in g.pending[read]:
+            g.trigger(dispatch,kind,fields)
+        g.spawn(dispatch,"game/release")
+    g.spawn("cursor/key press",request)
+    for code in (71,73):
+        g.object(3604,0,1350+(code-71)*10,{430:code,525:1,51:g.group(request),155:1})
+    for i,key in enumerate(("upArrow","space")):
+        g.text(f"inf_inp:1 {key} 1 {g.group(request)}",770,1395-25*i)
+    for code,action in ((69,"cursor/key press"),(70,"cursor/key release"),(71,"game/restart request"),(73,"hud/pause request")):
+        g.object(3604,0,1410+(code-69)*30,{430:code,525:2,51:g.group(action),155:1})
+    for i,key in enumerate(("r","escape","f4","p")):
+        action = "hud/pause request" if key=="p" else "game/restart request"
+        g.text(f"inf_inp:1 {key} 1 {g.group(action)}",735,1395-25*i)
+    g.assign("game/clock","cursor/capture shortcuts",0)
+    g.pending["game/clock"].insert(0,g.pending["game/clock"].pop())
+    g.compare("game/while playing","game/active",1,"cursor/enable shortcuts")
+    g.assign("cursor/enable shortcuts","cursor/capture shortcuts",1)
+    g.text(f"inf_inp:2 captureShortcuts {g.item('cursor/capture shortcuts')}",735,1295)

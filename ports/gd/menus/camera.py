@@ -63,9 +63,9 @@ def fit(g,cx,cy,width,guide):
     g.spawn("boot/start",sample,.4)
     g.spawn(sample,sample,.25)
     read = "camera/read viewport"
-    g.compare(sample,"mouse x",0,read,1)
-    g.compare(sample,"mouse x",0,read,2)
-    edit(read,"camera/from center","mouse x",2,"camera/center x")
+    g.compare(sample,"cursor/physical x",0,read,1)
+    g.compare(sample,"cursor/physical x",0,read,2)
+    edit(read,"camera/from center","cursor/physical x",2,"camera/center x")
     edit(read,"camera/on screen","camera/from center",3,"camera/zoom width")
     edit(read,"camera/on screen","camera/on screen",factor=width,divide=True)
     edit(read,"camera/logical width","camera/screen x",2,"camera/on screen",2)
