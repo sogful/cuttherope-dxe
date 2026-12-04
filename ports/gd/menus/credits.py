@@ -58,9 +58,14 @@ def drawcredits(demo):
                 y -= 15
         y -= 10
 
+    unlocky = y - 15
+    for width,height,color in ((111,24,"463526"),(107,20,"edc991")):
+        demo.g.rect(284.5,unlocky+demo.park[scene],width,height,demo.g.tint(color),
+                    (demo.viewgroup(scene),mark),6)
+    line("Unlock All",unlocky+2,13)
     band = 16
     swaps = creditglyphs(demo,lines,group,band)
-    creditroll(demo.g).build(group,83-y,band,swaps)
+    creditroll(demo.g).build(group,94-y,band,swaps,unlocky)
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -129,7 +134,8 @@ class creditroll(roundbuilder):
     def __init__(self,graph):
         self.g = graph
 
-    def build(self,group,limit,band,swaps):
+    def build(self,group,limit,band,swaps,unlocky):
+        from .prototype import camera_bottom, pointeroriginx, pointeroriginy
         g = self.g
         scroll = "credits scroll"
         previous = "credits previous"
@@ -150,6 +156,17 @@ class creditroll(roundbuilder):
         g.compare("input/ready","scene",6,grab)
         self.calc(grab,"credits pickup",scroll,2,"mouse y")
         g.assign(grab,mode,2)
+        check = "about/check unlock"
+        unlock = "about/unlock all"
+        self.calc(grab,"credits click y","mouse y",2,"credits painted")
+        g.compare(grab,"mouse y",round(pointeroriginy+camera_bottom+4),check,1)
+        g.compare(check,"mouse x",round(pointeroriginx+229),"about/unlock right",1)
+        g.compare("about/unlock right","mouse x",round(pointeroriginx+340),"about/unlock lower",2)
+        g.compare("about/unlock lower","credits click y",round(pointeroriginy+unlocky-12),"about/unlock upper",1)
+        g.compare("about/unlock upper","credits click y",round(pointeroriginy+unlocky+12),unlock,2)
+        for index in range(2,26):
+            g.compare(unlock,f"level {index:02} cleared",0,f"results/unlock tile {index:02}")
+        g.spawn(unlock,"save/request",.03)
         g.compare("game/release",mode,2,"about/release")
         g.spawn("about/release",sample)
         g.assign("about/release",mode,0)
