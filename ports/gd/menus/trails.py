@@ -7,7 +7,16 @@ def position(builder,node,group,axis,source,divisor):
     builder.calc(node,"trail coordinate",source,factor=divisor,divide=True)
     builder.calc(node,"trail delta","trail coordinate",2,previous)
     builder.calc(node,previous,"trail coordinate")
-    move = group+" move "+axis
+    bank = "trail/position "+axis
+    target = "trail/marker"
+    g.trigger(node,1268,{51:g.group(bank),63:0,442:f"{g.group(target)}.{g.group(group)}"})
+
+
+def movement(builder,axis):
+    g = builder.g
+    node = "trail/position "+axis
+    group = "trail/marker"
+    move = node+" positive"
     g.compare(node,"trail delta",0,move,1)
     negative = move+" negative"
     g.compare(node,"trail delta",0,negative,2)
@@ -32,6 +41,8 @@ def buildtrail(builder):
     view = demo.viewgroup("rainbow")
     white = g.tint("ffffff")
     steps = 32
+    for axis in ("x","y"):
+        movement(builder,axis)
     for event in ("game/release","game/pop bubble","game/prepare","game/fed commit",
                   "game/lost commit","rainbow/open pause","rainbow/open loading"):
         g.assign(event,"trail armed",0)

@@ -196,6 +196,8 @@ def cutting(builder, slot):
     for axis in ("x","y"):
         builder.calc(event,"rope span"+axis,"pos"+axis,2,name+axis)
         builder.calc(event,"strand start"+axis,name+axis)
+    drag,tap,found = (f"cut/{kind} {slot}" for kind in ("swipe","tap","hit"))
+    intersections(builder,drag,tap,found,slot)
     for sample in range(1,5):
         t = sample/4
         for axis in ("x","y"):
@@ -204,18 +206,16 @@ def cutting(builder, slot):
         if sample!=4:
             builder.calc(event,"dip",name+"drop",factor=4*t*(1-t))
             builder.calc(event,"strand endy","strand endy",2,"dip")
-        drag = f"cut/swipe {slot}.{sample}"
-        tap = f"cut/tap {slot}.{sample}"
-        found = f"cut/hit {slot}.{sample}"
+        g.assign(event,"cut sample",sample)
+        g.assign(event,"cut sample offset",64*(sample-1))
         g.compare(event,"cut mode",0,drag)
         g.compare(event,"cut mode",1,tap)
-        intersections(builder,drag,tap,found,slot,sample)
         for axis in ("x","y"):
             builder.calc(event,"strand start"+axis,"strand end"+axis)
     g.compare(event,"cut found",1,hit)
 
 
-def intersections(builder,drag,tap,found,slot,sample):
+def intersections(builder,drag,tap,found,slot):
     calc,g = builder.calc,builder.g
     for axis in ("x","y"):
         calc(drag,"stroke"+axis,"pointer"+axis,2,"previous"+axis)
@@ -275,10 +275,10 @@ def intersections(builder,drag,tap,found,slot,sample):
     g.compare(tap,"nearer",0,best,2)
     calc(best,"cut best","cut distance")
     g.assign(best,"cut slot",slot)
-    g.assign(best,f"cut section {slot}",sample)
+    calc(best,f"cut section {slot}","cut sample")
     first = found+" first"
     g.compare(found,"cut found",0,first)
-    g.assign(first,f"cut section {slot}",sample)
+    calc(first,f"cut section {slot}","cut sample")
     g.assign(found,"cut found",1)
     from . import ropepieces
-    ropepieces.capture(builder,slot,sample,best,first)
+    ropepieces.capture(builder,slot,best,first)

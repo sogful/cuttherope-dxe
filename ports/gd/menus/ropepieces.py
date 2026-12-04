@@ -54,7 +54,7 @@ def place(g,init,clear,slot,x,y,length):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def capture(builder,slot,sample,tap,swipe):
+def capture(builder,slot,tap,swipe):
     g,calc = builder.g,builder.calc
     at = f"cut at {slot}"
     calc(tap,"cut numerator","dot",factor=64)
@@ -65,9 +65,8 @@ def capture(builder,slot,sample,tap,swipe):
         calc(swipe,dest,"cut a",2,"cut b")
     calc(swipe,"cut numerator","cut numerator",factor=64)
     calc(swipe,at,"cut numerator",4,"cut denominator")
-    if sample>1:
-        for node in (swipe,tap):
-            g.trigger(node,1817,{80:g.item(at),77:64*(sample-1)})
+    for node in (swipe,tap):
+        calc(node,at,at,1,"cut sample offset")
 
 
 def drawbank(builder):
@@ -263,6 +262,4 @@ def release(builder,slot,hit):
     for side in ("head","tail"):
         endpoint(builder,slot,side,advance,init,draw)
     g.compare(advance,pending,0,draw)
-    stop = f"cut/finish pieces {slot}"
-    g.compare(advance,life,0,stop)
-    g.trigger(stop,1616,{51:g.group(f"cut/follow pieces {slot}")})
+    g.trigger(advance,1811,{80:g.item(life),77:0,88:0,51:g.group(pieces),56:0})
