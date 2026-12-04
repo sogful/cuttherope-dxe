@@ -287,18 +287,10 @@ class resultpanel(roundbuilder):
             for sub in range(2):
                 g.compare("results/flight","results/flip",flip*9+sub,select)
             previous = f"results/confetti face {phases[i-1]}"
-            if reduced:
-                from . import frameblend
-                frameblend.reset(g,"boot/start",g.group(faces),flip==0)
-                frameblend.reset(g,"results/burst",g.group(faces),flip==0)
-                frameblend.blend(g,select,g.group(previous),g.group(faces),.1)
-                for sub in (6,7):
-                    frameblend.retire(g,"results/flight","results/flip",flip*9+sub,g.group(previous))
-            else:
-                g.toggle("boot/start",faces,flip==0)
-                g.toggle("results/burst",faces,flip==0)
-                g.toggle(select,previous,False)
-                g.toggle(select,faces,True)
+            g.toggle("boot/start",faces,flip==0)
+            g.toggle("results/burst",faces,flip==0)
+            g.toggle(select,previous,False)
+            g.toggle(select,faces,True)
 
         self.calc("results/flight","results/flight interval","results/frame",factor=16,rounding=2,divide=True)
         intervals = set()

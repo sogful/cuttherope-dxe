@@ -63,21 +63,22 @@ def cycle(builder,name,frames,draw,clock="animation/advance"):
     g.trigger(clock,1817,{80:g.item(step),77:1})
     reduced = getattr(builder.demo, "halfrate", False)
     samples = frameblend.sampled(builder,frames,loop=True)
+    if reduced:
+        images = frameblend.layers(g,step,[frame for _,frame in samples],
+                                   lambda frame:draw(frame,step+" artwork"))
+        groups = frozenset().union(*images.values())
+        frameblend.select(g,"game/initialize",groups,images[samples[0][1]])
     for j,(i,frame) in enumerate(samples):
-        group = f"{step} image {i}"
-        draw(frame,group)
         event = f"{step} step {i}"
-        if reduced:
-            frameblend.reset(g,"game/initialize",g.group(group),i==0)
-            g.compare(clock,step,i,event)
-            previous = g.group(f"{step} image {samples[j-1][0]}")
-            frameblend.blend(g,event,previous,g.group(group),.08)
-            frameblend.retire(g,clock,step,(i+1)%len(frames),previous)
-            continue
-        g.toggle("game/initialize",group,i==0)
         g.compare(clock,step,i,event)
-        g.toggle(event,f"{step} image {(i-1)%len(frames)}",False)
-        g.toggle(event,group,True)
+        if reduced:
+            frameblend.switch(g,event,images[samples[j-1][1]],images[frame])
+        else:
+            group = f"{step} image {i}"
+            draw(frame,group)
+            g.toggle("game/initialize",group,i==0)
+            g.toggle(event,f"{step} image {(i-1)%len(frames)}",False)
+            g.toggle(event,group,True)
     g.assign("game/initialize",step,0)
 
 
@@ -109,18 +110,18 @@ def hudstar(builder,n,x,y):
     g.compare(item+" playing",item,5,item+" step",2)
     g.trigger(item+" step",1817,{80:g.item(item),77:1})
     samples = frameblend.sampled(builder,(1,3,5,7,9,11))
-    for j,(i,frame) in enumerate(samples):
+    if getattr(builder.demo,"halfrate",False):
+        images = frameblend.layers(g,item,[frame for _,frame in samples],
+                                   lambda frame:quad(builder,"hud_ui",frame,(),roundlayers.hud,x,y,restore=False))
+        frameblend.select(g,"game/initialize",frozenset().union(*images.values()),images[samples[0][1]])
+        for (_,previous),(i,current) in zip(samples,samples[1:]):
+            change = f"{item} step {i}"
+            g.compare(item+" step",item,i,change)
+            frameblend.switch(g,change,images[previous],images[current])
+        return
+    for i,frame in samples:
         group = f"{item} image {i}"
         quad(builder,"hud_ui",frame,(group,),roundlayers.hud,x,y,restore=False)
-        if getattr(builder.demo, "halfrate", False):
-            frameblend.reset(g,"game/initialize",g.group(group),i==0)
-            if i:
-                change = f"{item} step {i}"
-                g.compare(item+" step",item,i-1,change)
-                previous = g.group(f"{item} image {samples[j-1][0]}")
-                frameblend.blend(g,change,previous,g.group(group),.1)
-                frameblend.retire(g,item+" step",item,i,previous)
-            continue
         g.toggle("game/initialize",group,i==0)
         if i:
             change = f"{item} step {i}"
@@ -132,7 +133,7 @@ def hudstar(builder,n,x,y):
 def hooks(builder,slots,readmap):
     g = builder.g
     drawn = set()
-    for level in range(1,26):
+    for level in range(1,29):
         scale,parts = readmap(level)
         grabs = [entry for entry,_,_ in parts if entry.tag=="grab"]
         init,clear = f"level data/load {level}",f"level data/clear {level}"
@@ -240,7 +241,7 @@ def backdrop(builder):
     seambottom = seamtop+seam["height"]*unit
     tileheight = tile["height"]*unit
     first = len(g.objects)
-    builder.sprite(base,284.5,206,569,320,("viewport/world",),-3)
+    builder.sprite(base,284.5,206,569,320,("viewport/world","expansion/cardboard"),-3)
     origin = 206+tileheight/2+demo.park["rainbow"]
     bridge = g.group("object/rainbow/cardboard seam backing")
     baseobjects = g.objects[first:]

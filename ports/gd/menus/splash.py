@@ -115,10 +115,6 @@ def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False,vari
         g.spawn("boot/start",event+" clock",start+.025)
         g.compare(event+" clock","intro playing",1,event)
         g.trigger(event,1007,{51:g.group("art/intro native"),35:0,10:0})
-        if halfrate:
-            g.trigger("boot/start",1007,{51:part,35:0,10:0})
-            fade = min(.05,(stop-start)/2) if stop is not None else .05
-            g.trigger(event,1007,{51:part,35:1,10:fade})
         for row in rows:
             kind,x,y,sx,sy,angle,fx,fy,r,green,b,alpha,_,rank,_ = row
             flags = {k:v for k,v in ((4,fx),(5,fy),(6,angle)) if v}
@@ -130,11 +126,8 @@ def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False,vari
             hide = event+" return"
             g.spawn("boot/start",hide+" clock",stop+.025)
             g.compare(hide+" clock","intro playing",1,hide)
-            if halfrate:
-                g.trigger(hide,1007,{51:part,35:0,10:fade})
-            else:
-                g.toggle(hide,group,False)
-                g.move(hide,group,0,5000)
+            g.toggle(hide,group,False)
+            g.move(hide,group,0,5000)
             if all(abs(stop-nextstart)>.0001 for nextstart,*_ in frames):
                 g.trigger(hide,1007,{51:g.group("art/intro native"),35:1,10:0})
     return end,shelve

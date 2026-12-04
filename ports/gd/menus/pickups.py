@@ -69,39 +69,32 @@ def burst(builder,kind,slot,atlas,frames,reference,start):
     step = name+" step"
     g.compare("animation/in game",name,-1,step,1)
     g.trigger(step,1817,{80:g.item(name),77:1})
-    previous = None
-    reduced = getattr(builder.demo, "halfrate", False)
-    for index,frame in frameblend.sampled(builder,frames):
-        linked = (starframe(builder,atlas,frame,position) if kind=="star" else
-                  quad(builder,atlas,frame,(position,),roundlayers.pickupeffect))
-        if reduced:
-            for reset in ("boot/start","game/initialize",start):
-                frameblend.reset(g,reset,linked,False)
-            if previous is None:
-                frameblend.reset(g,reveal,linked,True)
-            else:
-                change = name+f" blend {index}"
-                g.compare(step,name,index-1,change)
-                frameblend.blend(g,change,previous,linked,.05)
-                frameblend.retire(g,step,name,index,previous)
-            previous = linked
-            continue
-        for reset in ("boot/start","game/initialize"):
-            g.trigger(reset,1049,{51:linked,56:0})
-        g.trigger(start,1049,{51:linked,56:0})
-        if index==0:
-            g.trigger(reveal,1049,{51:linked,56:1})
+    def draw(frame):
+        if kind=="star":
+            return starframe(builder,atlas,frame,position)
+        return quad(builder,atlas,frame,(position,),roundlayers.pickupeffect)
+
+    samples = frameblend.sampled(builder,frames)
+    if getattr(builder.demo,"halfrate",False):
+        images = frameblend.layers(g,name,[frame for _,frame in samples],draw)
+    else:
+        images = {frame:frozenset((draw(frame),)) for _,frame in samples}
+    groups = frozenset().union(*images.values())
+    for event in ("boot/start","game/initialize",start):
+        frameblend.select(g,event,groups,frozenset())
+    previous = frozenset()
+    for index,frame in samples:
+        current = images[frame]
         if index:
-            count = {80:g.item(name),77:index,88:0}
-            g.trigger(step,1811,{**count,51:previous,56:0})
-            g.trigger(step,1811,{**count,51:linked,56:1})
-        previous = linked
+            for on,changed in ((0,previous-current),(1,current-previous)):
+                for group in sorted(changed):
+                    g.trigger(step,1811,{80:g.item(name),77:index,88:0,51:group,56:on})
+        else:
+            frameblend.switch(g,reveal,previous,current)
+        previous = current
     end = name+" end"
     g.compare(step,name,len(frames),end)
-    if reduced:
-        frameblend.reset(g,end,previous,False)
-    else:
-        g.trigger(end,1049,{51:previous,56:0})
+    frameblend.switch(g,end,previous,frozenset())
     g.assign(end,name,-1)
 
 

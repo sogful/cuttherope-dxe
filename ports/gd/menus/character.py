@@ -17,19 +17,26 @@ def build(builder):
         "bite":(primary,range(28,32),"chew"),
         "chew":(primary,range(32,41),"chew"),
     }
-    quad(builder,"char_supports",0,("game/target",),roundlayers.support)
-    images = {}
-    artwork = {}
-    reduced = getattr(builder.demo, "halfrate", False)
-    for name,(atlas,frames,following) in sequences.items():
-        for _,frame in frameblend.sampled(builder,frames,loop=name==following):
-            key = atlas,frame
-            if key not in images:
-                asset = builder.demo.catalog[f"{atlas}#{frame}"]
-                signature = (asset["geometry"],tuple(asset["layers"]),frameoffset(builder,atlas,frame))
-                if signature not in artwork:
-                    artwork[signature] = quad(builder,atlas,frame,("game/target",),roundlayers.target)
-                images[key] = artwork[signature]
+    quad(builder,"char_supports",0,("game/target","expansion/cardboard"),roundlayers.support)
+    reduced = getattr(builder.demo,"halfrate",False)
+    keys = list(dict.fromkeys((atlas,frame) for name,(atlas,frames,following) in sequences.items()
+                              for _,frame in frameblend.sampled(builder,frames,loop=name==following)))
+    def draw(key):
+        return quad(builder,*key,("game/target",),roundlayers.target)
+
+    if reduced:
+        images = frameblend.layers(g,"animation/target",keys,draw)
+    else:
+        images = {}
+        artwork = {}
+        for key in keys:
+            atlas,frame = key
+            asset = builder.demo.catalog[f"{atlas}#{frame}"]
+            signature = asset["geometry"],tuple(asset["layers"]),frameoffset(builder,atlas,frame)
+            if signature not in artwork:
+                artwork[signature] = frozenset((draw(key),))
+            images[key] = artwork[signature]
+    groups = frozenset().union(*images.values())
     cursor = "animation/target frame"
     sample = "animation/target sample"
     clock = "animation/target tick"
@@ -38,45 +45,39 @@ def build(builder):
     g.trigger(clock,1817,{80:g.item(cursor),77:1})
     builder.calc(clock,sample,cursor)
     offset = 0
-    blends = {}
     for name,(atlas,frames,following) in sequences.items():
         start = "animation/pose "+name
-        g.assign(start,cursor,offset)
-        g.assign(start,active,1)
+        begin = start+" begin" if reduced else start
+        if reduced:
+            g.spawn(start,begin)
+        g.assign(begin,cursor,offset)
+        g.assign(begin,active,1)
         first = images[atlas,frames[0]]
-        for linked in artwork.values():
-            if reduced:
-                frameblend.reset(g,start,linked,linked==first)
-            else:
-                g.trigger(start,1049,{51:linked,56:int(linked==first)})
+        frameblend.select(g,start,groups,first)
         samples = frameblend.sampled(builder,frames,loop=name==following)
+        advance = clock
+        if reduced:
+            advance = start+" tick"
+            g.assign(begin,"animation/target pose",offset)
+            g.compare(clock,"animation/target pose",offset,advance)
         for (_,previous),(i,current) in zip(samples,samples[1:]):
-            if images[atlas,current]==images[atlas,previous]:
-                continue
-            if reduced:
-                pair = images[atlas,previous],images[atlas,current]
-                if pair not in blends:
-                    event = start+f" frame {i}"
-                    blends[pair] = event
-                    frameblend.blend(g,event,*pair,.05)
-                g.compare(clock,sample,offset+i-1,blends[pair])
-                frameblend.retire(g,clock,sample,offset+i,pair[0])
-                continue
-            for frame,on in ((previous,0),(current,1)):
-                g.trigger(clock,1811,{80:g.item(sample),77:offset+i,88:0,51:images[atlas,frame],56:on})
-        if reduced and name==following and images[atlas,samples[-1][1]]!=first:
-            wrap = start+" wrap"
-            g.compare(clock,sample,offset+len(frames)-1,wrap)
-            frameblend.blend(g,wrap,images[atlas,samples[-1][1]],first,.05)
+            old,new = images[atlas,previous],images[atlas,current]
+            for on,changed in ((0,old-new),(1,new-old)):
+                for group in sorted(changed):
+                    g.trigger(advance,1811,{80:g.item(sample),77:offset+i,88:0,51:group,56:on})
         stop = start+" end"
-        g.compare(clock,sample,offset+len(frames),stop)
-        if following:
+        g.compare(advance,sample,offset+len(frames),stop)
+        if following and reduced:
+            nextatlas,nextframes,_ = sequences[following]
+            frameblend.switch(g,stop,images[atlas,samples[-1][1]],images[nextatlas,nextframes[0]])
+            g.spawn(stop,"animation/pose "+following+" begin")
+        elif following:
             g.spawn(stop,"animation/pose "+following)
         else:
             g.assign(stop,active,0)
         if name==idle:
             cadence = "animation/idle cadence"
-            g.compare(clock,sample,offset+1,cadence)
+            g.compare(advance,sample,offset+1,cadence)
             g.trigger(cadence,1817,{80:g.item("idle cycles"),77:-1})
             g.compare(cadence,"idle cycles",0,"animation/vary idle")
         offset += len(frames)+1
