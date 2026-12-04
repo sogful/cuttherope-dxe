@@ -67,11 +67,16 @@ def hud(source,matte):
     coverage = alpha[:,:,None]*.67
     composite = canvas+(rgb-canvas)*coverage
     result = []
+    circular = abs(alpha.shape[0]-alpha.shape[1])<=3
     for rank,(cut,opacity) in enumerate(((.08,.065),(.30,.14),(.58,.26))):
-        result.extend(capsule(hull(alpha>cut),(0,0,0),round(255*opacity),rank))
+        mask = hull(alpha>cut)
+        if circular:
+            result.append((*ellipse(mask),0,0,0,0,0,round(255*opacity),5,rank,0))
+        else:
+            result.extend(capsule(mask,(0,0,0),round(255*opacity),rank))
     for mask,color,rank in ((outer,canvas*.68,4),(face,canvas*.33+255*.67,5)):
         color = np.rint(color).astype(int)
-        for row in geometry(mask,.44):
+        for row in ([ellipse(mask)] if circular else geometry(mask,.44)):
             result.append((*row,0,0,*color,255,5,rank,0))
     intensity = composite.mean(2)
     inside = cv2.erode(face.astype("uint8"),np.ones((7,7),"uint8")).astype(bool)

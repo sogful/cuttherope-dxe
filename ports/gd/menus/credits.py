@@ -1,4 +1,4 @@
-from functools import partial
+from functools import cache, partial
 import json
 import math
 from pathlib import Path
@@ -13,6 +13,29 @@ root = Path(__file__).resolve().parents[3]
 
 
 #//////////////////////////////////////////////////////////////////////#
+
+
+@cache
+def musiclogo(path):
+    import numpy as np
+    from PIL import Image
+    from .materials import geometry
+
+    with Image.open(path) as image:
+        pixels = np.asarray(image.convert("RGBA"))
+    visible = pixels[:,:,3]>=96
+    light = pixels[:,:,:3].mean(2)
+    plaque = visible.copy()
+    gap = np.flatnonzero(~visible.any(axis=1))
+    middle = len(visible)//2
+    split = min(gap,key=lambda row:abs(row-middle))
+    plaque[split:] = False
+    layers = ((plaque,(255,255,255)),(visible&(light>80)&(light<195),(175,173,173)),
+              (visible&(light<112),(36,31,32)))
+    rows = []
+    for rank,(mask,color) in enumerate(layers):
+        rows.extend((*row,0,0,*color,255,5,rank,0) for row in geometry(mask,.62))
+    return rows
 
 
 def drawcredits(demo):
@@ -49,7 +72,8 @@ def drawcredits(demo):
 
     for key,sprite in (("ABOUT_TEXT","menu_logo#1"),("ABOUT_SPECIAL_THANKS","menu_logo#2")):
         if sprite in demo.catalog:
-            demo.sprite(scene,sprite,284.5,y-16,68,32,(mark,))
+            art = musiclogo(demo.data/demo.catalog[sprite]["source"]) if sprite=="menu_logo#2" else None
+            demo.sprite(scene,sprite,284.5,y-16,68,32,(mark,),geometry=art)
             y -= 48
         for part in strings[key].strip().splitlines():
             for row in textwrap.wrap(part,51) or [""]:
