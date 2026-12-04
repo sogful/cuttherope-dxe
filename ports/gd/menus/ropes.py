@@ -78,11 +78,12 @@ def material(g,slot):
 
 
 def strand(builder, slot):
-    from . import roundlayers
+    from . import ropepieces, roundlayers
 
     demo,g = builder.demo,builder.g
     scene = "rainbow"
-    for sample,channel in enumerate(material(g,slot),1):
+    palette = material(g,slot)
+    for sample,channel in enumerate(palette,1):
         t = sample/steps
         arch = round(steps*4*t*(1-t))
         keys = [
@@ -96,9 +97,12 @@ def strand(builder, slot):
         diameter = 1.76/50
         g.object(497,284,206+demo.park[scene],{21:channel,22:channel,24:roundlayers.firstrope+2*slot,25:0,57:".".join(map(str,groups)),
                  64:1,67:1,96:1,121:1,128:diameter,129:diameter,134:1})
+    ropepieces.draw(builder,slot,palette)
 
 
-def place(g, init, clear, slot, x, y):
+def place(g, init, clear, slot, x, y, length):
+    from . import ropepieces
+    ropepieces.place(g,init,clear,slot,x,y,length)
     for part in amounts(16):
         if part==steps:
             continue
@@ -165,7 +169,8 @@ def cutting(builder, slot):
     g.compare("game/tap",name+"state",1,event)
     g.assign(hit,name+"state",0)
     g.assign(hit,"cut accepted",1)
-    g.toggle(hit,f"game/rope{slot}",False)
+    from . import ropepieces
+    ropepieces.release(builder,slot,hit)
     g.assign(event,"cut found",0)
     for axis in ("x","y"):
         builder.calc(event,"rope span"+axis,"pos"+axis,2,name+axis)
@@ -183,13 +188,13 @@ def cutting(builder, slot):
         found = f"cut/hit {slot}.{sample}"
         g.compare(event,"cut mode",0,drag)
         g.compare(event,"cut mode",1,tap)
-        intersections(builder,drag,tap,found,slot)
+        intersections(builder,drag,tap,found,slot,sample)
         for axis in ("x","y"):
             builder.calc(event,"strand start"+axis,"strand end"+axis)
     g.compare(event,"cut found",1,hit)
 
 
-def intersections(builder,drag,tap,found,slot):
+def intersections(builder,drag,tap,found,slot,sample):
     calc,g = builder.calc,builder.g
     for axis in ("x","y"):
         calc(drag,"stroke"+axis,"pointer"+axis,2,"previous"+axis)
@@ -249,4 +254,8 @@ def intersections(builder,drag,tap,found,slot):
     g.compare(tap,"nearer",0,best,2)
     calc(best,"cut best","cut distance")
     g.assign(best,"cut slot",slot)
+    g.assign(best,f"cut section {slot}",sample)
+    first = found+" first"
+    g.compare(found,"cut found",0,first)
+    g.assign(first,f"cut section {slot}",sample)
     g.assign(found,"cut found",1)

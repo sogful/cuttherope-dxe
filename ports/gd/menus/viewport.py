@@ -68,3 +68,4 @@ def build(builder):
             if kind==901 and fields[51]==world:
                 for n in range(6):
                     g.move(node,f"game/rope{n}",0,fields[29])
+                    g.move(node,f"rope/pieces {n}",0,fields[29])

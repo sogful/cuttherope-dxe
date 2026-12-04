@@ -130,7 +130,7 @@ class roundbuilder:
                 g.toggle(clear,f"game/rope{n}",False)
                 for axis,value in zip(axes,(float(entry.get("x"))-width/2,height/2-float(entry.get("y")))):
                     g.assign(init,slot+axis+"fixed",round(value*scale*precision))
-                ropes.place(g,init,clear,n,x,y)
+                ropes.place(g,init,clear,n,x,y,(length+35)*scale)
             elif kind in ("bubble","star"):
                 g.assign(init,slot+"active",1)
                 g.assign(clear,slot+"active",0)

@@ -88,7 +88,8 @@ def parkcaptions(demo):
     g = demo.g
     scenes = {demo.viewgroup(name) for name in demo.park}
     ropes = {str(group) for name,group in g.groups.items()
-             if name.startswith("game/rope") and name.removeprefix("game/rope").isdigit()}
+             if (name.startswith("game/rope") and name.removeprefix("game/rope").isdigit())
+             or name.startswith("rope/pieces ")}
     lines = defaultdict(list)
     entries = defaultdict(list)
     for row in g.objects:
