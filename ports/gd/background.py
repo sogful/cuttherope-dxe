@@ -28,7 +28,7 @@ def displays():
     return result
 
 
-def run(interactive=False):
+def run(interactive=False, audio=False):
     from gameprofile import prepare
     from pycaw.pycaw import AudioUtilities
 
@@ -36,7 +36,10 @@ def run(interactive=False):
     if win32api.GetLastError() == 183:
         raise RuntimeError("The isolated game launcher is already running")
     verify(offline, offlinehash)
-    prepare()
+    if audio:
+        prepare(audio=True)
+    else:
+        prepare()
     before = displays()
     user = ctypes.WinDLL("user32", use_last_error=True)
     user.CreateDesktopW.restype = ctypes.c_void_p
@@ -63,6 +66,7 @@ def run(interactive=False):
         win32process.ResumeThread(thread)
         last = None
         sized = set()
+        soundready = False
         while win32event.WaitForSingleObject(process, 250) == win32con.WAIT_TIMEOUT:
             if displays() != before:
                 raise RuntimeError("Display mode changed during the isolated run")
@@ -87,7 +91,10 @@ def run(interactive=False):
             for session in AudioUtilities.GetAllSessions():
                 if session.ProcessId == pid:
                     volume = session.SimpleAudioVolume
-                    if not volume.GetMute():
+                    if audio and not soundready:
+                        volume.SetMute(0, None)
+                        soundready = True
+                    elif not audio and not volume.GetMute():
                         volume.SetMute(1, None)
                     muted = bool(volume.GetMute())
             status = {"pid": pid, "desktop": name, "muted": muted,

@@ -69,10 +69,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=("prepare", "launch"))
     parser.add_argument("--interactive", action="store_true", help="open the isolated game on the current desktop")
+    parser.add_argument("--audio", action="store_true", help="enable audio for an interactive playtest")
     args = parser.parse_args()
+    if args.audio and (args.action != "launch" or not args.interactive):
+        parser.error("--audio requires an interactive launch")
     verify(executable, binaryhash)
     if args.action == "prepare":
         prepare()
     else:
         from background import run
-        run(args.interactive)
+        run(args.interactive, args.audio)

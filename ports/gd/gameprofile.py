@@ -33,7 +33,7 @@ def field(dictionary, name, kind):
 
 #//////////////////////////////////////////////////////////////////////#
 
-def prepare():
+def prepare(audio=False):
     appdata = Path(os.environ["LOCALAPPDATA"]).resolve()
     target = appdata / "ctrgeometrydash" / "CCGameManager.dat"
     if target.resolve() != target:
@@ -52,8 +52,12 @@ def prepare():
     field(values, "gv_0025", "s").text = "1"
     field(values, "gv_0170", "s").text = "0"
     field(root, "resolution", "i").text = "4"
-    field(root, "bgVolume", "r").text = "0"
-    field(root, "sfxVolume", "r").text = "0"
+    for key in ("bgVolume", "sfxVolume"):
+        volume = field(root, key, "r")
+        if not audio:
+            volume.text = "0"
+        elif not volume.text or float(volume.text) <= 0:
+            volume.text = "0.5"
     data = encode(doc)
     if xml.tostring(decode(data)) != xml.tostring(doc):
         raise ValueError("Settings round trip failed")
@@ -69,7 +73,7 @@ def prepare():
             os.replace(temp, target)
         finally:
             temp.unlink(missing_ok=True)
-    print(f"Windowed and muted profile ready at {target}")
+    print(f"Windowed profile ready at {target}")
 
 
 if __name__ == "__main__":
