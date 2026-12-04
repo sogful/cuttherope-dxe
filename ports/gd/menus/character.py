@@ -46,7 +46,7 @@ def build(builder):
         first = images[atlas,frames[0]]
         for linked in artwork.values():
             if reduced:
-                frameblend.alpha(g,start,linked,int(linked==first))
+                frameblend.reset(g,start,linked,linked==first)
             else:
                 g.trigger(start,1049,{51:linked,56:int(linked==first)})
         samples = frameblend.sampled(builder,frames,loop=name==following)
@@ -60,6 +60,7 @@ def build(builder):
                     blends[pair] = event
                     frameblend.blend(g,event,*pair,.05)
                 g.compare(clock,sample,offset+i-1,blends[pair])
+                frameblend.retire(g,clock,sample,offset+i,pair[0])
                 continue
             for frame,on in ((previous,0),(current,1)):
                 g.trigger(clock,1811,{80:g.item(sample),77:offset+i,88:0,51:images[atlas,frame],56:on})

@@ -76,13 +76,14 @@ def burst(builder,kind,slot,atlas,frames,reference,start):
                   quad(builder,atlas,frame,(position,),roundlayers.pickupeffect))
         if reduced:
             for reset in ("boot/start","game/initialize",start):
-                frameblend.alpha(g,reset,linked,0)
+                frameblend.reset(g,reset,linked,False)
             if previous is None:
-                frameblend.alpha(g,reveal,linked,1)
+                frameblend.reset(g,reveal,linked,True)
             else:
                 change = name+f" blend {index}"
                 g.compare(step,name,index-1,change)
                 frameblend.blend(g,change,previous,linked,.05)
+                frameblend.retire(g,step,name,index,previous)
             previous = linked
             continue
         for reset in ("boot/start","game/initialize"):
@@ -98,7 +99,7 @@ def burst(builder,kind,slot,atlas,frames,reference,start):
     end = name+" end"
     g.compare(step,name,len(frames),end)
     if reduced:
-        frameblend.alpha(g,end,previous,0)
+        frameblend.reset(g,end,previous,False)
     else:
         g.trigger(end,1049,{51:previous,56:0})
     g.assign(end,name,-1)

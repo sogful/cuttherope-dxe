@@ -68,10 +68,11 @@ def cycle(builder,name,frames,draw,clock="animation/advance"):
         draw(frame,group)
         event = f"{step} step {i}"
         if reduced:
-            frameblend.alpha(g,"game/initialize",g.group(group),int(i==0))
+            frameblend.reset(g,"game/initialize",g.group(group),i==0)
             g.compare(clock,step,i,event)
             previous = g.group(f"{step} image {samples[j-1][0]}")
             frameblend.blend(g,event,previous,g.group(group),.08)
+            frameblend.retire(g,clock,step,(i+1)%len(frames),previous)
             continue
         g.toggle("game/initialize",group,i==0)
         g.compare(clock,step,i,event)
@@ -112,12 +113,13 @@ def hudstar(builder,n,x,y):
         group = f"{item} image {i}"
         quad(builder,"hud_ui",frame,(group,),roundlayers.hud,x,y,restore=False)
         if getattr(builder.demo, "halfrate", False):
-            frameblend.alpha(g,"game/initialize",g.group(group),int(i==0))
+            frameblend.reset(g,"game/initialize",g.group(group),i==0)
             if i:
                 change = f"{item} step {i}"
                 g.compare(item+" step",item,i-1,change)
                 previous = g.group(f"{item} image {samples[j-1][0]}")
                 frameblend.blend(g,change,previous,g.group(group),.1)
+                frameblend.retire(g,item+" step",item,i,previous)
             continue
         g.toggle("game/initialize",group,i==0)
         if i:

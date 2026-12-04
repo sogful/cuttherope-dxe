@@ -13,5 +13,14 @@ def alpha(g, event, group, opacity, seconds=0):
 
 def blend(g, event, previous, current, seconds):
     if previous != current:
+        g.trigger(event, 1049, {51:current, 56:1})
         alpha(g, event, previous, 0, seconds)
         alpha(g, event, current, 1, seconds)
+
+def reset(g, event, group, visible):
+    g.trigger(event, 1049, {51:group, 56:int(visible)})
+    alpha(g, event, group, int(visible))
+
+
+def retire(g, clock, counter, index, group):
+    g.trigger(clock, 1811, {80:g.item(counter), 77:index, 88:0, 51:group, 56:0})
