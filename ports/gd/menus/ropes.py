@@ -40,7 +40,7 @@ def materiallayouts():
     return layouts
 
 
-def fibers(length):
+def fibers(length, strained=False):
     links = math.ceil(length/35)
     ratio = links*35/length
     starts,colors = [],[]
@@ -49,20 +49,34 @@ def fibers(length):
         starts.append(ratio*t+(1-ratio)*t**links)
         phase = 3*band/(4*links-1)
         base,shade = ((121,78,47),.4) if band%2 else ((172,112,70),.45)
-        colors.append(tuple(round(v*(shade+(1-shade)*phase)) for v in base))
+        dark = [v*shade for v in base]
+        if strained:
+            dark[0] *= 2.5
+        colors.append(tuple(round(a+(b-a)*phase) for a,b in zip(dark,base)))
     return [colors[bisect_right(starts,t/steps)-1] for t in range(1,steps)]
 
 
 def material(g,slot):
     lengths = {i:hooks[slot] for i,hooks in enumerate(materiallayouts(),1) if slot<len(hooks)}
     sizes = sorted(set(lengths.values()))
+    palettes = [(size,red) for size in sizes for red in (False,True)]
     change = {size:f"rope/material {slot}.{size:g}" for size in sizes}
-    if len(sizes)>1:
-        for level,size in lengths.items():
-            g.spawn(f"level data/load {level}",change[size])
+    name = f"grab{slot}"
+    gates = [f"rope/material gate {slot}.{i}" for i in range(2)]
+    for level,size in lengths.items():
+        load = f"level data/load {level}"
+        g.assign(load,name+"material",sizes.index(size))
+        g.spawn(load,f"rope/material switch {slot}.0")
+    for red in (0,1):
+        event = f"rope/material switch {slot}.{red}"
+        g.assign(event,name+"strained",red)
+        g.toggle(event,gates[red],True)
+        g.toggle(event,gates[1-red],False)
+        for size in sizes:
+            g.compare(event,name+"material",sizes.index(size),change[size])
     channels = {}
     samples = []
-    for colors in zip(*(fibers(size) for size in sizes)):
+    for colors in zip(*(fibers(size,red) for size,red in palettes)):
         if colors not in channels:
             if len(set(colors))==1:
                 channel = g.tint(bytes(colors[0]).hex())
@@ -70,8 +84,10 @@ def material(g,slot):
                 channel = 350+len(g.tints)
                 g.tints[("rope",slot,colors)] = channel
                 g.colors[channel] = (*colors[0],1)
-                for size,(red,green,blue) in zip(sizes,colors):
-                    g.trigger(change[size],899,{23:channel,7:red,8:green,9:blue,10:0,35:1})
+                for (size,strained),(red,green,blue) in zip(palettes,colors):
+                    event = change[size]
+                    groups = f"{g.group(event)}.{g.group(gates[int(strained)])}"
+                    g.trigger(event,899,{23:channel,7:red,8:green,9:blue,10:0,35:1,57:groups})
             channels[colors] = channel
         samples.append(channels[colors])
     return samples
@@ -133,6 +149,11 @@ def followcandy(builder, dest):
 def bow(builder, slot, solve):
     g = builder.g
     name = f"grab{slot}"
+    builder.calc(solve,"rope strain","excess",2,name+"strain threshold")
+    for red,threshold,mode in ((1,0,1),(0,1,2)):
+        check = f"rope/check strain {slot}.{red}"
+        g.compare(solve,"rope strain",threshold,check,mode)
+        g.compare(check,name+"strained",1-red,f"rope/material switch {slot}.{red}")
     builder.calc(solve,"rope slack",name+"radius",2,"length",factor=1/16)
     builder.calc(solve,"bow change","rope slack",absolute=True)
     builder.calc(solve,"rope slack","rope slack",1,"bow change",.5)
@@ -259,3 +280,5 @@ def intersections(builder,drag,tap,found,slot,sample):
     g.compare(found,"cut found",0,first)
     g.assign(first,f"cut section {slot}",sample)
     g.assign(found,"cut found",1)
+    from . import ropepieces
+    ropepieces.capture(builder,slot,sample,best,first)

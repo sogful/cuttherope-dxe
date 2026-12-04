@@ -46,7 +46,7 @@ class roundbuilder:
         })
 
     def sprite(self,key,x,y,w,h,groups=(),z=3,rotation=0):
-        self.demo.sprite(scene,key,x,y,w,h,tuple(self.g.group(group) for group in groups),z=z,rotation=rotation)
+        return self.demo.sprite(scene,key,x,y,w,h,tuple(self.g.group(group) for group in groups),z=z,rotation=rotation)
 
     def art(self):
         presentation.build(self,slots,segments,readmap)
@@ -122,7 +122,10 @@ class roundbuilder:
                 g.assign(init,slot+"state",1 if attach<0 else 2)
                 g.assign(clear,slot+"state",0)
                 g.assign(init,slot+"radius",max(precision,round((length+35)*scale*precision)))
-                spring,damping = settling.axialresponse(math.ceil(length*3/settling.restlength)+1)
+                links = math.ceil(length*3/settling.restlength)+1
+                spring,damping = settling.axialresponse(links)
+                g.assign(init,slot+"links",links)
+                g.assign(init,slot+"strain threshold",round((links+1)*7/6*scale*precision))
                 g.assign(init,slot+"spring",round(spring*1024))
                 g.assign(init,slot+"rate",round((damping-spring)*1024))
                 g.assign(init,slot+"capture",max(1,round(((max(attach,0)+14)*scale)**2)))
@@ -236,6 +239,12 @@ class roundbuilder:
         self.calc(node,"y","y",1,"gravity step")
         self.calc(node,"gravity whole","gravity step",factor=1024)
         self.calc(node,"gravity fraction","gravity fraction",2,"gravity whole")
+        recoil = "rope solve/recoil"
+        decay = "rope solve/recoil decay"
+        g.assign("game/initialize","rope recoil ticks",0)
+        g.assign(recoil,"rope recoil ticks",8)
+        g.compare(node,"rope recoil ticks",0,decay,1)
+        g.trigger(decay,1817,{80:g.item("rope recoil ticks"),77:-1})
         for n in range(slots["grab"]):
             slot = f"grab{n}"
             self.g.compare(node,slot+"state",1,f"rope solve/{n}")
@@ -244,8 +253,10 @@ class roundbuilder:
             g.assign("game/initialize",slot+"releasing",0)
             g.assign("game/initialize",slot+"taut ticks",0)
             g.assign(f"cut/release {n}",slot+"releasing",1)
+            g.compare(f"cut/release {n}",slot+"strained",1,recoil)
             g.compare(node,slot+"releasing",1,release)
             g.spawn(release,solve)
+            g.compare(release,slot+"strained",1,f"rope/material switch {n}.0")
             g.assign(release,slot+"releasing",0)
             for axis in axes:
                 self.calc(solve,"d"+axis,axis,2,slot+axis+"fixed")
@@ -277,6 +288,9 @@ class roundbuilder:
             g.compare(solve,"radial speed",0,inward,2)
             g.compare(inward,slot+"taut ticks",0,unload,1)
             self.calc(unload,"excess","tension",3,slot+"taut ticks",factor=1/unloadticks)
+            coupled = f"rope solve/recoil share {n}"
+            g.compare(unload,"rope recoil ticks",0,coupled,1)
+            self.calc(coupled,"excess","excess",4,slot+"links")
             for axis in axes:
                 self.calc(solve,"fix","d"+axis,3,"excess")
                 self.calc(solve,"fix","fix",4,"length")
