@@ -107,23 +107,28 @@ def meshmetrics(text, size, maxwidth, language, styled):
 @lru_cache(maxsize=1024)
 def meshrows(text, size, maxwidth, language, styled):
     from shapely.affinity import translate
+    from .trace import glyphobjects, objects
 
     _,shape,size,weight,stroke,shadow_x,shadow_y,scale,origin = meshmetrics(text,size,maxwidth,language,styled)
-    tolerance = min(0.24, size * 0.014) if styled else min(0.23, size * 0.02)
-    face = shape.buffer(weight, quad_segs=2) if styled else shape
-    face = face.simplify(tolerance / scale, preserve_topology=True)
+    localized = language in locale_fonts
+    if localized:
+        tolerance = min(.42, scale*256*.047)
+    else:
+        tolerance = min(0.24, size * 0.014) if styled else min(0.23, size * 0.02)
+    weighted = shape.buffer(weight, quad_segs=2) if styled else shape
+    face = weighted.simplify(tolerance / scale, preserve_topology=True)
     layers = [(False, face)]
     if styled:
-        outline = face.buffer(stroke, quad_segs=2)
+        outline = (weighted if localized else face).buffer(stroke, quad_segs=2)
         silhouette = outline.union(translate(outline, xoff=shadow_x, yoff=shadow_y))
-        tolerance = min(0.31, size * 0.021)
+        tolerance = min(.62,scale*256*.078) if localized else min(0.31, size * 0.021)
         silhouette = silhouette.simplify(tolerance / scale, preserve_topology=True)
         layers.insert(0, (True, silhouette))
 
-    _, _, _, objects = vectorbackend()
     rows = []
     for backing, layer in layers:
-        for line in objects(layer, scale, origin, 1):
+        triangles = glyphobjects(layer,scale,origin,1,min(.27,scale*256*.024)) if localized else objects(layer,scale,origin,1)
+        for line in triangles:
             fields = line.rstrip(";").split(",")
             keys = map(int, fields[::2])
             values = (float(value) if "." in value else int(value) for value in fields[1::2])
