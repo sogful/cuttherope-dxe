@@ -1,5 +1,7 @@
 import base64
 import gzip
+import io
+import os
 import re
 from pathlib import Path
 import xml.etree.ElementTree as xml
@@ -31,8 +33,13 @@ def export(output, name, objects, colors, font=None, description=None):
         header["kA10"] = 1
     if font is not None:
         header["kA18"] = font
-    raw = serialize(header)+";"
-    raw += ";".join(map(serialize,objects))+";"
+    compressed = io.BytesIO()
+    with gzip.GzipFile(fileobj=compressed,mode="wb",compresslevel=6,mtime=0) as stream:
+        stream.write((serialize(header)+";").encode())
+        for offset in range(0,len(objects),4096):
+            batch = objects[offset:offset+4096]
+            stream.write((";".join(map(serialize,batch))+";").encode())
+    payload = base64.urlsafe_b64encode(compressed.getbuffer()).decode()
     doc = xml.Element("plist",version="1.0",gjver="2.0")
     dictionary = xml.SubElement(doc,"dict")
     songs = sorted({int(obj[392]) for obj in objects if obj[1]==1934 and obj.get(392)})
@@ -50,7 +57,7 @@ def export(output, name, objects, colors, font=None, description=None):
         xml.SubElement(dictionary,"k").text = "k3"
         xml.SubElement(dictionary,"s").text = encode(description)
     for key,kind,value in [
-        ("kCEK","i",4),("k2","s",name),("k4","s",pack(raw.encode())),("k13","t",None),
+        ("kCEK","i",4),("k2","s",name),("k4","s",payload),("k13","t",None),
         ("k16","i",1),("k17","i",22),("k21","i",2),("k50","i",51)
     ]:
         xml.SubElement(dictionary,"k").text = key
@@ -58,7 +65,14 @@ def export(output, name, objects, colors, font=None, description=None):
             xml.SubElement(dictionary,kind).text = str(value)
         else:
             xml.SubElement(dictionary,kind)
-    Path(output).write_text(pack(xml.tostring(doc,encoding="utf-8",xml_declaration=True)),encoding="ascii")
+    from tempfile import NamedTemporaryFile
+
+    output = Path(output)
+    with NamedTemporaryFile(dir=output.parent,prefix=output.name+".",suffix=".partial",delete=False) as staged:
+        staged.write(pack(xml.tostring(doc,encoding="utf-8",xml_declaration=True)).encode("ascii"))
+        staged.flush()
+        os.fsync(staged.fileno())
+    os.replace(staged.name,output)
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -82,7 +96,7 @@ class graph:
 
     def group(self,name):
         if name not in self.groups:
-            match = re.fullmatch(r"(?:rope opening/room |movement/)(\d+)(?:[. ].*)?",name)
+            match = re.fullmatch(r"(?:rope opening/room |movement/(?:turn )?|tutorial/(?:show|hide) |sling/(?:release|step) )(\d+)(?:[. ].*)?",name)
             if match:
                 room = int(match[1])
                 gate = self.group(f"level data/enabled {room}")
@@ -106,13 +120,17 @@ class graph:
     def item(self,name):
         return self.items.setdefault(name,len(self.items)+1)
 
-    def tint(self,value,opacity=1):
-        key = (value,opacity)
+    def colorchannel(self,key,rgba):
         if key not in self.tints:
-            channel = 350+len(self.tints)
+            channel = 256+len(self.tints)
+            if channel>=1000:
+                channel += 15
             self.tints[key] = channel
-            self.colors[channel] = (*bytes.fromhex(value),opacity)
+            self.colors[channel] = rgba
         return self.tints[key]
+
+    def tint(self,value,opacity=1):
+        return self.colorchannel((value,opacity),(*bytes.fromhex(value),opacity))
 
     def object(self,kind,x,y,fields=None):
         self.objects.append({1:kind,2:x,3:y,**(fields or {})})
@@ -159,10 +177,14 @@ class graph:
         for room in self.roomslots:
             gate = f"level data/enabled {room}"
             self.toggle("boot/start",gate,False)
-            self.toggle(f"level data/load {room}",gate,True)
+            init = f"level data/load {room}"
+            self.toggle(init,gate,True)
+            self.pending[init].insert(0,self.pending[init].pop())
             self.toggle(f"level data/clear {room}",gate,False)
         for name,gate in self.roomgates.items():
             for _,fields in self.pending.get(name,()):
                 fields[57] = f"{fields.get(57,self.groups[name])}.{gate}"
         from .editorgraph import draw
         draw(self,section)
+        from .palette import compact
+        compact(self)
