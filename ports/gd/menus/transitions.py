@@ -86,7 +86,7 @@ def choreograph(demo):
             alpha("doors/"+action,shade,0 if action=="close results" else opacity,t)
 
     def showdoors(node):
-        for layer in ("covers","loading dim"):
+        for layer in shared:
             g.toggle(node,"art/"+layer,True)
             g.move(node,"art/"+layer,0,-demo.park[layer])
 
@@ -117,10 +117,10 @@ def choreograph(demo):
             if target not in shared_art[layer]:
                 g.move(core,"art/"+layer,0,demo.park[layer])
                 g.toggle(core,"art/"+layer,False)
-        for layer in ("loading","binding"):
-            g.move(loader,"art/"+layer,0,-demo.park[layer])
-            g.toggle(loader,"art/"+layer,True)
-            alpha(loader,"art/"+layer,1)
+        g.move(loader,"art/loading",0,-demo.park["loading"])
+        g.toggle(loader,"art/loading",True)
+        alpha(loader,"art/loading",1)
+        alpha(loader,"art/binding",1)
         for side in ("left","right"):
             alpha(loader,"art/flap shade "+side,.15)
         g.toggle(loader,"art/loading cutter",False)
@@ -203,6 +203,7 @@ def choreograph(demo):
             g.assign(after(done,.015,"ready"),"menu transition",0)
         elif source=="rainbow" and target=="results":
             g.assign(node,"menu transition",1)
+            alpha(node,"art/binding",0)
             done = after(node,flaptime+.02,"park round")
             deferpark(node,done,("rainbow",),("shelf/return","captions/hide rainbow"))
             g.assign(done,"animation/winning",0)

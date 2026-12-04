@@ -17,7 +17,7 @@ navigation_screens = {"box","levels","settings","language","about","reset"}
 shared_art = {
     "backdrop": set(screens)-{"rainbow","pause","levels","results","loading"},
     "covers": {"levels","results","loading"},
-    "binding": {"levels","loading"},
+    "binding": {"levels","results","loading"},
     "loading dim": {"loading","results"},
     "ribbons": {"home","quit"},
     "shadow": {"home","quit","box","levels","settings","language","reset","about"},
