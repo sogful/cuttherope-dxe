@@ -634,8 +634,9 @@ class demo:
                 if row[1]==1615 or (row[1]==914 and not self.font6):
                     raise ValueError("native GD text cannot be part of playable menu artwork")
                 if primary==self.viewgroup("rainbow"):
-                    row[25] = row.get(25,0)+1000*row.get(24,0)
-                    row[24] = -5
+                    layer = row.get(24,0)
+                    row[25] = row.get(25,0)+1000*layer
+                    row[24] = -5 if layer<=-16 else -3 if layer<=-8 else -1 if layer<23 else 1
                 row[2] += originx
                 row[3] += originy
                 row[20] = scenery[primary]
@@ -652,9 +653,8 @@ class demo:
         buildsound(self)
         from .music import buildmusic
         buildmusic(self)
-        from .cursor import beneathplayer, build as buildcursor
+        from .cursor import build as buildcursor
         buildcursor(self)
-        beneathplayer(self.g)
         self.g.labels(lambda event:event.split("/")[0])
         gateboot(self.g,starter)
         return self.g
