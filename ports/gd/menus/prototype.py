@@ -135,6 +135,9 @@ class demo:
                 self.stationcache[frame["geometry"]] = {group:join(rows) for group,rows in layers.items()}
             layers = self.stationcache[frame["geometry"]]
             paints = [sorted(layers[str(layer)],key=lambda row:(row[12],row[13],row[14])) for layer in frame["layers"]]
+            if key=="menu_bgr#1":
+                from .packpaint import fabric
+                paints = [fabric(self.data/frame["source"],[row for layer in paints for row in layer])]
             if any(paints) and frame.get("source"):
                 backdrop = key in ("backgrounds/bgr_01_p1#image","menu_bgr#0","bgr_01_cover#0")
                 paints.insert(0,underpaint(self.data/frame["source"],scale,backdrop))
@@ -649,8 +652,9 @@ class demo:
         buildsound(self)
         from .music import buildmusic
         buildmusic(self)
-        from .cursor import build as buildcursor
+        from .cursor import beneathplayer, build as buildcursor
         buildcursor(self)
+        beneathplayer(self.g)
         self.g.labels(lambda event:event.split("/")[0])
         gateboot(self.g,starter)
         return self.g
