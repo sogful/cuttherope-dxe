@@ -1,0 +1,49 @@
+from collections import defaultdict
+
+from .prototype import states
+
+
+def beneathplayer(g):
+    backdrop = g.group("art/backdrop")
+    ribbons = g.group("art/ribbons")
+    logo = g.group("art/logo")
+    cover = {str(g.group(name)) for name in ("camera/matte","art/intro curtain")}
+    pages = {states[s] for s in ("box","levels","language","about","pause","results","reset")}
+    underpopup = {states["home"],states["settings"]}
+    orders = defaultdict(set)
+    batches = {}
+    for row in g.objects:
+        if 24 not in row:
+            continue
+        source = row[24]
+        members = str(row.get(57,""))
+        if members in cover:
+            continue
+        primary = int(members.split(".",1)[0]) if members else 0
+        scene = row.get(20)
+        if primary==backdrop:
+            target = -5
+        elif primary==ribbons:
+            target = -3
+        elif source<3:
+            target = source
+        elif scene in underpopup or primary==logo:
+            target = -1 if source<=5 else 1
+        elif scene in pages:
+            target = 1 if source<=5 else 3
+        elif scene==states["quit"]:
+            target = 1 if source<=9 else 3
+        else:
+            target = 3
+        if target in (-1,1,3):
+            pair = (source,row.get(25,0))
+            orders[target].add(pair)
+            batches.setdefault((target,pair),[]).append(row)
+        else:
+            row[24] = target
+    for target,pairs in orders.items():
+        if len(pairs)>60001:
+            raise ValueError("too many distinct draw orders below the player")
+        for order,pair in enumerate(sorted(pairs),-(len(pairs)//2)):
+            for row in batches[target,pair]:
+                row[24],row[25] = target,order

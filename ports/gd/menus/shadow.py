@@ -56,7 +56,7 @@ def curtain(demo,x,y,size):
             for i in range(4):
                 j = (i+1)%4
                 g.trigger("shadow/show",2903,{203:inner[i],204:points[i],205:inner[j],206:points[j],
-                          21:shade,22:channel,207:1,174:0,202:5,209:4*len(rings)+i})
+                          21:shade,22:channel,207:1,174:0,202:4,209:4*len(rings)+i})
         rings.append((points,channel))
     g.spawn("boot/start","shadow/show",.025)
     g.trigger("shadow/turn",1346,{51:parts,71:pivot,69:1,10:75})

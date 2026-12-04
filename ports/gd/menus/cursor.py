@@ -182,12 +182,5 @@ def build(demo):
 
 
 def beneathplayer(g):
-    cover = {str(g.group(name)) for name in ("camera/matte","art/intro curtain")}
-    rows = [row for row in g.objects if row.get(24,0)>=3 and str(row.get(57,"")) not in cover]
-    pairs = sorted({(row[24],row.get(25,0)) for row in rows})
-    if len(pairs)>60001:
-        raise ValueError("too many distinct draw orders below the player")
-    order = {key:i-len(pairs)//2 for i,key in enumerate(pairs)}
-    for row in rows:
-        row[25] = order[row[24],row.get(25,0)]
-        row[24] = 3
+    from .menulayers import beneathplayer as arrange
+    arrange(g)
