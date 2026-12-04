@@ -44,10 +44,10 @@ def paper():
     gray = cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY)
     alpha = rgba[:,:,3]
     face = ((gray>99)&(alpha>160)).astype("float32")
-    weight = cv2.GaussianBlur(face,(0,0),3.4,sigmaY=2.24)
-    smooth = cv2.GaussianBlur(gray*face,(0,0),3.4,sigmaY=2.24)/np.maximum(.01,weight)
+    weight = cv2.GaussianBlur(face,(0,0),6,sigmaY=4.5)
+    smooth = cv2.GaussianBlur(gray*face,(0,0),6,sigmaY=4.5)/np.maximum(.01,weight)
     light = np.where(face,smooth,gray).round().astype("uint8")
-    levels = (0,36,62,84,99,113,120,125,130,134,138,142,146,151,157,166,180,201)
+    levels = (0,36,62,84,99,113,125,134,142,151,166,180,201)
     shapes = []
     for i,low in enumerate(levels):
         high = levels[i+1] if i+1<len(levels) else 256
@@ -61,13 +61,13 @@ def paper():
             continue
         simplified = []
         for contour in contours:
-            simplified.append(cv2.approxPolyDP(contour,1.85 if low>80 else 1.11,True).reshape(-1,2))
+            simplified.append(cv2.approxPolyDP(contour,3.3 if low>80 else 1.11,True).reshape(-1,2))
         for k,(_,_,child,parent) in enumerate(tree[0]):
-            if parent>=0 or len(simplified[k])<3 or cv2.contourArea(contours[k])<36:
+            if parent>=0 or len(simplified[k])<3 or cv2.contourArea(contours[k])<190:
                 continue
             holes = []
             while child>=0:
-                if len(simplified[child])>=3 and cv2.contourArea(contours[child])>=36:
+                if len(simplified[child])>=3 and cv2.contourArea(contours[child])>=190:
                     holes.append(simplified[child])
                 child=tree[0,child,0]
             shape = make_valid(Polygon(simplified[k]))
@@ -136,4 +136,55 @@ def drawpopup(demo):
     for label,y,action in (("yes",178.8,"quit/yes"),("no",139.6,"quit/no")):
         demo.button(scene,label,286.2,y,164.9,39,action,caption=False,art="menu_buttons#0")
         demo.label(scene,label,286.2,y-.65,17.5,150)
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def bankcaptions(demo):
+    g = demo.g
+    scene = demo.viewgroup("quit")
+    content = g.group("art/popup content")
+    languages = {str(g.group("locale/"+code)):code for code in demo.locales}
+    questions = {str(g.group("art/"+name+" question")):name for name in ("quit","sound")}
+    banks = {}
+    prefix = str(scene)+"."
+    for row in g.objects:
+        groups = str(row.get(57,""))
+        if not groups.startswith(prefix):
+            continue
+        ids = groups.split(".")
+        code = next((languages[i] for i in ids if i in languages),None)
+        if code is None:
+            continue
+        kind = next((questions[i] for i in ids if i in questions),"buttons")
+        key = kind,code
+        if key not in banks:
+            banks[key] = g.group(f"popup/{kind} {code}")
+        row[57] = ".".join([str(banks[key]),*(i for i in ids[1:] if i!=str(content) and i not in questions)])
+
+    dispatched = {}
+    for node,triggers in list(g.pending.items()):
+        actions = [(kind,fields) for kind,fields in triggers
+                   if kind in (901,1007,1049,2067) and fields.get(51) in (scene,content)]
+        if not actions:
+            continue
+        if node=="boot/start":
+            for kind,fields in actions:
+                for bank in banks.values():
+                    g.trigger(node,kind,{**fields,51:bank})
+            continue
+        prompt = "sound" if "settings" in node else "quit"
+        key = prompt,tuple((kind,tuple(sorted((k,v) for k,v in fields.items() if k!=51))) for kind,fields in actions)
+        if key not in dispatched:
+            event = f"popup/motion {len(dispatched)+1}"
+            dispatched[key] = event
+            for index,code in enumerate(demo.locales):
+                active = event+" "+code
+                g.compare(event,"language",index,active)
+                for kind,fields in actions:
+                    for part in ("buttons",prompt):
+                        if (part,code) in banks:
+                            g.trigger(active,kind,{**fields,51:banks[part,code]})
+        g.spawn(node,dispatched[key])
 
