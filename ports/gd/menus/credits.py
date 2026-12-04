@@ -83,10 +83,8 @@ def drawcredits(demo):
         y -= 10
 
     unlocky = y - 15
-    for width,height,color in ((111,24,"463526"),(107,20,"edc991")):
-        demo.g.rect(284.5,unlocky+demo.park[scene],width,height,demo.g.tint(color),
-                    (demo.viewgroup(scene),mark),6)
-    line("Unlock All",unlocky+2,13)
+    demo.sprite(scene,"menu_buttons#0",284.5,unlocky,111,26,(mark,),z=5)
+    demo.label(scene,"Unlock All",284.5,unlocky+1,13,100,False,(group,))
     band = 16
     swaps = creditglyphs(demo,lines,group,band)
     creditroll(demo.g).build(group,94-y,band,swaps,unlocky)
@@ -124,7 +122,8 @@ def creditglyphs(demo,lines,scrollgroup,step):
 
     slots = {}
     swaps = {}
-    count = 0
+    originals = []
+    reused = set()
     render = partial(inkrows,detail=2.7,corner=4) if demo.font6 else None
     for text,y,size in lines:
         if demo.font6:
@@ -138,16 +137,19 @@ def creditglyphs(demo,lines,scrollgroup,step):
             copies = slots.setdefault((char,height),[])
             reuse = next((s for s in copies if s["y"]-center > 344+step),None)
             if reuse is None:
-                count += 1
-                name = f"art/credit letter {count}"
-                demo.label("about",char,x,center,height,277,False,(scrollgroup,name),color="000000",render=render)
+                name = f"art/credit letter {len(originals)+1}"
+                originals.append((name,char,x,center,height))
                 copies.append({"name":name,"startx":x,"starty":center,"x":x,"y":center})
             else:
+                reused.add(reuse["name"])
                 threshold = math.ceil((377-reuse["y"])/step)
                 dx = round(x-reuse["startx"])-round(reuse["x"]-reuse["startx"])
                 dy = round(center-reuse["starty"])-round(reuse["y"]-reuse["starty"])
                 swaps.setdefault(threshold,[]).append((reuse["name"],dx,dy))
                 reuse.update(x=x,y=center)
+    for name,char,x,center,height in originals:
+        groups = (scrollgroup,name) if name in reused else (scrollgroup,)
+        demo.label("about",char,x,center,height,277,False,groups,color="000000",render=render)
     return swaps
 
 
@@ -188,8 +190,6 @@ class creditroll(roundbuilder):
         g.compare("about/unlock right","mouse x",round(pointeroriginx+340),"about/unlock lower",2)
         g.compare("about/unlock lower","credits click y",round(pointeroriginy+unlocky-12),"about/unlock upper",1)
         g.compare("about/unlock upper","credits click y",round(pointeroriginy+unlocky+12),unlock,2)
-        for index in range(2,26):
-            g.compare(unlock,f"level {index:02} cleared",0,f"results/unlock tile {index:02}")
         g.spawn(unlock,"save/request",.03)
         g.compare("game/release",mode,2,"about/release")
         g.spawn("about/release",sample)

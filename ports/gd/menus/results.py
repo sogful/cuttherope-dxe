@@ -288,19 +288,8 @@ class resultpanel(roundbuilder):
             g.toggle(select,previous,False)
             g.toggle(select,faces,True)
 
-        self.calc("results/flight","results/flight interval","results/frame",factor=16,rounding=2,divide=True)
-        intervals = set()
-        def flightat(frame):
-            node = f"results/flight frame {frame}"
-            if node not in g.pending:
-                bucket = frame//16
-                interval = f"results/flight interval {bucket}"
-                if bucket not in intervals:
-                    g.compare("results/flight","results/flight interval",bucket,interval)
-                    intervals.add(bucket)
-                g.compare(interval,"results/frame",frame,node)
-            return node
-
+        descend = "results/drop confetti"
+        g.compare("results/flight","results/frame",16,descend,1)
         classes = 8
         flights = []
         for i in range(classes):
@@ -311,16 +300,24 @@ class resultpanel(roundbuilder):
             g.toggle("boot/start",name,False)
             g.toggle("results/burst",name,True)
             self.alpha("results/burst",name,1)
-            self.alpha(flightat(17),name,0,total/30)
-            previous = 0
-            for elapsed in range(1,total+1):
-                pos = int(elapsed*distance/total+.5)
-                if previous!=pos:
-                    node = flightat(16+elapsed)
-                    g.move(node,name,0,previous-pos)
-                previous = pos
-            g.toggle(flightat(16+total),name,False)
-        g.assign(flightat(16+max(total for _,total,_ in flights)),"results/confetti airborne",0)
+            self.alpha(self.at(17),name,0,total/30)
+            quotient,remainder = divmod(distance,total)
+            error = name+" remainder"
+            position = name+" distance"
+            step = name+" step"
+            g.assign("results/burst",error,total//2)
+            g.assign("results/burst",position,0)
+            g.compare(descend,"results/frame",17+total,step,2)
+            self.add(step,error,remainder)
+            plain,carry = name+" short step",name+" long step"
+            g.compare(step,error,total,plain,2)
+            g.compare(step,error,total-1,carry,1)
+            self.add(carry,error,-total)
+            for event,pixels in ((plain,quotient),(carry,quotient+1)):
+                self.add(event,position,pixels)
+                g.move(event,name,0,-pixels)
+            g.toggle(self.at(16+total),name,False)
+        g.assign(self.at(16+max(total for _,total,_ in flights)),"results/confetti airborne",0)
         for i in range(70):
             name,_,_ = flights[i%classes]
             variant = rng.randrange(3)*9
@@ -357,13 +354,7 @@ class resultpanel(roundbuilder):
         g.assign(rewind,"results/confetti airborne",0)
         for i,(name,total,distance) in enumerate(flights):
             g.toggle(rewind,name,False)
-            self.calc(rewind,"results/drop frames","results/frame")
-            g.assign(rewind,"results/start frame",16)
-            self.calc(rewind,"results/drop frames","results/drop frames",2,"results/start frame")
-            high = f"results/confetti clamp {i}"
-            g.compare(rewind,"results/drop frames",total,high,1)
-            g.assign(high,"results/drop frames",total)
-            self.calc(rewind,"results/drop position","results/drop frames",factor=distance/total)
+            self.calc(rewind,"results/drop position",name+" distance")
             for bit in range(9):
                 self.calc(rewind,"results/half drop","results/drop position",factor=.5,rounding=2)
                 self.calc(rewind,"results/full drop","results/half drop",factor=2)
