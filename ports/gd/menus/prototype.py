@@ -137,6 +137,8 @@ class demo:
                     96:1,108:linked,121:1,128:sx*scale,129:sy*scale,134:1,
                 })
 
+        return linked
+
     def matches(self,scene,sprite):
         return [row for row in self.placements[scene] if row[0]==sprite]
 
@@ -354,7 +356,10 @@ class demo:
         self.g.compare("quit/yes","popup mode",1,"settings/confirm sound")
         self.g.spawn("settings/confirm sound","settings/sound 1")
         self.g.spawn("settings/confirm sound","quit/open settings")
-        self.g.trigger("quit/end level",3600,{})
+        self.g.assign("quit/end level","menu transition",1)
+        self.g.trigger("quit/end level",1007,{51:self.g.group("art/fade 000000"),35:1,10:.18})
+        self.g.spawn("quit/end level","quit/finish",.20)
+        self.g.trigger("quit/finish",3600,{71:self.g.group("camera/frame center"),460:1,461:1,487:1})
 
     def drawbox(self):
         scene = "box"
