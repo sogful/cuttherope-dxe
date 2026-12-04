@@ -56,6 +56,35 @@ def fibers(length, strained=False):
     return [colors[bisect_right(starts,t/steps)-1] for t in range(1,steps)]
 
 
+def braidcolors(palettes,frequencies,count=64):
+    import numpy as np
+
+    colors = np.asarray(palettes,np.int16).transpose(1,0,2)
+    if len(np.unique(colors.reshape(len(colors),-1),axis=0))<=count:
+        return colors.tolist()
+    weighted = colors.reshape(len(colors),-1)*np.sqrt(np.repeat(frequencies,3))
+    sums = np.vstack((np.zeros(weighted.shape[1]),weighted.cumsum(axis=0)))
+    squares = np.r_[0,np.square(weighted).sum(axis=1).cumsum()]
+    n = len(colors)
+    cost = np.full((n+1,n+1),np.inf)
+    for end in range(1,n+1):
+        total = sums[end]-sums[:end]
+        cost[:end,end] = squares[end]-squares[:end]-np.einsum("ij,ij->i",total,total)/np.arange(end,0,-1)
+    previous = cost[0].copy()
+    parents = np.zeros((count+1,n+1),int)
+    for groups in range(2,count+1):
+        choices = previous[:,None]+cost
+        parents[groups] = np.argmin(choices,axis=0)
+        previous = choices[parents[groups],np.arange(n+1)]
+    end = n
+    for groups in range(count,0,-1):
+        start = parents[groups,end]
+        band = colors[start:end]
+        colors[start:end] = np.partition(band,(len(band)-1)//2,axis=0)[(len(band)-1)//2]
+        end = start
+    return colors.tolist()
+
+
 def material(g,slot):
     lengths = {i:hooks[slot] for i,hooks in enumerate(materiallayouts(),1) if slot<len(hooks)}
     sizes = sorted(set(lengths.values()))
@@ -76,14 +105,15 @@ def material(g,slot):
             g.compare(event,name+"material",sizes.index(size),change[size])
     channels = {}
     samples = []
-    for colors in zip(*(fibers(size,red) for size,red in palettes)):
+    weights = [sum(length==size for length in lengths.values()) for size,_ in palettes]
+    source = [fibers(size,red) for size,red in palettes]
+    for sample in braidcolors(source,weights):
+        colors = tuple(map(tuple,sample))
         if colors not in channels:
             if len(set(colors))==1:
                 channel = g.tint(bytes(colors[0]).hex())
             else:
-                channel = 350+len(g.tints)
-                g.tints[("rope",slot,colors)] = channel
-                g.colors[channel] = (*colors[0],1)
+                channel = g.colorchannel(("rope",slot,colors),(*colors[0],1))
                 for (size,strained),(red,green,blue) in zip(palettes,colors):
                     event = change[size]
                     groups = f"{g.group(event)}.{g.group(gates[int(strained)])}"
@@ -119,14 +149,28 @@ def strand(builder, slot):
 def place(g, init, clear, slot, x, y, length):
     from . import ropepieces
     ropepieces.place(g,init,clear,slot,x,y,length)
-    for part in amounts(16):
-        if part==steps:
-            continue
-        dx,dy = contribution(x,part),contribution(y,part)
-        if dx or dy:
-            group = f"rope/pin {slot}.{part}"
-            g.move(init,group,dx,dy)
-            g.move(clear,group,-dx,-dy)
+    parts = [p for p in amounts(16) if p!=steps]
+    remap = {}
+    if slot:
+        pairs = (g.group(f"rope/pin {n}.{p}") for p in parts for n in (0,slot))
+        remap[442] = ".".join(map(str,pairs))
+    for axis,value in (("x",x),("y",y)):
+        remaining = abs(value)
+        bit = 1 if value>=0 else -1
+        while remaining:
+            if remaining%2:
+                digit = 1 if remaining==1 or remaining%4==1 else -1
+                for node,delta in ((init,bit*digit),(clear,-bit*digit)):
+                    move = f"rope/place pin {axis} {delta}"
+                    if move not in g.pending:
+                        for part in parts:
+                            distance = contribution(delta,part)
+                            g.move(move,f"rope/pin 0.{part}",distance if axis=="x" else 0,
+                                   distance if axis=="y" else 0)
+                    g.trigger(node,1268,{51:g.group(move),63:0,**remap})
+                remaining -= digit
+            remaining //= 2
+            bit *= 2
 
 
 def followcandy(builder, dest):
