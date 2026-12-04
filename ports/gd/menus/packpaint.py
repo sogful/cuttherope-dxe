@@ -66,7 +66,7 @@ def fabric(source,paints):
     kept = []
     for row in paints:
         x = int(np.clip(row[1],0,w-1))
-        if min(row[8:11])>153 and any(abs(row[2]-(edges[i][x]+edges[i+1][x])/2)<18 for i in (0,2)):
+        if min(row[8:11])>133 and any(abs(row[2]-(edges[i][x]+edges[i+1][x])/2)<18 for i in (0,2)):
             continue
         kept.append(row)
     rank = 1+max(r[13] for r in kept)
@@ -77,8 +77,14 @@ def fabric(source,paints):
             at = [x,end]
             mid = (x+end)//2
             y = int(b[mid])
-            color = tuple(map(int,np.median(rgb[min(h-1,y+4):min(h,y+8),mid],axis=0)))
-            kept.extend(segment(x,end,b[at]-.4,b[at]+4,color,255,rank))
-            color = tuple(map(int,rgb[min(h-1,int((a[mid]+b[mid])/2)),mid]))
+            color = tuple(map(int,np.median(rgb[y+3:y+8,mid],axis=0)))
+            kept.extend(segment(x,end,b[at]-.5,b[at]+7,color,255,rank))
+            if i:
+                y = int(a[mid])
+                color = tuple(map(int,np.median(rgb[y-7:y-2,mid],axis=0)))
+                kept.extend(segment(x,end,a[at]-6,a[at]+.5,color,255,rank))
+            stops = rgb[max(0,int(a[mid])-2):int(b[mid])+2,x:end]
+            paper = stops[stops.min(2)>201]
+            color = tuple(map(int,np.median(paper,axis=0))) if len(paper) else (248,246,236)
             kept.extend(segment(x,end,a[at],b[at],color,255,rank+1))
     return kept

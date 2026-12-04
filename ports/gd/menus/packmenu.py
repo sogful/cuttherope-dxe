@@ -129,7 +129,11 @@ def draw(d):
         pivot = g.group(card+" center")
         g.rect(x,cy+d.park[scene],.1,.1,g.tint("000000",0),(d.viewgroup(scene),g.group(strip),pivot))
         squash = card+" settle"
-        g.compare("pack/at rest","pack",n,squash)
+        g.compare("pack/at rest","pack",n,squash+" check")
+        g.compare(squash+" check",squash,0,squash)
+        g.assign(squash,squash,1)
+        g.spawn(squash,squash+" ready",.61)
+        g.assign(squash+" ready",squash,0)
         oldx = oldy = 1
         for i,(sx,sy,delay,dt) in enumerate(((.95,1.05,0,.15),(1.05,.95,.15,.2),(1,1,.35,.25))):
             step = f"{squash} {i}"
