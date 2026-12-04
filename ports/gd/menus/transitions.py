@@ -60,12 +60,12 @@ def choreograph(demo):
     alpha(restart,"art/fade ffffff",1,.15)
     g.assign(restart,"room reveal",2)
     g.assign("pause/advance","menu transition",1)
-    g.assign("pause/advance","room reveal",2)
-    alpha("pause/advance","art/fade ffffff",1)
+    g.assign("pause/advance","room reveal",3)
     g.spawn("game/ready","transition/room settled",.08)
-    for mode,event in ((1,"loading/reveal round"),(2,"transition/reveal reload")):
+    for mode,event in ((1,"loading/reveal round"),(2,"transition/reveal reload"),(3,"transition/reveal skip")):
         g.compare("transition/room settled","room reveal",mode,event)
         g.assign(event,"room reveal",0)
+    g.assign("transition/reveal skip","menu transition",0)
     alpha("transition/reveal reload","art/fade ffffff",0,.15)
     g.assign(after("transition/reveal reload",.15,"clear"),"menu transition",0)
     g.assign(restart,"game/active",0)

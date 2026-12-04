@@ -14,6 +14,23 @@ from .tutorials import splitcaption
 
 root = Path(__file__).resolve().parents[3]
 
+soundprompts = {
+    "en": "These sound effects aren't great. Are you sure you want to enable them?",
+    "ru": "Эти звуковые эффекты не очень удачные. Вы точно хотите их включить?",
+    "de": "Diese Soundeffekte sind nicht besonders gut. Möchtest du sie wirklich einschalten?",
+    "fr": "Ces effets sonores ne sont pas terribles. Veux-tu vraiment les activer ?",
+    "es": "Estos efectos de sonido no son muy buenos. ¿Seguro que quieres activarlos?",
+    "it": "Questi effetti sonori non sono un granché. Vuoi davvero attivarli?",
+    "nl": "Deze geluidseffecten zijn niet zo goed. Wil je ze echt inschakelen?",
+    "pt_br": "Estes efeitos sonoros não são muito bons. Tem certeza de que quer ativá-los?",
+    "ja": "この効果音の出来はあまりよくありません。本当に有効にしますか？",
+    "ko": "이 효과음은 품질이 썩 좋지 않습니다. 그래도 켜시겠습니까?",
+    "zh": "这些音效的效果不太好。你确定要开启吗？",
+    "zh_tw": "這些音效的效果不太好。你確定要開啟嗎？",
+    "ca": "Aquests efectes de so no són gaire bons. Segur que els vols activar?",
+}
+
+
 
 @lru_cache(maxsize=1)
 def paper():
@@ -111,9 +128,11 @@ def drawpopup(demo):
             y=245.4+(len(lines)-1)*12.3-i*24.6
             for row in demo.textrows(line,286.2,y+demo.park[scene]+hidden,17.3,g.tint("ffffff"),155,code,g.tint("000000")):
                 g.objects.append({**row,57:groups,24:9,121:1,134:1})
-    lines = ("These sound effects","aren't great. Are you sure","you want to enable them?")
-    for i,line in enumerate(lines):
-        demo.label(scene,line,286.2,268-i*20,13.5,153,False,("art/sound question",))
+    for code in demo.locales:
+        lines = splitcaption(soundprompts[code],153,13.5,code)
+        for i,line in enumerate(lines):
+            y = 248 + (len(lines)-1)*10 - i*20
+            demo.label(scene,line,286.2,y,13.5,153,extra=("art/sound question",),codes=(code,),literal=True)
     for label,y,action in (("yes",178.8,"quit/yes"),("no",139.6,"quit/no")):
         demo.button(scene,label,286.2,y,164.9,39,action,caption=False,art="menu_buttons#0")
         demo.label(scene,label,286.2,y-.65,17.5,150)
