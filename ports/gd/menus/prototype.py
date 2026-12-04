@@ -107,6 +107,21 @@ class demo:
     def sprite(self,scene,key,x,y,width,height,extra=(),z=5,order=4,rotation=0,geometry=None):
         frame = self.catalog[key]
         scale = min(width/frame["width"],height/frame["height"])
+        if geometry is None and frame.get("source"):
+            source = self.data/frame["source"]
+            if key in ("menu_buttons#0","menu_buttons#1","menu_buttons#2","menu_buttons#3",
+                       "menu_options_packed#0","menu_options_packed#1"):
+                from .buttonart import button
+                geometry = button(source)
+            elif key=="menu_pack_selection#0":
+                from .materials import carton
+                geometry = carton(source)
+            elif key=="menu_pause#0":
+                from .paper import paper
+                geometry = paper(source)
+            elif key=="backgrounds/bgr_01_p1#image":
+                from .cardboard import background
+                geometry = background(source,self.data/frame["geometry"],tuple(frame["layers"]),scale)
         if geometry is None:
             if frame["geometry"] not in self.stationcache:
                 from ..textures.rectangles import join
@@ -519,7 +534,6 @@ class demo:
         self.placed("pause",self.matches("pause","menu_pause#0")[0],3)
         from .totals import pausescore
         pausescore(builder,548,353)
-        self.g.spawn("rainbow/open pause","pause/refresh number")
         resume,skip,levels,home = self.matches("pause","menu_buttons#0")
         self.control("pause",resume,"resume",self.route("pause","rainbow"))
         self.control("pause",levels,"levels",self.route("pause","levels"))
