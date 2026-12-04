@@ -28,6 +28,15 @@ def within(builder,node,first,second,radius,hit):
 
 
 def draw(builder,atlas,frame,name,extra=(),angle=0,z=None):
+    if atlas=="obj_pump" or atlas=="obj_electrodes" and frame>0:
+        from .featureart import fitted
+        demo,g=builder.demo,builder.g
+        key=f"{atlas}#{frame}"
+        asset=demo.catalog[key]
+        groups=tuple(g.group(k) for k in (name,*extra,"viewport/world"))
+        return demo.sprite("rainbow",key,*presentation.center,asset["width"]*unit,asset["height"]*unit,groups,
+                           z=roundlayers.support if z is None else z,rotation=angle,
+                           geometry=fitted(demo.data/asset["source"],atlas))
     return presentation.quad(builder,atlas,frame,(name,*extra),roundlayers.support if z is None else z,
                              angle=angle,restore=False)
 
