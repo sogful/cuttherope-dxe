@@ -92,9 +92,9 @@ class graph:
     def object(self,kind,x,y,fields=None):
         self.objects.append({1:kind,2:x,3:y,**(fields or {})})
 
-    def rect(self,x,y,width,height,color,groups=(),z=5,order=0,angle=0):
+    def rect(self,x,y,width,height,color,groups=(),z=5,order=0,angle=0,unit=38.4):
         fields = {6:angle,21:color,22:color,24:z,25:order,64:1,67:1,96:1,
-                  121:1,128:width/38.4,129:height/38.4,134:1}
+                  121:1,128:width/unit,129:height/unit,134:1}
         if groups:
             fields[57] = ".".join(map(str,groups))
         self.object(495,x,y,fields)
