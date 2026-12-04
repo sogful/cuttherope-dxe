@@ -24,3 +24,15 @@ python control.py pause
 The screenshot and sampled item counts are saved to `../game/probe`. Use `tree` to list visible nodes and `click` with a button path to activate it. In Swipe test, `mouse-down 60 230` and `mouse-up 160 230` cut the left rope. The probe sends these controlled world coordinates through Geode's mouse input event. Use `update path/to/swipe.gdlvl` followed by `play "Swipe test"` to test a regenerated fixture in the same session.
 
 use `edit "Cardboard menus"` to open the fixture in the level editor. `editor-view x y zoom` centers the editor on a world coordinate. use `screen` to capture the editor there.
+
+## DX pointer replays
+
+a room tape records pointer events at 60 Hz in a 2560 by 1440 playfield, with the origin at the top left. each event contains a frame, action, x and y. use 1 for press, -1 for motion and 0 for release. the game clock in the GD port runs at 30 Hz. replay preserves event order and schedules odd frames on the next tick.
+
+open the matching box's grid in the isolated game with swipe controls enabled. use the item map from the same level build. arm the probe and select the room.
+
+```powershell
+python ports/gd/testing/replay.py route.json names.json --arm
+```
+
+the fixture writes delivered events and gameplay samples to `game/probe/replay.txt`. the six sample columns after the tick give collected stars, candy x and y in sixteenths of a GD unit, rope 0 state, loss and win. the final row also includes the scene, room and clock. a missed input tick invalidates the comparison.

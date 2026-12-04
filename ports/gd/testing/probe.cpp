@@ -16,6 +16,7 @@ class probe : public CCObject
 {
     static inline probe *armed = nullptr;
     bool polling = false;
+    bool screenreplay = false;
     fs::path folder;
     std::ofstream trace;
     int frames = 0;
@@ -152,23 +153,26 @@ class probe : public CCObject
 
     bool arm(std::string const &command)
     {
-        std::istringstream args(command.substr(7));
+        bool screen = command.rfind("replay-screen ", 0) == 0;
+        std::istringstream args(command.substr(screen ? 14 : 7));
         int level, clock, active, count, columns;
-        if (!(args >> level >> clock >> active >> columns) || level < 1 || level > 25 ||
+        if (!(args >> level >> clock >> active >> columns) || level < 1 || level > 100 ||
             clock < 1 || clock > 9999 || active < 1 || active > 9999 || columns < 0 || columns > 96)
             return false;
         std::vector<int> fields(columns);
         for (int &id : fields)
             if (!(args >> id) || id < 1 || id > 9999)
                 return false;
-        if (!(args >> count) || count < 0 || count > 256)
+        if (!(args >> count) || count < 0 || count > 4096)
             return false;
         std::vector<pointevent> events(count);
         int previous = -1;
         for (auto &e : events)
         {
             if (!(args >> e.tick >> e.down >> e.x >> e.y) || e.tick < previous || e.tick < 0 || e.tick > 18000 ||
-                (e.down != 0 && e.down != 1) || std::abs(e.x) > 4096 || std::abs(e.y) > 4096)
+                e.down < -1 || e.down > 1 ||
+                (screen ? (e.x < 0 || e.x > 2560 || e.y < 0 || e.y > 1440)
+                        : (e.x < -4096 || e.x > 4096 || e.y < -4096 || e.y > 4096)))
                 return false;
             previous = e.tick;
         }
@@ -177,6 +181,7 @@ class probe : public CCObject
         replaylog.open(folder / "replay.txt");
         if (!replaylog)
             return false;
+        screenreplay = screen;
         inputs = std::move(events);
         observed = std::move(fields);
         replaylevel = level;
@@ -228,7 +233,14 @@ class probe : public CCObject
         while (nextinput < inputs.size() && inputs[nextinput].tick == tick)
         {
             auto const e = inputs[nextinput++];
-            auto point = pointer(play, play->m_objectLayer->convertToWorldSpace(CCPoint(e.x, e.y)), e.down);
+            auto desired = play->m_objectLayer->convertToWorldSpace(CCPoint(e.x, e.y));
+            if (screenreplay)
+            {
+                auto size = CCDirector::get()->getWinSize();
+                float scale = std::min(size.width / 2560.f, size.height / 1440.f);
+                desired = CCPoint(size.width / 2 + (e.x - 1280) * scale, size.height / 2 + (720 - e.y) * scale);
+            }
+            auto point = pointer(play, desired, e.down);
             replaylog << "pointer " << tick << " " << e.tick << " " << e.down << " " << point.x << " " << point.y << "\n";
         }
         if (!(tick % 15))
@@ -318,7 +330,7 @@ class probe : public CCObject
         }
         fs::remove(commandpath);
         std::ostringstream out;
-        if (command.rfind("replay ", 0) == 0)
+        if (command.rfind("replay ", 0) == 0 || command.rfind("replay-screen ", 0) == 0)
             out << (arm(command) ? "armed" : "invalid replay");
         else if (command == "screen")
         {
