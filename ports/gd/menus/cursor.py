@@ -12,7 +12,9 @@ def build(demo):
     hint = demo.catalog["tutorial_signs#9"]
     factor = hint["height"]*(camera_height/480)/3/demo.catalog["cursor#image"]["height"]
     normal = demo.catalog["cursor#image"]
-    dx,dy = -round(normal["width"]*factor+5),round(normal["height"]*factor+5)
+    arrowwidth = round(normal["width"]*factor)
+    arrowheight = round(normal["height"]*factor)
+    dx,dy = -arrowwidth-8,arrowheight+8
     tip = "cursor/ship tip"
     raw = "cursor/uncorrected tip"
     touch = "cursor/touch artwork"
@@ -27,8 +29,23 @@ def build(demo):
         for key,state in (("cursor#image",idle),("cursor_active#image",held)):
             frame = demo.catalog[key]
             width,height = frame["width"]*factor,frame["height"]*factor
-            demo.sprite("cursor",key,anchor[0]+ox+width/2,anchor[1]+oy-height/2,width,height,
-                        extra=(*art,g.group(state),g.group(display)),z=11,order=28000)
+            directions = ((0,0),(1,0),(0,1),(1,1)) if source==ship else ((0,0),)
+            for flipx,flipy in directions:
+                facing = (g.group(f"cursor/face x {flipx}"),g.group(f"cursor/face y {flipy}")) if source==ship else ()
+                first = len(g.objects)
+                demo.sprite("cursor",key,anchor[0]+ox+width/2,anchor[1]+oy-height/2,width,height,
+                            extra=(*art,*facing,g.group(state),g.group(display)),z=11,order=28000)
+                for row in g.objects[first:]:
+                    if flipx:
+                        row[2] = 2*(anchor[0]+ox)-row[2]
+                        row[4] = 1-int(row.get(4,0))
+                    if flipy:
+                        row[3] = 2*(anchor[1]+oy)-row[3]
+                        row[5] = 1-int(row.get(5,0))
+                    if flipx!=flipy and 6 in row:
+                        row[6] = -row[6]
+    for axis in ("x","y"):
+        g.toggle("boot/start",f"cursor/face {axis} 1",False)
     g.toggle("boot/start",display,False)
     g.toggle("intro/show home",display,True)
     for event,usekeys in (("boot/start",False),("cursor/default jetpack",True),
@@ -90,8 +107,8 @@ def build(demo):
         g.object(kind,stationx,cy,{57:g.group(arena),111:1,155:1,460:1})
     left,bottom = round(originx),round(originy+camera_bottom)
     leftwall = left-dx-9
-    floor = bottom+1
-    rightwall = left+camera_width-1
+    floor = bottom+arrowheight+4
+    rightwall = left+camera_width-arrowwidth-4
     ceiling = bottom+camera_height-dy+8
     solid = {57:g.group(arena),64:1,67:1,96:1,135:1,155:1}
     for x in range(leftwall-60,rightwall+61,30):
@@ -138,8 +155,8 @@ def build(demo):
             g.trigger(sample,3619,{80:parity,476:1,51:dest,478:1,480:1,482:3,479:step})
 
     g.trigger(sample,901,{51:g.group(tip),71:g.group(raw),100:1,10:0})
-    for axis,sign,edge,amount in (("x",1,round(pointeroriginx)+camera_width,10-dx),
-                                  ("y",-1,round(pointeroriginy+camera_bottom),10+dy)):
+    for axis,sign,edge,amount,size in (("x",1,round(pointeroriginx)+camera_width,arrowwidth+13-dx,arrowwidth),
+                                       ("y",-1,round(pointeroriginy+camera_bottom),arrowheight+13+dy,arrowheight)):
         name = "cursor/jetpack "+axis
         correction = "cursor/edge "+axis
         delta = g.item(correction)
@@ -154,6 +171,16 @@ def build(demo):
             g.trigger(shift,1817,{80:delta,77:-step})
             g.trigger(shift,1817,{80:g.item(name),77:sign*step})
             g.move(shift,tip,step if axis=="x" else 0,-step if axis=="y" else 0)
+        threshold = edge-sign*(size+2)
+        for flipped,test in ((1,1 if sign==1 else 2),(0,2 if sign==1 else 1)):
+            face = f"cursor/face {axis}"
+            check = f"{face} check {flipped}"
+            change = f"{face} set {flipped}"
+            g.compare(sample,name,threshold,check,test)
+            g.compare(check,face,1-flipped,change)
+            g.assign(change,face,flipped)
+            g.toggle(change,f"{face} {1-flipped}",False)
+            g.toggle(change,f"{face} {flipped}",True)
 
     compatible = "cursor/read screen coordinates"
     for axis,center,screen,extent in (("x",cx,"mouseX","windowWidth"),
