@@ -162,6 +162,7 @@ class roundbuilder:
         g = self.g
         g.assign(init,prefix,0)
         g.compare("game/contacts","game/layout",index,prefix)
+        g.compare("game/failure motion","game/layout",index,prefix)
         g.trigger(prefix,1817,{80:g.item(prefix),77:1})
         movements = {}
         rewinds = {}
@@ -292,8 +293,18 @@ class roundbuilder:
             g.compare(unload,"rope recoil ticks",0,coupled,1)
             self.calc(coupled,"excess","excess",4,slot+"links")
             for axis in axes:
-                self.calc(solve,"fix","d"+axis,3,"excess")
-                self.calc(solve,"fix","fix",4,"length")
+                self.calc(solve,"fix numerator","d"+axis,3,"excess")
+                self.calc(solve,"fix","fix numerator",4,"length")
+                floating = f"rope solve/bubble {n} {axis}"
+                carry = slot+" constraint remainder "+axis
+                g.compare(solve,"game/float",1,floating)
+                self.calc(floating,"fix fraction","fix numerator",4,"length",factor=256)
+                self.calc(floating,"fix fraction","fix fraction",1,carry)
+                self.calc(floating,"fix","fix fraction",factor=256,divide=True)
+                self.calc(floating,"fix whole","fix",factor=256)
+                self.calc(floating,carry,"fix fraction",2,"fix whole")
+                for reset in ("game/initialize","game/pop bubble",f"cut/release {n}",f"contact/take grab{n}"):
+                    g.assign(reset,carry,0)
                 self.calc(solve,axis,axis,2,"fix")
         g.compare(node,"rope settling",1,"rope opening/advance")
         g.trigger("rope opening/advance",1817,{80:g.item("rope settling tick"),77:1})
@@ -320,22 +331,20 @@ class roundbuilder:
             g.compare(event,"game/active",1,event+" commit")
             g.assign(event+" commit","game/active",0)
             g.spawn(event+" commit",trigger,delay)
+        for event in ("game/lost commit","game/popped commit"):
+            g.assign(event,"game/failed",1)
+        g.assign("game/prepare","game/failed",0)
+        g.compare("game/while playing","game/failed",1,"game/failure motion")
         g.toggle("game/popped commit","game/candy",False)
         g.toggle("game/popped commit","game/floating bubble",False)
         g.toggle("game/fed commit","game/candy",False)
         g.toggle("game/fed commit","game/floating bubble",False)
-        g.toggle("game/fed commit","game/pose idle",False)
-        g.toggle("game/fed commit","game/pose open",False)
-        g.toggle("game/fed commit","game/pose bite",True)
         g.assign("game/prepare","game/active",0)
         g.spawn("loading/open rainbow","game/prepare")
         g.spawn("game/prepare","game/initialize",.035)
         g.assign("game/initialize","stars",0)
         g.assign("game/initialize","game/float",0)
         g.assign("game/initialize","game/mouth",0)
-        g.toggle("game/initialize","game/pose idle",True)
-        g.toggle("game/initialize","game/pose open",False)
-        g.toggle("game/initialize","game/pose bite",False)
         g.toggle("game/initialize","game/candy",True)
         g.toggle("game/initialize","game/floating bubble",False)
         for n in range(3):
@@ -395,17 +404,17 @@ class roundbuilder:
         g.compare("game/contacts","game/active",1,mouth)
         distance = self.distance(mouth,"target")
         self.calc(mouth,"mouth distance",distance,2,"mouth reach squared")
+        g.compare(mouth,"game/mouth",1,"game/hold mouth")
+        g.trigger("game/hold mouth",1817,{80:g.item("mouth hold ticks"),77:1})
+        g.compare("game/hold mouth","mouth hold ticks",30,"game/check mouth")
+        g.assign("game/check mouth","mouth hold ticks",0)
+        g.compare("game/check mouth","mouth distance",0,"game/close mouth",1)
         g.compare(mouth,"mouth distance",0,"game/open mouth",2)
-        g.compare(mouth,"mouth distance",0,"game/outside mouth",1)
-        g.assign("game/open mouth","mouth away ticks",0)
-        g.trigger("game/outside mouth",1817,{80:g.item("mouth away ticks"),77:1})
-        g.compare("game/outside mouth","mouth away ticks",29,"game/close mouth",1)
+        g.assign("game/open mouth now","mouth hold ticks",0)
         for pose,opened in (("open",1),("close",0)):
             change = "game/"+pose+" mouth"
             g.compare(change,"game/mouth",1-opened,change+" now")
             g.assign(change+" now","game/mouth",opened)
-            g.toggle(change+" now","game/pose open",bool(opened))
-            g.toggle(change+" now","game/pose idle",not opened)
         roundcontacts.relative(self,mouth,"target",precision)
         roundcontacts.rectangle(self,mouth,"mouth","game/fed")
         for n in range(2):
@@ -472,3 +481,4 @@ def drawgameplay(demo):
     builder.tutorial()
     from . import viewport
     viewport.build(builder)
+    return builder

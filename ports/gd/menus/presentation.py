@@ -18,7 +18,7 @@ def atlas(name):
     frames = json.loads((images/(name+".json")).read_bytes())["frames"]
     origins = []
     with Image.open(images/(name+".png")) as image:
-        alpha = image.getchannel("A")
+        alpha = image.convert("RGBA").getchannel("A")
         for frame in frames:
             rect = frame["frame"]
             x,y,w,h = (rect[k] for k in ("x","y","w","h"))
@@ -29,16 +29,22 @@ def atlas(name):
     return origins
 
 
+def frameoffset(builder,name,index):
+    frame = builder.demo.catalog[f"{name}#{index}"]
+    with Image.open(builder.demo.data/frame["source"]) as source:
+        bounds = source.convert("RGBA").getchannel("A").getbbox() or (0,0,0,0)
+    ox,oy = atlas(name)[index]
+    return ox-bounds[0],oy-bounds[1]
+
+
 def quad(builder,name,index,groups,z,x=center[0],y=center[1],scale=unit,angle=0,restore=True):
     key = f"{name}#{index}"
     frame = builder.demo.catalog[key]
     width,height = frame["width"],frame["height"]
     if restore:
-        with Image.open(builder.demo.data/frame["source"]) as source:
-            bounds = source.getchannel("A").getbbox() or (0,0,0,0)
-        ox,oy = atlas(name)[index]
-        dx = (ox-bounds[0]+width/2)*scale
-        dy = -(oy-bounds[1]+height/2)*scale
+        ox,oy = frameoffset(builder,name,index)
+        dx = (ox+width/2)*scale
+        dy = -(oy+height/2)*scale
         c,s = math.cos(math.radians(angle)),math.sin(math.radians(angle))
         x,y = x+dx*c+dy*s,y-dx*s+dy*c
     if name!="hud_ui":
@@ -64,53 +70,6 @@ def cycle(builder,name,frames,draw,clock="animation/advance"):
         g.toggle(event,f"{step} image {(i-1)%len(frames)}",False)
         g.toggle(event,group,True)
     g.assign("game/initialize",step,0)
-
-
-def characters(builder):
-    def target(frame,pose,group):
-        quad(builder,"char_animations",frame,("game/target","game/pose "+pose,group),roundlayers.target)
-
-    quad(builder,"char_supports",0,("game/target",),roundlayers.support)
-    cycle(builder,"idle",(0,2,4,6,8,10,12,14,16,18),
-          lambda frame,group:target(frame,"idle",group))
-    g = builder.g
-    g.trigger("animation/open step",1817,{80:g.item("animation/open frame"),77:1})
-    for i,frame in enumerate(range(19,28,2)):
-        group = f"animation/open image {i}"
-        target(frame,"open",group)
-        g.toggle("game/open mouth now",group,i==0)
-        if i:
-            change = f"animation/open step {i}"
-            g.compare("animation/open step","animation/open frame",i,change)
-            g.toggle(change,f"animation/open image {i-1}",False)
-            g.toggle(change,group,True)
-    g.assign("game/open mouth now","animation/open frame",0)
-    g.compare("animation/advance","game/mouth",1,"animation/opening")
-    g.compare("animation/opening","animation/open frame",4,"animation/open step",2)
-    cycle(builder,"mouth",range(32,41),lambda frame,group:target(frame,"chewing",group),"animation/mouth advance")
-    g.toggle("game/initialize","game/pose chewing",False)
-    frames = range(28,32)
-    for frame in frames:
-        group = f"animation/chew image {frame}"
-        target(frame,"bite",group)
-        g.toggle("game/initialize",group,frame==28)
-    g.assign("game/fed commit","animation/winning",1)
-    g.assign("game/fed commit","animation/bite frame",0)
-    g.assign("game/initialize","animation/winning",0)
-    g.compare("animation/in game","animation/winning",1,"animation/eat")
-    g.trigger("animation/eat",1817,{80:g.item("animation/bite frame"),77:1})
-    for i,(previous,current) in enumerate(zip(frames,frames[1:]),1):
-        change = f"animation/bite {i}"
-        g.compare("animation/eat","animation/bite frame",i,change)
-        g.toggle(change,f"animation/chew image {previous}",False)
-        g.toggle(change,f"animation/chew image {current}",True)
-    g.compare("animation/eat","animation/bite frame",4,"animation/chewing loop")
-    g.toggle("animation/chewing loop","game/pose bite",False)
-    g.toggle("animation/chewing loop","game/pose chewing",True)
-    g.assign("animation/chewing loop","animation/mouth",-1)
-    for index in range(9):
-        g.toggle("animation/chewing loop",f"animation/mouth image {index}",False)
-    g.compare("animation/eat","animation/bite frame",3,"animation/mouth advance",1)
 
 
 def stars(builder):
@@ -209,17 +168,18 @@ def clock(g):
     g.compare("animation/in game","animation/phase",2,"animation/decimated")
     g.assign("animation/decimated","animation/phase",0)
     g.compare("animation/decimated","game/active",1,"animation/advance")
+    g.compare("animation/decimated","game/failed",1,"animation/advance")
     g.spawn("animation/advance","animation/hud advance")
     g.compare("animation/decimated","animation/winning",1,"animation/hud advance")
 
 
 def build(builder,slots,segments,readmap):
-    from . import levelart, pickups
+    from . import character, levelart, pickups
 
     g = builder.g
     backdrop(builder)
     clock(g)
-    characters(builder)
+    character.build(builder)
     stars(builder)
     pickups.build(builder,slots)
     mass = f"game/draw{segments}"
@@ -233,12 +193,12 @@ def build(builder,slots,segments,readmap):
         quad(builder,"obj_bubble",0,(*group,orb),roundlayers.bubblefront)
         g.toggle("game/initialize",orb,True)
     hooks(builder,slots["grab"],readmap)
-    edge = 569-31-8*unit
-    top = 366-8*unit
+    edge = 569-8*unit
+    bottom = 46+8*unit
     for key,index,action in (("pause",12,"hud/pause request"),("restart",0,"game/restart request")):
         art = builder.demo.catalog[f"hud_ui#{index}"]
         w,h = art["width"]*unit,art["height"]*unit
-        x,y = edge-w/2,top-h/2
+        x,y = edge-w/2,bottom+h/2
         if index==0:
             levelart.restart(builder,x,y,unit)
         else:
