@@ -92,7 +92,7 @@ def choreograph(demo):
 
     def reseal(node,source,target):
         closing = flaptime+.015 if source=="pause" else 0
-        hold = .68 if target=="home" else .53
+        hold = .3
         core = switch(node,closing+hold+.208)
         g.spawn(node,"music/loading")
         g.spawn(core,"music/menu")
@@ -185,7 +185,7 @@ def choreograph(demo):
             alpha(core,"art/binding",1)
             g.move(core,"art/loading cutter",0,278,.2)
             g.assign(core,"first opening",1)
-            g.spawn(core,"loading/open rainbow",.525)
+            g.spawn(core,"loading/open rainbow",.3)
         elif source=="loading":
             g.assign(node,"room reveal",1)
             ready = "loading/reveal round"
@@ -219,6 +219,6 @@ def choreograph(demo):
             alpha(node,"art/loading",0)
             alpha(node,"art/binding",0)
             g.assign(node,"first opening",0)
-            g.spawn(node,"loading/open rainbow",.018)
+            g.spawn(node,"loading/open rainbow",.3)
         elif source=="results" and target in ("levels","home"):
             reseal(node,source,target)

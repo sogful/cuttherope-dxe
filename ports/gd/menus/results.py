@@ -249,17 +249,13 @@ class resultpanel(roundbuilder):
         g.rect(360,207+demo.park[scene],.1,.1,g.tint("000000",0),(demo.viewgroup(scene),pivot),5)
         g.toggle(entry,group,False)
         g.assign(entry,"results/record",0)
-        for i in range(1,26):
-            node = f"results/record {i}"
-            g.compare(entry,"level",i,node)
-            for track,current in (("score","results/final"),("stars","stars")):
-                best = f"results/best {track} {i}"
-                new = f"{node} new {track}"
-                self.calc(node,"results/improvement",current,2,best)
-                g.compare(node,"results/improvement",0,new,1)
-                g.compare(new,best,0,"results/improved",1)
-                self.calc(new,best,current)
-                g.assign("reset/confirm",best,0)
+        for track,current in (("score","results/final"),("stars","stars")):
+            best = "round/best "+track
+            new = "results/new "+track
+            self.calc(entry,"results/improvement",current,2,best)
+            g.compare(entry,"results/improvement",0,new,1)
+            g.compare(new,best,0,"results/improved",1)
+            self.calc(new,best,current)
         g.assign("results/improved","results/record",1)
         g.compare(self.at(121),"results/record",1,"results/stamp")
         g.toggle("results/stamp",group,True)

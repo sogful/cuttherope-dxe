@@ -3,58 +3,49 @@ from .menutext import meshmetrics
 
 
 def build(demo,scene,right,y,park):
+    from .gameplay import roundbuilder
+
     g = demo.g
+    builder = roundbuilder(demo)
+    value = "total stars" if scene=="box" else "pack/stars"
+    refresh = scene+"/refresh number"
+    paint = scene+"/paint total"
+    g.spawn(refresh,paint,.045)
     size = 11.5
-    scale = size/28
-
-    def width(text,code=None):
-        if demo.font6 and covered(text):
-            return nativeadvance(text)*scale
-        return meshmetrics(text,size,120,code,True)[0]
-
-    refresh = f"{scene}/refresh number"
-    select = f"{scene}/select number"
-    dispatch = f"{scene}/select total"
-    shown = f"{scene} total shown"
-    prefix = f"art/{scene} total prefix"
-    native = []
-    traced = []
-    if scene=="box":
-        for code in demo.locales:
-            pattern = demo.translations[code]["total"]
-            if demo.font6 and covered(pattern%0):
-                native.append(code)
-            else:
-                traced.append(code)
-                word = pattern.replace("%d","").strip()
-                gap = 3 if " %d" in pattern else 1
-                demo.label(scene,word,right-gap-width(word,code)/2,y,size,120,extra=(prefix,),codes=(code,),literal=True)
-    g.spawn(refresh,select,.02)
-    g.compare(select,shown,0,dispatch)
-    for value in range(76):
-        number = str(value) if scene=="box" else f"{value}/75"
-        advance = width(number)
-        art = f"art/{scene} total {value}"
-        hide = f"{scene}/hide total {value}"
-        show = f"{scene}/show total {value}"
-        for code in native:
-            text = demo.translations[code]["total"]%value
-            demo.label(scene,"total",right-width(text,code)/2,y+park,size,120,extra=(art,),formatvalue=value,codes=(code,))
-        if scene=="levels":
-            demo.label(scene,number,right-advance/2,y+park,size,80,False,(art,))
-        elif traced:
-            demo.label(scene,number,right-advance/2,y+park,size,80,extra=(art,),codes=traced,literal=True)
-            g.move(show,prefix,-advance,0)
-            g.move(hide,prefix,advance,0)
-        g.toggle("boot/start",art,False)
-        g.compare(refresh,shown,value+1,hide)
-        g.move(hide,art,0,park)
-        g.toggle(hide,art,False)
-        g.assign(hide,shown,0)
-        g.compare(dispatch,"total stars",value,show)
-        g.move(show,art,0,-park)
-        g.toggle(show,art,True)
-        g.assign(show,shown,value+1)
+    step = nativeadvance("0")*size/28
+    if scene=="levels":
+        suffix = nativeadvance("/75")*size/28
+        demo.label(scene,"/75",right-suffix/2,y,size,42,False)
+        right -= suffix
+    else:
+        for digits in range(1,4):
+            prefix = f"pack/prefix {digits}"
+            for code in demo.locales:
+                word = demo.translations[code]["total"].replace("%d","").strip()
+                advance = (nativeadvance(word)*size/28 if covered(word)
+                           else meshmetrics(word,size,120,code,True)[0])
+                demo.label(scene,word,right-digits*step-advance/2-2,y,size,120,
+                           extra=(prefix,),codes=(code,),literal=True)
+        for digits in range(1,4):
+            g.toggle(paint,f"pack/prefix {digits}",False)
+        g.compare(paint,value,10,"pack/prefix 1",2)
+        g.compare(paint,value,9,"pack/check tens",1)
+        g.compare("pack/check tens",value,100,"pack/prefix 2",2)
+        g.compare(paint,value,99,"pack/prefix 3",1)
+    for place in range(3):
+        group = f"{scene}/total column {place}"
+        if place:
+            g.toggle(paint,group,False)
+            g.compare(paint,value,10**place-1,group,1)
+        builder.calc(paint,"total quotient",value,factor=10**place,divide=True,rounding=2)
+        builder.calc(paint,"total tens","total quotient",factor=10,divide=True,rounding=2)
+        builder.calc(paint,"total tens","total tens",factor=10)
+        builder.calc(paint,"total digit","total quotient",2,"total tens")
+        for n in range(10):
+            glyph = f"{group}.{n}"
+            demo.label(scene,str(n),right-(place+.5)*step,y,size,18,False,(group,glyph))
+            g.toggle(paint,glyph,False)
+            g.compare(paint,"total digit",n,glyph)
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -77,10 +68,7 @@ def pausescore(builder,right,y):
             width = meshmetrics(text,10,80,code,False)[0]
         demo.label("pause",text,right-2-width/2,y,10,80,extra=(prefix,*columns),
                    codes=(code,),literal=True,color="000000")
-    for index in range(1,26):
-        read = f"pause/read score {index}"
-        g.compare(refresh,"level",index,read)
-        builder.calc(read,"pause best",f"results/best score {index}")
+    builder.calc(refresh,"pause best","round/best score")
     draw = "pause/draw score"
     g.spawn(refresh,draw,.01)
     for place in range(4):

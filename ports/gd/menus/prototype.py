@@ -176,17 +176,13 @@ class demo:
 
     def back(self,scene,action):
         self.button(scene,"back",23,69,46,45,action,caption=False)
+        self.heldbuttons[scene,action] = self.backart
 
     def heldbutton(self,scene,row,action,z,order=80):
-        variants = {"menu_buttons#0":"menu_buttons#1","menu_buttons#3":"menu_buttons#2",
-                    "menu_options_packed#0":"menu_options_packed#1"}
-        key,x,y,w,h,angle = row
-        if key not in variants:
-            return
-        linked = self.sprite(scene,variants[key],x,y,w,h,z=z,order=order,rotation=angle)
-        self.heldbuttons[scene,action] = linked
-        self.g.trigger("boot/start",1007,{51:linked,35:0,10:0})
-        self.g.trigger("game/release",1007,{51:linked,35:0,10:0})
+        from .buttontint import recolor
+        linked = recolor(self,row[0])
+        if linked is not None:
+            self.heldbuttons[scene,action] = linked
 
     def button(self,scene,text,x,y,w,h,action,localized=True,caption=True,art=None):
         area = w-10
@@ -204,7 +200,9 @@ class demo:
         self.hitboxes[scene].append((text,x-w/2,y-h/2,x+w/2,y+h/2,action))
 
     def navigation(self):
+        from .buttontint import recolor
         self.placed("navigation",self.matches("settings","menu_extra_buttons#0")[0])
+        self.backart = recolor(self,"menu_extra_buttons#0")
 
     def startotal(self,scene,right,y):
         from .totals import build
@@ -282,48 +280,6 @@ class demo:
                 self.g.toggle(node,"art/"+layer,visible)
         return node
 
-    def markedstars(self,index,x,y,identities,offset):
-        from .presentation import atlas, unit
-
-        g = self.g
-        event = f"results/mark {index:02}"
-        best = f"level {index:02} best"
-        g.compare("results/mark level","level",index,event)
-        groups = [f"art/level {index:02} rating {n}" for n in range(4)]
-        origins = atlas("menu_level_ui")
-        tile = self.catalog["menu_level_ui#0"]
-        for score,group in enumerate(groups):
-            key = f"menu_level_ui#{2+score}"
-            frame = self.catalog[key]
-            dx = origins[2+score][0]-origins[0][0]+(frame["width"]-tile["width"])/2
-            dy = origins[2+score][1]-origins[0][1]+(frame["height"]-tile["height"])/2
-            hidden = (score+1)*statepark if score else 0
-            self.sprite("levels",key,x+dx*unit+hidden,y-dy*unit+offset,
-                        frame["width"]*unit,frame["height"]*unit,(*identities,g.group(group)),5)
-            if score:
-                g.toggle("boot/start",group,False)
-
-        def change(node,old,new):
-            g.toggle(node,groups[old],False)
-            g.move(node,groups[old],(old+1)*statepark,0)
-            g.move(node,groups[new],-(new+1)*statepark,0)
-            g.toggle(node,groups[new],True)
-            g.assign(node,best,new)
-
-        for score in range(1,4):
-            check = f"{event} score {score}"
-            g.compare(event,"stars",score,check)
-            g.compare("save/restore",f"save/stars {index}",score,f"{check} from 0")
-            for old in range(score):
-                node = f"{check} from {old}"
-                g.compare(check,best,old,node)
-                change(node,old,score)
-                g.assign(node,f"save/stars {index}",score)
-                g.trigger(node,1817,{80:g.item("total stars"),77:score-old})
-            clear = f"reset/clear {index:02} rating {score}"
-            g.compare("reset/confirm",best,score,clear)
-            change(clear,score,0)
-
     def drawhome(self):
         scene = "home"
         scroll = self.g.group("art/credits scroll")
@@ -365,67 +321,16 @@ class demo:
         self.g.spawn("settings/confirm sound","settings/sound 1")
         self.g.spawn("settings/confirm sound","quit/open settings")
         self.g.assign("quit/end level","menu transition",1)
-        self.g.trigger("quit/end level",1007,{51:self.g.group("art/fade 000000"),35:1,10:.18})
-        self.g.spawn("quit/end level","quit/finish",.20)
-        self.g.trigger("quit/finish",3600,{71:self.g.group("camera/frame center"),460:1,461:1,487:1})
+        from .panels import fling
+        fling(self)
 
     def drawbox(self):
-        scene = "box"
-        for sprite,z in (("menu_pack_ui#0",1),("char_animations#0",3),
-                         ("menu_pack_selection#0",5),("menu_results#13",5)):
-            self.placed(scene,self.matches(scene,sprite)[0],z)
-        _,x,y,w,h,_ = self.matches(scene,"menu_pack_selection#0")[0]
-        self.label(scene,"cardboard",x,239,11,w-8,prefix="1. ")
-        self.startotal(scene,546,352)
-        self.button(scene,"cardboard",x,y,w,h,self.route(scene,"levels"),caption=False)
-        from .expansion import previews
-        previews(self)
-        self.back(scene,self.route(scene,"home"))
+        from .packmenu import draw
+        draw(self)
 
     def drawlevels(self):
-        scene = "levels"
-        self.placed(scene,self.matches(scene,"menu_pack_ui#3")[0],1)
-        tiles = self.matches(scene,"menu_level_ui#0")+self.matches(scene,"menu_level_ui#1")
-        tiles.sort(key=lambda row:(round((320-row[2])/57),row[1]))
-        for index,row in enumerate(tiles,1):
-            action = f"levels/select {index:02}"
-            self.g.assign(action,"level",index)
-            _,x,y,w,h,_ = row
-            self.g.spawn(action,self.route(scene,"loading"))
-            select = action if index==1 else f"levels/check tile {index:02}"
-            self.button(scene,str(index),x,y,w,h,select,False,caption=False)
-            groups = ()
-            offset = 0
-            if index!=1:
-                locked = f"art/level {index:02} lock"
-                unlocked = f"art/level {index:02} unlocked"
-                self.placed(scene,row,3,(self.g.group(locked),))
-                groups = (unlocked,)
-                offset = statepark
-                self.g.toggle("boot/start",unlocked,False)
-                marked = f"level {index:02} cleared"
-                show = f"results/unlock tile {index:02}"
-                clear = f"reset/lock tile {index:02}"
-                self.g.compare(select,marked,1,action)
-                self.g.compare(f"results/mark {index-1:02}",marked,0,show)
-                skip = f"pause/skip to {index:02}"
-                self.g.compare("pause/skip","level",index-1,skip)
-                self.g.compare(skip,marked,0,show)
-                self.g.spawn(skip,"save/request",.03)
-                self.g.compare("reset/confirm",marked,1,clear)
-                for event,active in ((show,True),(clear,False)):
-                    self.g.assign(event,marked,int(active))
-                    self.g.toggle(event,unlocked,active)
-                    self.g.toggle(event,locked,not active)
-                    delta = statepark if active else -statepark
-                    self.g.move(event,locked,0,delta)
-                    self.g.move(event,unlocked,0,-delta)
-            identities = tuple(self.g.group(group) for group in groups)
-            self.sprite(scene,"menu_level_ui#0",x,y+offset,42.23,43.56,identities,3)
-            self.markedstars(index,x,y,identities,offset)
-            self.label(scene,str(index),x+.5,y+3+offset,18.4,28,False,groups)
-        self.startotal(scene,546,352)
-        self.back(scene,self.route(scene,"box"))
+        from .packgrid import rooms
+        rooms(self)
 
     def audiotoggle(self,key):
         off = f"art/{key} off"
@@ -564,8 +469,8 @@ class demo:
         self.control("pause",levels,"levels",self.route("pause","levels"))
         self.control("pause",home,"mainmenu",self.route("pause","home"))
         self.control("pause",skip,"skip","pause/skip")
-        self.g.compare("pause/skip","level",24,self.route("pause","levels"),1)
-        self.g.compare("pause/skip","level",25,"pause/advance",2)
+        self.g.compare("pause/skip","room",24,self.route("pause","levels"),1)
+        self.g.compare("pause/skip","room",25,"pause/advance",2)
         self.g.trigger("pause/advance",1817,{80:self.g.item("level"),77:1})
         self.route("pause","rainbow","pause/advance")
         self.audio("pause")
@@ -603,8 +508,8 @@ class demo:
         self.control(scene,replay,"restart","results/press restart")
         self.control(scene,nextbutton,"next","results/press next")
         self.control(scene,menu,"menu","results/press menu")
-        self.g.compare("results/next","level",24,self.route(scene,"levels"),1)
-        self.g.compare("results/next","level",25,"results/advance",2)
+        self.g.compare("results/next","room",24,self.route(scene,"levels"),1)
+        self.g.compare("results/next","room",25,"results/advance",2)
         self.g.trigger("results/advance",1817,{80:self.g.item("level"),77:1})
         self.route(scene,"loading","results/advance")
         self.g.spawn("rainbow/open results","results/mark level",.02)
@@ -647,7 +552,7 @@ class demo:
                 else:
                     press = f"{contact} press"
                     self.g.compare(hit,"input/releasing",0,press)
-                    self.g.trigger(press,1007,{51:held,35:1,10:0})
+                    self.g.spawn(press,f"button/hold {held}")
                     self.g.assign(press,"input/held button",held)
                     self.g.compare(hit,"input/release id",held,commit)
                 ready = f"{contact} ready"
@@ -690,10 +595,8 @@ class demo:
         self.drawresults()
         from .progress import buildsave
         buildsave(self)
-        for index in range(2,26):
-            previous = f"save/check prior score {index:02}"
-            self.g.compare("save/restore",f"save/cleared {index}",0,previous)
-            self.g.compare(previous,f"results/best score {index-1}",0,f"results/unlock tile {index:02}",1)
+        from .packgrid import records
+        records(self)
         self.route("loading","rainbow")
         from .shelf import gateboot, parkcaptions, parkroundsprites
         parkroundsprites(self)
@@ -713,9 +616,9 @@ class demo:
                 row[2] += originx
                 row[3] += originy
                 row[20] = scenery[primary]
-        self.g.text(f"inf_inp:2 worldMouseX {self.g.item('mouse x')}",700,1570)
-        self.g.text(f"inf_inp:2 worldMouseY {self.g.item('mouse y')}",700,1545)
-        self.g.text(f"inf_inp:1 leftMouse 1 {self.g.group('input/click')}",700,1520)
+        self.g.text(f"inf_inp:2 worldMouseX {self.g.item('cursor/physical x')}",700,1570)
+        self.g.text(f"inf_inp:2 worldMouseY {self.g.item('cursor/physical y')}",700,1545)
+        self.g.text(f"inf_inp:1 leftMouse 1 {self.g.group('cursor/mouse press')}",700,1520)
         from .splash import opening
         opening(self)
         from .shelf import localizescenes
@@ -755,4 +658,4 @@ if __name__=="__main__":
     if args.font6 and not args.english_test and not args.fixture and args.data == defaultdata:
         from ..textures.review.costs import publish
         publish(compiled)
-    print(f"{len(compiled.objects)} objects, {len(compiled.groups)} groups")
+    print(f"{len(compiled.objects)} objects, {compiled.groupcount} groups")

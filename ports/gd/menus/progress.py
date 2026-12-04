@@ -4,18 +4,14 @@ def buildsave(demo):
     g = demo.g
     restore = "save/restore"
     g.spawn("boot/start",restore,.06)
-    persistent = ["save/has data"]
-    for index in range(1,26):
-        stars = f"save/stars {index}"
-        persistent.extend((stars,f"results/best score {index}",f"results/best stars {index}"))
-        g.assign("reset/confirm",stars,0)
-        if index>1:
-            cleared = f"save/cleared {index}"
-            persistent.append(cleared)
-            show = f"results/unlock tile {index:02}"
-            g.assign(show,cleared,1)
-            g.compare(restore,cleared,1,show)
-            g.assign("reset/confirm",cleared,0)
+    persistent = ["save/has data","save/all boxes"]
+    for index in range(1,101):
+        fields = [f"save/stars {index}",f"results/best score {index}"]
+        if (index-1)%25:
+            fields.append(f"save/cleared {index}")
+        for field in fields:
+            persistent.append(field)
+            g.assign("reset/confirm",field,0)
 
     g.compare(restore,"save/has data",0,"settings/music 1 apply")
     g.compare(restore,"save/has data",1,"save/restore music")
