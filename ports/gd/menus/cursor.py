@@ -34,22 +34,33 @@ def build(demo):
     g.assign(check,"cursor/controls ready",1)
     g.compare(check,"cursor/physical x",0,"cursor/mod ready",1)
     g.compare(check,"cursor/physical x",0,"cursor/mod ready",2)
-    g.compare(check,"cursor/mod",0,enable)
+    g.spawn(check,enable)
     request = "cursor/request jetpack"
     g.compare(request,"cursor/controls ready",1,"cursor/check jetpack")
-    g.compare("cursor/check jetpack","cursor/keys",0,enable)
+    g.trigger("cursor/check jetpack",2899,{162:-1})
     g.assign(enable,"cursor/keys",1)
     g.trigger(enable,2899,{162:-1,163:1,165:-1,160:1})
+    g.compare(enable,"cursor/mod",0,"cursor/default jetpack")
+    g.assign("cursor/default jetpack","cursor/source",1)
+    g.compare(enable,"cursor/mod",1,"cursor/hide jetpack")
+    g.trigger("cursor/hide jetpack",2899,{162:1})
+    g.spawn("cursor/mouse press","cursor/hide jetpack")
     start = g.group("cursor/jetpack start")
     cx,cy = originx+camera_width/2,originy+camera_bottom+camera_height/2
+    station = g.group("cursor/jetpack portals")
+    stationx = cx+4000
+    g.object(2016,stationx,cy,{57:station,155:1})
     g.object(2016,cx,cy,{57:start,155:1})
-    g.trigger(enable,3022,{51:start,155:1,13:1,350:1,460:1})
+    g.trigger(enable,3022,{51:station,155:1,13:1,350:1,460:1})
+    arrive = "cursor/position jetpack"
+    g.spawn(enable,arrive,.10)
+    g.trigger(arrive,3022,{51:start,155:1,13:1,350:1,460:1})
     arena = "cursor/jetpack bounds"
     g.toggle("boot/start",arena,False)
     g.toggle(enable,arena,True)
     g.trigger(enable,1007,{51:g.group(arena),35:0,10:0})
     for kind in (13,286):
-        g.object(kind,cx,cy,{57:g.group(arena),155:1,460:1})
+        g.object(kind,stationx,cy,{57:g.group(arena),155:1,460:1})
     left,bottom = round(originx),round(originy+camera_bottom)
     for x,y,w,h in ((cx,bottom-16,camera_width+90,30),(cx,bottom+camera_height+16,camera_width+90,30),
                     (left-16,cy,30,camera_height+90),(left+camera_width+16,cy,30,camera_height+90)):
@@ -58,7 +69,10 @@ def build(demo):
     sensor = g.group("cursor/probe")
     block = 40
     g.object(1816,cx,cy,{57:sensor,80:block,94:1,128:.012,129:.012,155:1})
-    g.spawn(enable,sample,1/60)
+    poll = "cursor/poll jetpack"
+    g.spawn(enable,poll,1/30)
+    g.compare(poll,"cursor/source",1,sample)
+    g.spawn(poll,poll,1/30)
     g.trigger(sample,901,{51:sensor,100:1,138:1,10:0})
     for axis,edge,extent,startvalue in (("x",left,camera_width,round(pointeroriginx)),
                                        ("y",bottom,camera_height,round(pointeroriginy+camera_bottom))):
@@ -79,7 +93,6 @@ def build(demo):
             add = f"cursor/read {axis} {step}"
             g.trigger(sample,3609,{80:40,95:block,51:g.group(add)})
             g.trigger(add,1817,{80:g.item("cursor/jetpack "+axis),77:step})
-    g.spawn(sample,sample,1/60)
 
     for source,name,index in (("physical","mouse",0),("jetpack","key",1)):
         read = "cursor/read "+name
@@ -92,6 +105,8 @@ def build(demo):
         press = f"cursor/{name} press"
         release = f"cursor/{name} release"
         g.assign(press,"cursor/source",index)
+        if index:
+            g.pending[press].extend(g.pending[sample])
         g.pending[press].extend(g.pending[read])
         g.spawn(press,"input/click")
         dispatch = release+" active"
@@ -114,3 +129,5 @@ def build(demo):
     g.compare("game/while playing","game/active",1,"cursor/enable shortcuts")
     g.assign("cursor/enable shortcuts","cursor/capture shortcuts",1)
     g.text(f"inf_inp:2 captureShortcuts {g.item('cursor/capture shortcuts')}",735,1295)
+    g.text(f"inf_inp:2 dragPixelsSquared {g.item('cursor/pixel drag')}",735,1270)
+    g.assign("boot/start","cursor/pixel drag",-1)
