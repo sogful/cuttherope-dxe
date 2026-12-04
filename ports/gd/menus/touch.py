@@ -12,8 +12,10 @@ def mobile(g,art,left,bottom,width,height,yoffset):
     g.assign(down,"cursor/touch held",1)
     g.spawn(down,"input/click")
     g.compare(visit,"cursor/touch held",0,down)
-    g.assign(release,"cursor/touch held",0)
-    g.spawn(release,"game/release")
+    finish = "cursor/finish touch"
+    g.spawn(release,finish,.06)
+    g.assign(finish,"cursor/touch held",0)
+    g.spawn(finish,"game/release")
     surface = g.group(area)
     up = g.group(release)
     quiet = g.group("cursor/touch leave cell")
