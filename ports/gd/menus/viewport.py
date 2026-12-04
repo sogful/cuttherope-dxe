@@ -17,7 +17,7 @@ def build(builder):
     g.spawn(start,draw)
     g.assign(end,"viewport/offset",0)
     g.spawn(end,draw)
-    g.compare("game/allow pointer","viewport/intro running",1,"viewport/accelerate")
+    g.compare("game/allow pointer","viewport/input",0,"viewport/accelerate")
     g.assign("viewport/accelerate","viewport/fast",1)
     g.compare("game/contacts","game/layout",15,"viewport/update")
     g.compare("viewport/update","viewport/intro running",0,track)

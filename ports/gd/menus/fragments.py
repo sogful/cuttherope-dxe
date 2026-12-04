@@ -67,5 +67,4 @@ def build(builder,mass):
     g.compare("game/prepare",visible,1,reset)
     g.assign("game/popped commit",visible,1)
     g.trigger("game/popped commit",1007,{51:g.group(group),35:1,10:0})
-    g.trigger("game/popped commit",1007,{51:g.group(group),35:0,10:3})
     g.compare("animation/in game",visible,1,tick)
