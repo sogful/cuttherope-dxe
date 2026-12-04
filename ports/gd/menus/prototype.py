@@ -634,9 +634,7 @@ class demo:
                 if row[1]==1615 or (row[1]==914 and not self.font6):
                     raise ValueError("native GD text cannot be part of playable menu artwork")
                 if primary==self.viewgroup("rainbow"):
-                    layer = row.get(24,0)
-                    row[25] = row.get(25,0)+1000*layer
-                    row[24] = -5 if layer<=-16 else -3 if layer<=-8 else -1 if layer<23 else 1
+                    row.setdefault(24,0)
                 row[2] += originx
                 row[3] += originy
                 row[20] = scenery[primary]
@@ -675,6 +673,10 @@ if __name__=="__main__":
     parser.set_defaults(font6=True)
     parser.add_argument("--name",help="level name shown in the local level list")
     args = parser.parse_args()
+    if not (args.fixture or args.english_test or args.name or not args.font6):
+        from .experiment import build
+        build(args.output,defaultdata.parent/"build-report.json",data=args.data)
+        raise SystemExit(0)
     compiled=demo(args.data,args.english_test,args.font6).build()
     title = "Swipe test" if args.fixture else "Cut the Rope DX"
     export(args.output,args.name or title,compiled.objects,compiled.colors,

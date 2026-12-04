@@ -7,6 +7,7 @@ def beneathplayer(g):
     backdrop = g.group("art/backdrop")
     ribbons = g.group("art/ribbons")
     logo = g.group("art/logo")
+    flaps = g.group("art/covers")
     cover = {str(g.group(name)) for name in ("camera/matte","art/intro curtain")}
     pages = {states[s] for s in ("box","levels","language","about","pause","results","reset")}
     underpopup = {states["home"],states["settings"]}
@@ -21,7 +22,13 @@ def beneathplayer(g):
             continue
         primary = int(members.split(".",1)[0]) if members else 0
         scene = row.get(20)
-        if primary==backdrop:
+        band = 1
+        if scene==states["rainbow"]:
+            target = -5 if source<=-8 else -3
+            band = 0
+        elif primary==flaps:
+            target = -3
+        elif primary==backdrop:
             target = -5
         elif primary==ribbons:
             target = -3
@@ -35,12 +42,9 @@ def beneathplayer(g):
             target = 1 if source<=9 else 3
         else:
             target = 3
-        if target in (-1,1,3):
-            pair = (source,row.get(25,0))
-            orders[target].add(pair)
-            batches.setdefault((target,pair),[]).append(row)
-        else:
-            row[24] = target
+        pair = (band,source,row.get(25,0))
+        orders[target].add(pair)
+        batches.setdefault((target,pair),[]).append(row)
     for target,pairs in orders.items():
         if len(pairs)>60001:
             raise ValueError("too many distinct draw orders below the player")
