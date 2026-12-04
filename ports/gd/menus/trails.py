@@ -5,17 +5,22 @@ def position(builder,node,group,axis,source,divisor):
     g = builder.g
     previous = group+" "+axis
     builder.calc(node,"trail coordinate",source,factor=divisor,divide=True)
-    builder.calc(node,"trail delta","trail coordinate",2,previous)
+    delta = previous+" delta"
+    builder.calc(node,delta,"trail coordinate",2,previous)
     builder.calc(node,previous,"trail coordinate")
     bank = "trail/position "+axis
     target = "trail/marker"
-    g.trigger(node,1268,{51:g.group(bank),63:0,442:f"{g.group(target)}.{g.group(group)}"})
+    read = previous+" read"
+    builder.calc(read,"trail delta",delta)
+    remap = (g.group(target),g.group(group),g.group("trail/read"),g.group(read))
+    g.trigger(node,1268,{51:g.group(bank),63:0,442:".".join(map(str,remap))})
 
 
 def movement(builder,axis):
     g = builder.g
     node = "trail/position "+axis
     group = "trail/marker"
+    g.compare(node,"game/one",1,"trail/read")
     move = node+" positive"
     g.compare(node,"trail delta",0,move,1)
     negative = move+" negative"
