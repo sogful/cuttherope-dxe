@@ -217,7 +217,8 @@ void MyBaseLayer::updateLoop(float) {
             continue;
         }
         if(applyDelta) {
-            moveObject(o, delta.x, delta.y, false);
+            if (delta.x != 0.f || delta.y != 0.f)
+                moveObject(o, delta.x, delta.y, false);
         }
         else if(nextNew) {
             nextNew = false;

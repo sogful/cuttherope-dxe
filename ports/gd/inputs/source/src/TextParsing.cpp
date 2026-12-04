@@ -98,6 +98,7 @@ std::string SimpleKeyAction::getLabel() {
 
 bool SimpleKeyAction::isSimpleKey(LevelKeys e) {
     switch (e) {
+        case LevelKeys::captureShortcuts: return true;
         default: return false;
         case LevelKeys::wheelUp:
         case LevelKeys::wheelDown:
@@ -118,6 +119,7 @@ bool SimpleKeyAction::isSimpleKey(LevelKeys e) {
 
 bool SimpleKeyAction::isItemIdKey(LevelKeys e) {
     switch (e) {
+        case LevelKeys::captureShortcuts: return true;
         default: return false;
         case LevelKeys::deltaX:
         case LevelKeys::deltaY:
