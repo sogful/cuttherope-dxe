@@ -136,7 +136,9 @@ class handler(BaseHTTPRequestHandler):
         if not self.local():
             return
         path, records, _ = self.collection()
-        if path != "/api/issues":
+        if path == "/api/cost-notes":
+            records = self.server.costnotes
+        elif path != "/api/issues":
             return self.reply(404, {"error": "Unknown route"})
         if self.headers.get_content_type() != "application/json":
             return self.reply(415, {"error": "Send a JSON issue record"})
@@ -202,6 +204,8 @@ class handler(BaseHTTPRequestHandler):
             return
         path, records, service = self.collection()
         path = path.strip("/")
+        if path == "api/cost-notes":
+            return self.reply(200, {"issues":self.server.costnotes.issues})
         if path == "api/issues":
             return self.reply(200, {"issues": records.issues})
         if isinstance(service,audiogallery):
@@ -213,12 +217,15 @@ class handler(BaseHTTPRequestHandler):
             if file and file.is_file():
                 return self.sendfile(file)
             return self.reply(404, {"error":"Audio unavailable"})
-        if path=="audio":
+        if path=="api/costs":
+            costs = private / "object-costs.json"
+            return self.reply(200,json.loads(costs.read_bytes()) if costs.is_file() else {})
+        if path in ("audio","expansion","splash"):
             self.send_response(308)
-            self.send_header("Location", "/audio/")
+            self.send_header("Location", "/" + path + "/")
             self.end_headers()
             return
-        if path == "data/index.json" and not service.installlevel:
+        if path == "data/index.json" and service.root == private/"splash/data":
             from splashdata import logoindex
             return self.reply(200,logoindex(service.root/"index.json"))
         if not path:
@@ -267,11 +274,18 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
         from splashdata import splashgallery
+        from expansion import expansiongallery
         extra, index = splashgallery(private)
+        future, level, additions = expansiongallery(private)
         audio = audiogallery(repo)
+        server.costnotes = store(private/"cost-notes.json",{"tutorial artwork and lettering",
+            "localized menu lettering","editor labels and dividers","game and menu triggers",
+            "other objects","other scene artwork","other linked artwork","other sprite objects"})
         server.collections = {
             "": (store(private / "issues.json", prepare()), variations(data, textures / "cardboard.gdlvl")),
             "audio": (store(private/"audio-issues.json", audio.cues()), audio),
+            "expansion": (store(future.parent/"issues.json",{f["id"] for f in additions["frames"]}),
+                          variations(future,level,installlevel=False)),
             "splash": (store(extra.parent / "issues.json", {f["id"] for f in index["frames"]}),
                        variations(extra, extra.parent / "splash.gdlvl", installlevel=False)),
         }
