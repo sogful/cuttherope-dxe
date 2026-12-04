@@ -240,9 +240,9 @@ def cutting(builder, slot):
     for axis in ("x","y"):
         builder.calc(event,"rope span"+axis,"pos"+axis,2,name+axis)
         builder.calc(event,"strand start"+axis,name+axis)
-    drag,tap,found = (f"cut/{kind} {slot}" for kind in ("swipe","tap","hit"))
-    intersections(builder,drag,tap,found,slot)
     for sample in range(1,5):
+        drag,tap,found = (f"cut/{kind} {slot}.{sample}" for kind in ("swipe","tap","hit"))
+        intersections(builder,drag,tap,found,slot)
         t = sample/4
         for axis in ("x","y"):
             builder.calc(event,"project","rope span"+axis,factor=t)
