@@ -155,7 +155,10 @@ class creditroll(roundbuilder):
         g.assign("about/release",mode,0)
         g.compare("about/tick","scene",6,"about/frame")
         g.spawn("about/frame","about/tick",1/30)
-        g.compare("about/frame",mode,1,"about/check end")
+        g.compare("about/frame",mode,1,"about/scroll clock")
+        g.trigger("about/scroll clock",1817,{80:g.item("credits half step"),77:1})
+        g.compare("about/scroll clock","credits half step",2,"about/check end")
+        g.assign("about/check end","credits half step",0)
         g.compare("about/frame",mode,2,sample)
         g.compare("about/check end",scroll,limit,advance,2)
         g.trigger(advance,1817,{80:g.item(scroll),77:1})
@@ -178,23 +181,20 @@ class creditroll(roundbuilder):
         g.compare("about/position","credits moving",0,decide)
         self.calc(decide,"credits change",scroll,2,applied)
         self.calc(decide,"credits distance","credits change",absolute=True)
-        self.calc(decide,"credits blocks","credits distance",factor=32,rounding=2,divide=True)
         for label,sign,test in (("up",1,1),("down",-1,2)):
             gate = "about/move "+label
             g.compare(decide,"credits change",0,gate,test)
             g.assign(gate,"credits moving",1)
-            for large,maximum in ((False,31),(True,limit//32)):
-                queue = gate+(" by blocks" if large else " by units")
-                g.compare(gate,"credits blocks",0,queue,1 if large else 0)
-                for i in range(1,maximum+1):
-                    amount = sign*i*(32 if large else 1)
-                    move = f"about/shift {amount}"
-                    g.compare(queue,"credits blocks" if large else "credits distance",i,move)
-                    self.calc(move,previous,applied)
-                    g.move(move,group,0,amount)
-                    g.trigger(move,1817,{80:g.item(applied),77:amount})
-                    g.spawn(move,swap)
-                    g.spawn(move,"about/finish move",.012)
+            self.calc(gate,previous,applied)
+            for bit in reversed(range(limit.bit_length())):
+                step = 1<<bit
+                move = f"about/shift {sign*step}"
+                g.compare(gate,"credits distance",step-1,move,1)
+                g.move(move,group,0,sign*step)
+                g.trigger(move,1817,{80:g.item("credits distance"),77:-step})
+            self.calc(gate,applied,scroll)
+            g.spawn(gate,swap)
+            g.spawn(gate,"about/finish move",.012)
         g.assign("about/finish move","credits moving",0)
         g.spawn("about/finish move","about/position")
 

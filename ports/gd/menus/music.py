@@ -12,9 +12,9 @@ def buildmusic(demo):
         for channel in (intro,menu,roundtrack,4,5):
             g.trigger(node,3605,{36:1,417:1,432:channel})
 
-    def song(node,channel,track,start,end,loop=False,fade=0,alternate=None):
+    def song(node,channel,track,start,end,loop=False,fade=0,alternate=None,gain=1):
         def prepare(event,output):
-            g.trigger(event,1934,{36:1,392:track,406:1,408:start,410:end,411:fade,413:int(loop),
+            g.trigger(event,1934,{36:1,392:track,406:gain,408:start,410:end,411:fade,413:int(loop),
                                  421:1,422:.5,432:output,399:1})
 
         def play(event,output):
@@ -58,7 +58,7 @@ def buildmusic(demo):
     stop("music/end intro")
     g.assign("music/end intro",context,0)
 
-    song("music/play menu",menu,1607964,23127,80018,True,alternate=4)
+    song("music/play menu",menu,1607964,23127,80018,True,alternate=4,gain=.628)
     song("music/play round",roundtrack,1573070,0,94870,fade=4070,alternate=5)
     timer("music/play round",90.8,"music/fade round")
     for channel in (roundtrack,5):
