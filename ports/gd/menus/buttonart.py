@@ -130,12 +130,16 @@ def button(source):
             color=(255,226,109) if gold else (255,110,74)
             rows.append((497,x,y,ew*size/50,eh*size/50,tilt,0,0,*color,16,5,16+i,0))
     ys=np.arange(h)[:,None]
-    for i,threshold in enumerate((155,201,235) if gold else (135,185,223)):
-        highlights=(blue>threshold)&(green>180)&(alpha>195)
-        mask=highlights&(((axis<w*.27)&(ys<h*.43))|((axis>w*.73)&(ys>h*.52)))
-        for record in geometry(mask,1.5):
-            color=(255, min(255,threshold+64),min(255,threshold+25))
-            rows.append((*record,0,0,*color,255,5,25+i,0))
+    thresholds=(143,166,190,212,233) if gold else (115,138,163,194,222,238)
+    zones=((axis<w*.28)&(ys<h*.46))|((axis>w*.72)&(ys>h*.51))
+    for i,threshold in enumerate(thresholds):
+        mask=(blue>threshold)&(green>170)&(alpha>195)&zones
+        following=thresholds[i+1] if i+1<len(thresholds) else 256
+        samples=rgb[mask&(blue<following)]
+        if len(samples):
+            color=tuple(map(int,np.median(samples,axis=0)))
+            for record in geometry(mask,1.05):
+                rows.append((*record,0,0,*color,255,5,25+i,0))
     inverse=cv2.invertAffineTransform(warp)
     result=[]
     for obj,x,y,sx,sy,rotation,*rest in rows:
