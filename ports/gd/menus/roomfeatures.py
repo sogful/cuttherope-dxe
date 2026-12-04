@@ -32,6 +32,21 @@ def draw(builder,atlas,frame,name,extra=(),angle=0,z=None):
                              angle=angle,restore=False)
 
 
+def pivot(builder,group):
+    g=builder.g
+    name=group+" pivot"
+    if name not in g.groups:
+        members=[builder.demo.viewgroup("rainbow"),*(g.group(k) for k in (group,name,"viewport/world"))]
+        g.rect(284,206+builder.demo.park["rainbow"],.1,.1,g.tint("000000",0),members)
+    return g.group(name)
+
+
+def rotate(builder,event,group,angle):
+    if angle%360:
+        g=builder.g
+        g.trigger(event,1346,{51:g.group(group),71:pivot(builder,group),68:angle,10:0})
+
+
 def layout(g,init,clear,group,slot,x,y):
     g.move(init,group,x-parking,y)
     g.move(clear,group,parking-x,-y)
@@ -53,13 +68,15 @@ def pump(builder,entry,x,y,n,init,clear):
     g=builder.g
     slot=f"pump{n}"
     angle=int(entry.get("angle"))
-    group=f"pump/art {n} {angle}"
+    group=f"pump/art {n}"
     if group not in g.groups:
         for i in range(4):
-            draw(builder,"obj_pump",i,group,(slot+f" frame {i}",),angle+90)
+            draw(builder,"obj_pump",i,group,(slot+f" frame {i}",))
         g.toggle("boot/start",group,False)
         g.move("boot/start",group,parking,0)
     layout(g,init,clear,group,slot,x,y)
+    rotate(builder,init,group,angle+90)
+    rotate(builder,clear,group,-angle-90)
     for axis,v in zip("xy",direction(angle)):
         g.assign(init,slot+" direction "+axis,v)
     tick,press,hit=(f"cushion/{n} "+s for s in ("tick","test","press"))
@@ -103,10 +120,9 @@ def pump(builder,entry,x,y,n,init,clear):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def rail(builder,entry,x,y,n,init,clear):
+def rail(builder,entry,x,y,n,rank,init,clear):
     g=builder.g
     axis="y" if entry.get("moveVertical")=="true" else "x"
-    other="y" if axis=="x" else "x"
     sign=1 if axis=="x" else -1
     extent=round(float(entry.get("moveLength"))*scale)
     offset=round(float(entry.get("moveOffset",0))*scale)
@@ -117,22 +133,25 @@ def rail(builder,entry,x,y,n,init,clear):
     g.assign(init,slot+" rail",1)
     g.assign(clear,slot+" rail",0)
     name=f"rail/{n} {axis}"
-    track=f"rail/track {n} {axis} {extent}"
+    track=f"rail/track {rank} {axis}"
     if track not in g.groups:
-        for frame,amount in ((6,-extent/2),(7,extent/2)):
-            px,py=(amount,0) if sign==1 else (0,-amount)
-            presentation.quad(builder,"obj_hook",frame,(track,),roundlayers.support,284+px,206+py,
-                              scale=unit,angle=0 if sign==1 else 90,restore=False)
-        asset=builder.demo.catalog["obj_hook#8"]
-        tile=asset["width"]*unit
-        count=max(1,math.ceil(extent/tile))
-        for i in range(count):
-            pos=extent*((i+.5)/count-.5)
-            px,py=(pos,0) if sign==1 else (0,-pos)
-            presentation.quad(builder,"obj_hook",8,(track,),roundlayers.support,284+px,206+py,
-                              scale=unit,angle=0 if sign==1 else 90,restore=False)
         g.toggle("boot/start",track,False)
         g.move("boot/start",track,parking,0)
+    tile=builder.demo.catalog["obj_hook#8"]["width"]*unit
+    count=max(1,math.ceil(extent/tile))
+    pieces=[(6,0,-extent/2),(7,0,extent/2)]
+    pieces.extend((8,i,extent*((i+.5)/count-.5)) for i in range(count))
+    for frame,i,pos in pieces:
+        piece=f"{track} {frame}.{i}"
+        if piece not in g.groups:
+            presentation.quad(builder,"obj_hook",frame,(track,piece),roundlayers.support,
+                              scale=unit,angle=0 if sign==1 else 90,restore=False)
+            g.toggle("boot/start",piece,False)
+        dx,dy=(pos,0) if sign==1 else (0,-pos)
+        g.move(init,piece,dx,dy)
+        g.move(clear,piece,-dx,-dy)
+        g.toggle(init,piece,True)
+        g.toggle(clear,piece,False)
     tx,ty=(mid,y) if axis=="x" else (x,mid)
     layout(g,init,clear,track,"rail location",tx,ty)
     for frame,suffix in ((10,"rest"),(9,"held")):
@@ -212,10 +231,7 @@ def pose(builder,index,entry,group,slot,x,y,angle,init,clear,update):
     speed=float(entry.get("rotateSpeed",0))
     if not speed:
         return
-    pivot=group+" pivot"
-    if pivot not in g.groups:
-        members=[builder.demo.viewgroup("rainbow"),*(g.group(k) for k in (group,pivot,"viewport/world"))]
-        g.rect(284,206+builder.demo.park["rainbow"],.1,.1,g.tint("000000",0),members)
+    center=pivot(builder,group)
     count=36
     ticks=max(count,round(360/abs(speed)*30))
     cycle=f"movement/{index} turn {slot}"
@@ -229,7 +245,7 @@ def pose(builder,index,entry,group,slot,x,y,angle,init,clear,update):
         step=cycle+f" {i}"
         g.compare(cycle,cycle,round(i*ticks/count),step)
         g.assign(step,cycle+" pose",i%count)
-        g.trigger(step,1346,{51:g.group(group),71:g.group(pivot),68:turn,10:0})
+        g.trigger(step,1346,{51:g.group(group),71:center,68:turn,10:0})
         update(step,angle+turn*i)
     g.assign(step,cycle,0)
     for bit in reversed(range(count.bit_length())):
@@ -237,28 +253,32 @@ def pose(builder,index,entry,group,slot,x,y,angle,init,clear,update):
         amount=1<<bit
         g.compare(clear,cycle+" pose",amount-1,undo,1)
         g.trigger(undo,1817,{80:g.item(cycle+" pose"),77:-amount})
-        g.trigger(undo,1346,{51:g.group(group),71:g.group(pivot),68:-turn*amount,10:0})
+        g.trigger(undo,1346,{51:g.group(group),71:center,68:-turn*amount,10:0})
 
 
-def hat(builder,index,entry,x,y,n,mate,init,clear):
+def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
     g=builder.g
     slot=f"hat{n}"
     other=f"hat{mate}"
     angle=int(entry.get("angle"))+90
     band=int(entry.get("group"))
-    group=f"hats/art {n} {band} {angle}"
+    group=f"hats/art {band} {rank}"
+    ink=group+" ink"
     if group not in g.groups:
-        presentation.quad(builder,"obj_hat",band,(group,),roundlayers.support,
-                          284+8*math.sin(math.radians(angle)),206-8*math.cos(math.radians(angle)),
-                          unit*.7,angle,False)
+        presentation.quad(builder,"obj_hat",band,(group,ink),roundlayers.support,scale=unit*.7,restore=False)
         g.toggle("boot/start",group,False)
         g.move("boot/start",group,parking,0)
     layout(g,init,clear,group,slot,x,y)
+    rotate(builder,init,group,angle)
+    dx,dy=8*math.sin(math.radians(angle)),-8*math.cos(math.radians(angle))
+    g.move(init,ink,dx,dy)
     def update(node,a):
         dx,dy=direction(a-90)
         g.assign(node,slot+" normal x",dx)
         g.assign(node,slot+" normal y",dy)
     pose(builder,index,entry,group,slot,x,y,angle,init,clear,update)
+    g.move(clear,ink,-dx,-dy)
+    rotate(builder,clear,group,-angle)
     builder.path(index,slot,group,entry,x,y,scale,init,clear)
     g.assign(init,"hats/cooldown",0)
     test=f"hats/check {n}"
@@ -312,13 +332,15 @@ def electro(builder,index,entry,x,y,n,init,clear):
     g=builder.g
     slot=f"electrode{n}"
     angle=int(entry.get("angle",0))
-    group=f"electro/art {n} {angle}"
+    group=f"electro/art {n}"
     if group not in g.groups:
         for frame in range(5):
-            draw(builder,"obj_electrodes",frame,group,(slot+f" frame {frame}",),angle)
+            draw(builder,"obj_electrodes",frame,group,(slot+f" frame {frame}",))
         g.toggle("boot/start",group,False)
         g.move("boot/start",group,parking,0)
     layout(g,init,clear,group,slot,x,y)
+    rotate(builder,init,group,angle)
+    rotate(builder,clear,group,-angle)
     on=round(float(entry.get("onTime"))*30)
     off=round(float(entry.get("offTime"))*30)
     g.assign(init,slot+" on",max(1,on))
@@ -458,12 +480,15 @@ def features(builder):
                 if kind=="pump":
                     pump(builder,entry,x,y,n,init,clear)
                 if kind=="grab" and float(entry.get("moveLength",-1))>0:
-                    rail(builder,entry,x,y,n,init,clear)
+                    rail(builder,entry,x,y,n,counts["track"],init,clear)
+                    counts["track"]+=1
                 if kind=="grab" and entry.get("spider")=="true":
                     spider(builder,entry,n,init,clear)
                 if kind=="sock":
                     mate,=(i for i,e in enumerate(hats) if i!=n and e.get("group")==entry.get("group"))
-                    hat(builder,index,entry,x,y,n,mate,init,clear)
+                    band=("hat",int(entry.get("group")))
+                    hat(builder,index,entry,x,y,n,mate,counts[band],init,clear)
+                    counts[band]+=1
                 if kind=="electro":
                     electro(builder,index,entry,x,y,n,init,clear)
                 if kind=="star" and float(entry.get("timeout",-1))>0:

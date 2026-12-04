@@ -104,18 +104,22 @@ class roundbuilder:
                 slot = f"spike{spikes}"
                 spikes += 1
                 size = int(kind[-1])
-                half = (11+size*12)*scale/(2/3)
+                from .roomfeatures import rotate
+                rank = counts.get(kind,0)
+                counts[kind] = rank+1
                 angle = int(entry.get("angle",0)) if entry.get("angle")!="-" else 0
-                group = f"game/{slot} size {size} angle {angle}"
+                group = f"game/spikes {size} {rank}"
                 if group not in g.groups:
                     presentation.quad(self,"obj_spikes",7+size,(group,),roundlayers.spike,
-                                      scale=scale/3,angle=angle)
+                                      scale=scale/3)
                     g.toggle("boot/start",group,False)
                     g.move("boot/start",group,1536,0)
                 g.move(init,group,x-1536,y)
                 g.move(clear,group,1536-x,-y)
                 g.toggle(init,group,True)
                 g.toggle(clear,group,False)
+                rotate(self,init,group,angle)
+                rotate(self,clear,group,-angle)
                 g.assign(init,slot+"active",1)
                 g.assign(clear,slot+"active",0)
                 for axis,value in zip(axes,(x,y)):
