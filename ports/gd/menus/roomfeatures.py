@@ -177,18 +177,30 @@ def rail(builder,entry,x,y,n,init,clear):
     apply=name+" apply"
     builder.calc(apply,"rail change",name+" displacement",2,previous)
     builder.calc(apply,previous,name+" displacement")
+    motion="rail/slide "+axis
+    remap=[]
+    templates=("game/grab{}","rope/head root {}",*(f"rope/pin {{}}.{part}" for part in ropes.amounts(16) if part!=ropes.steps))
+    if n:
+        for template in templates:
+            remap.extend((g.group(template.format(0)),g.group(template.format(n))))
+    fields={51:g.group(motion),63:0}
+    if remap:
+        fields[442]=".".join(map(str,remap))
+    g.trigger(apply,1268,fields)
+    if motion in g.pending:
+        return
     for polarity in (1,-1):
         for bit in reversed(range(10)):
             amount=polarity*(1<<bit)
-            change=apply+f" {amount}"
-            g.compare(apply,"rail change",amount-polarity,change,1 if polarity==1 else 2)
+            change=motion+f" {amount}"
+            g.compare(motion,"rail change",amount-polarity,change,1 if polarity==1 else 2)
             g.trigger(change,1817,{80:g.item("rail change"),77:-amount})
             dx,dy=(amount,0) if axis=="x" else (0,amount)
-            g.move(change,"game/"+slot,dx,dy)
-            g.move(change,f"rope/head root {n}",dx,dy)
+            g.move(change,"game/grab0",dx,dy)
+            g.move(change,"rope/head root 0",dx,dy)
             for part in ropes.amounts(16):
                 if part!=ropes.steps:
-                    g.move(change,f"rope/pin {n}.{part}",ropes.contribution(dx,part),ropes.contribution(dy,part))
+                    g.move(change,f"rope/pin 0.{part}",ropes.contribution(dx,part),ropes.contribution(dy,part))
 
 
 #//////////////////////////////////////////////////////////////////////#
