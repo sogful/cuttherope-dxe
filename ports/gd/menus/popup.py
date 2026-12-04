@@ -1,5 +1,6 @@
 from functools import lru_cache
 import json
+import math
 from pathlib import Path
 
 import cv2
@@ -23,9 +24,13 @@ def paper():
         image = sheet.crop((x,y,x+w,y+h)).convert("RGBA").resize((w//2,h//2),Image.Resampling.LANCZOS)
     rgba = np.asarray(image)
     rgb = cv2.bilateralFilter(rgba[:,:,:3].copy(),5,8,3)
-    light = cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY)
+    gray = cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY)
     alpha = rgba[:,:,3]
-    levels = (0,32,58,80,99,112,120,125,130,135,140,145,150,156,164,174,186,204)
+    face = ((gray>99)&(alpha>160)).astype("float32")
+    weight = cv2.GaussianBlur(face,(0,0),3.4,sigmaY=2.24)
+    smooth = cv2.GaussianBlur(gray*face,(0,0),3.4,sigmaY=2.24)/np.maximum(.01,weight)
+    light = np.where(face,smooth,gray).round().astype("uint8")
+    levels = (0,36,62,84,99,113,120,125,130,134,138,142,146,151,157,166,180,201)
     shapes = []
     for i,low in enumerate(levels):
         high = levels[i+1] if i+1<len(levels) else 256
@@ -39,13 +44,13 @@ def paper():
             continue
         simplified = []
         for contour in contours:
-            simplified.append(cv2.approxPolyDP(contour,.65 if low<80 else .85,True).reshape(-1,2))
+            simplified.append(cv2.approxPolyDP(contour,1.85 if low>80 else 1.11,True).reshape(-1,2))
         for k,(_,_,child,parent) in enumerate(tree[0]):
-            if parent>=0 or len(simplified[k])<3 or cv2.contourArea(contours[k])<7:
+            if parent>=0 or len(simplified[k])<3 or cv2.contourArea(contours[k])<36:
                 continue
             holes = []
             while child>=0:
-                if len(simplified[child])>=3 and cv2.contourArea(contours[child])>=7:
+                if len(simplified[child])>=3 and cv2.contourArea(contours[child])>=36:
                     holes.append(simplified[child])
                 child=tree[0,child,0]
             shape = make_valid(Polygon(simplified[k]))
@@ -53,7 +58,8 @@ def paper():
                 shape = shape.difference(make_valid(Polygon(hole)))
             if not shape.is_empty:
                 shapes.append((i,color,shape))
-    signal = light.astype("float32")-cv2.GaussianBlur(light.astype("float32"),(0,0),3)
+    stripes = []
+    signal = gray.astype("float32")-cv2.GaussianBlur(gray.astype("float32"),(0,0),3)
     sample = signal[22:29].mean(axis=0)
     starts = [x for x in range(15,382) if sample[x]>5 and sample[x]==max(sample[x-4:x+5])]
     for start in starts:
@@ -69,16 +75,17 @@ def paper():
                 continue
             pixels = [rgba[int(y),int(x),:3] for x,y in points]
             color = bytes(np.median(pixels,axis=0).astype("uint8")).hex()
-            stroke = LineString(points).simplify(.45).buffer(.67,cap_style="flat",join_style="mitre")
-            shapes.append((18,color,stroke))
+            path = LineString(points).simplify(.8).coords
+            for a,b in zip(path,path[1:]):
+                stripes.append((a,b,color))
 
-    return meta["spriteSourceSize"],shapes
+    return meta["spriteSourceSize"],shapes,stripes
 
 
 def drawpopup(demo):
     g=demo.g
     scene="quit"
-    source,shapes=paper()
+    source,shapes,stripes=paper()
     scale = 320/1440
     origin = complex(source["x"]*scale,366-source["y"]*scale+demo.park[scene])
     for depth,color,shape in shapes:
@@ -88,6 +95,11 @@ def drawpopup(demo):
             row = {int(k):float(v) if "." in v else int(v) for k,v in zip(values[::2],values[1::2],strict=True)}
             row.update({57:demo.viewgroup(scene),24:9,25:-910+depth,64:1,67:1,96:1,121:1,134:1})
             g.objects.append(row)
+    for (ax,ay),(bx,by),color in stripes:
+        dx,dy = bx-ax,by-ay
+        g.rect(origin.real+(ax+bx)*scale,origin.imag-(ay+by)*scale,
+               math.hypot(dx,dy)*2*scale,1.34*2*scale,g.tint(color),
+               (demo.viewgroup(scene),),9,-890,math.degrees(math.atan2(dy,dx)))
     for code in demo.locales:
         question = demo.translations[code]["quitprompt"]
         lines = splitcaption(question,153,17.3,code)
