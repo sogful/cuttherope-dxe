@@ -1,7 +1,6 @@
 import json
 from functools import cache
 
-import cv2
 import numpy as np
 from PIL import Image
 
@@ -42,13 +41,15 @@ def trimart(index):
     return w,h,art
 
 
-def icon(d,index,x,y,group,mirror=False):
+def icon(d,index,x,y,group=(),mirror=False,vertical=False,z=6):
     key = f"menu_pack_ui#{index}"
     w,h,art = trimart(index)
     d.catalog.setdefault(key,{"width":w,"height":h})
     if mirror:
         art = [(r[0],w-r[1],r[2],r[3],r[4],-r[5],1,0,*r[8:]) for r in art]
-    d.sprite("box",key,x,y,w*2/9,h*2/9,tuple(d.g.group(v) for v in group),z=6,geometry=art)
+    if vertical:
+        art = [(r[0],r[1],h-r[2],r[3],r[4],-r[5],r[6],1,*r[8:]) for r in art]
+    d.sprite("box",key,x,y,w*2/9,h*2/9,tuple(d.g.group(v) for v in group),z=z,geometry=art)
 
 
 def draw(d):
@@ -59,6 +60,8 @@ def draw(d):
     for n,pack in enumerate(packs,1):
         offset = (n-1)*pitch
         x = cx+offset
+        card = f"pack/card {n}"
+        start = len(g.objects)
         unlocked,locked = f"pack/open {n}",f"pack/locked {n}"
         for sprite,z in (("menu_pack_ui#0",1),("char_animations#0",3)):
             d.placed(scene,d.matches(scene,sprite)[0],z,(g.group(strip),g.group(unlocked)),dx=offset)
@@ -68,9 +71,22 @@ def draw(d):
         for code in d.locales:
             strings = json.loads((images.parent/"locales"/(code+".json")).read_bytes())
             d.label(scene,f"{n}. "+strings[pack["packName"]],x,239,11,w-8,codes=(code,),literal=True,extra=(strip,))
+            if n>1:
+                hint = strings.get("UNLOCK_HINT")
+                if not hint:
+                    fallback = "zh" if code=="zh_tw" else "en"
+                    hint = json.loads((images.parent/"locales"/(fallback+".json")).read_bytes())["UNLOCK_HINT"]
+                hint = hint.replace("*","").replace("%d",str(pack["unlockStars"]))
+                d.label(scene,hint,x,144,7,133,codes=(code,),literal=True,extra=(strip,locked))
         if n>1:
-            icon(d,2,x,cy-12,(strip,locked))
-            d.label(scene,str(pack["unlockStars"]),x,cy-18,12,38,False,(strip,locked))
+            icon(d,2,x,189,(strip,locked))
+            icon(d,3,x+8,181,(strip,locked))
+            d.label(scene,str(pack["unlockStars"]),x-6,181,9,21,False,(strip,locked))
+        for row in g.objects[start:]:
+            row[57] = f"{row[57]}.{g.group(card)}"
+        g.toggle("boot/start",card,n<=2)
+        for visible in range(1,5):
+            g.toggle(f"pack/view {visible}",card,abs(n-visible)<=1)
         g.toggle("pack/refresh",unlocked,n==1)
         if n>1:
             g.toggle("pack/refresh",locked,True)
@@ -91,7 +107,10 @@ def draw(d):
             g.compare(enter,"save/all boxes",1,allowed)
             g.assign(allowed,"pack/access",1)
             g.compare(enter,"pack/access",1,route)
-    for sign,x in ((-1,47),(1,522)):
+    for x,seam,mirror in ((74.8,64,False),(494.1,504.9,True)):
+        icon(d,4,x,206,mirror=mirror,vertical=mirror,z=1)
+        icon(d,5,seam,206,mirror=mirror,vertical=mirror)
+    for sign,x in ((-1,44),(1,525)):
         arrow = f"pack/arrow {sign}"
         icon(d,6,x,206,(arrow,),mirror=sign==1)
         d.button(scene,arrow,x,206,39,51,"pack/shift "+str(sign),caption=False)
@@ -103,6 +122,9 @@ def draw(d):
     d.startotal(scene,546,352)
     d.back(scene,d.route(scene,"home"))
     g.spawn("box/refresh number","pack/refresh",.01)
+    for n in range(1,5):
+        g.compare("pack/refresh","pack",n,f"pack/view {n}")
+        g.assign(f"pack/view {n}","pack/painted",n-1)
     for delta in (-1,1):
         step = f"pack/shift {delta}"
         move = step+" move"
@@ -122,6 +144,7 @@ def gestures(d,cx,cy,w,h):
     press = "pack/touch"
     d.button("box","cards",cx,cy,3*pitch,h+10,press,caption=False)
     g.assign(press,"pack/drag",1)
+    g.assign(press,"pack/settling",0)
     copy(g,press,"pack/start","mouse x")
     copy(g,press,"pack/base","pack/offset")
     g.compare("game/clock","pack/drag",1,"pack/sample")
@@ -134,13 +157,25 @@ def gestures(d,cx,cy,w,h):
         g.spawn(node,"pack/draw")
     g.assign("pack/clamp first","pack/offset",0)
     g.assign("pack/clamp last","pack/offset",-3*pitch)
+    b.calc("pack/sample","pack/nearest","pack/offset",factor=-1/pitch)
+    b.calc("pack/sample","pack/page change","pack/nearest",2,"pack/painted",absolute=True)
+    g.compare("pack/sample","pack/page change",0,"pack/update view",1)
+    for n in range(1,5):
+        g.compare("pack/update view","pack/nearest",n-1,f"pack/view {n}")
     b.position("pack/draw",strip,"x","pack/offset",1)
     g.assign("pack/release","pack/drag",0)
     b.calc("pack/release","pack/distance","pack/dx",absolute=True)
     g.compare("pack/release","pack/distance",5,"pack/swipe",1)
     g.compare("pack/release","pack/distance",6,"pack/tap",2)
+    b.calc("pack/swipe","pack/nearest","pack/offset",factor=-1/pitch)
+    g.trigger("pack/swipe",1817,{80:g.item("pack/nearest"),77:1})
+    b.calc("pack/swipe","pack/changed","pack/nearest",2,"pack",absolute=True)
+    g.compare("pack/swipe","pack/changed",0,"pack/flick")
+    g.compare("pack/swipe","pack/changed",0,"pack/land",1)
+    copy(g,"pack/land","pack","pack/nearest")
+    g.spawn("pack/land","pack/refresh")
     for sign in (-1,1):
-        g.compare("pack/swipe","pack/dx",0,f"pack/shift {sign}",1 if sign<0 else 2)
+        g.compare("pack/flick","pack/dx",0,f"pack/shift {sign}",1 if sign<0 else 2)
     g.spawn("pack/release","pack/snap",.02)
     g.assign("pack/tap","pack/center",round(pointeroriginx+cx))
     b.calc("pack/tap","pack/click x","mouse x",2,"pack/center")
@@ -151,5 +186,14 @@ def gestures(d,cx,cy,w,h):
     for n in range(1,5):
         pos = f"pack/rest {n}"
         g.compare("pack/snap","pack",n,pos)
-        g.assign(pos,"pack/offset",-(n-1)*pitch)
-    g.spawn("pack/snap","pack/draw",.01)
+        g.assign(pos,"pack/destination",-(n-1)*pitch)
+    g.assign("pack/snap","pack/settling",1)
+    g.compare("game/clock","pack/settling",1,"pack/settle")
+    b.calc("pack/settle","pack/gap","pack/destination",2,"pack/offset")
+    b.calc("pack/settle","pack/remainder","pack/gap",factor=.6)
+    b.calc("pack/settle","pack/offset","pack/destination",2,"pack/remainder")
+    b.calc("pack/settle","pack/distance","pack/gap",absolute=True)
+    g.compare("pack/settle","pack/distance",3,"pack/at rest",2)
+    copy(g,"pack/at rest","pack/offset","pack/destination")
+    g.assign("pack/at rest","pack/settling",0)
+    g.spawn("pack/settle","pack/draw")
