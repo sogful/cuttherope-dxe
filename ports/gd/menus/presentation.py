@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import ropes, roundlayers
+from . import frameblend, ropes, roundlayers
 
 
 images = Path(__file__).resolve().parents[3] / "content/images"
@@ -61,11 +61,19 @@ def cycle(builder,name,frames,draw,clock="animation/advance"):
     g.compare(clock,step,len(frames)-1,step+" wrap")
     g.assign(step+" wrap",step,-1)
     g.trigger(clock,1817,{80:g.item(step),77:1})
-    for i,frame in enumerate(frames):
+    reduced = getattr(builder.demo, "halfrate", False)
+    samples = frameblend.sampled(builder,frames,loop=True)
+    for j,(i,frame) in enumerate(samples):
         group = f"{step} image {i}"
         draw(frame,group)
-        g.toggle("game/initialize",group,i==0)
         event = f"{step} step {i}"
+        if reduced:
+            frameblend.alpha(g,"game/initialize",g.group(group),int(i==0))
+            g.compare(clock,step,i,event)
+            previous = g.group(f"{step} image {samples[j-1][0]}")
+            frameblend.blend(g,event,previous,g.group(group),.08)
+            continue
+        g.toggle("game/initialize",group,i==0)
         g.compare(clock,step,i,event)
         g.toggle(event,f"{step} image {(i-1)%len(frames)}",False)
         g.toggle(event,group,True)
@@ -99,9 +107,18 @@ def hudstar(builder,n,x,y):
     g.compare("animation/hud advance",item,-1,item+" playing",1)
     g.compare(item+" playing",item,5,item+" step",2)
     g.trigger(item+" step",1817,{80:g.item(item),77:1})
-    for i,frame in enumerate((1,3,5,7,9,11)):
+    samples = frameblend.sampled(builder,(1,3,5,7,9,11))
+    for j,(i,frame) in enumerate(samples):
         group = f"{item} image {i}"
         quad(builder,"hud_ui",frame,(group,),roundlayers.hud,x,y,restore=False)
+        if getattr(builder.demo, "halfrate", False):
+            frameblend.alpha(g,"game/initialize",g.group(group),int(i==0))
+            if i:
+                change = f"{item} step {i}"
+                g.compare(item+" step",item,i-1,change)
+                previous = g.group(f"{item} image {samples[j-1][0]}")
+                frameblend.blend(g,change,previous,g.group(group),.1)
+            continue
         g.toggle("game/initialize",group,i==0)
         if i:
             change = f"{item} step {i}"

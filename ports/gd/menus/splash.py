@@ -69,7 +69,7 @@ def reviewed(data,index,selection=None):
     return result
 
 
-def sequence(g,data,index,cx,top,width,height,selection=None):
+def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False):
     from .prototype import root
     from .splashtimeline import movingparts
 
@@ -95,6 +95,17 @@ def sequence(g,data,index,cx,top,width,height,selection=None):
     ink = g.group("art/intro ink")
     factor = height/540
     frames = reviewed(data,index,selection)
+    if halfrate:
+        reduced = []
+        i = 0
+        while i<len(frames):
+            start,stop,crop,rows = frames[i]
+            if i+1<len(frames) and stop is not None and abs(stop-frames[i+1][0])<.0001:
+                stop = frames[i+1][1]
+                i += 1
+            reduced.append((start,stop,crop,rows))
+            i += 1
+        frames = reduced
     for i,(start,stop,(left,upper),rows) in enumerate(frames):
         event = f"intro/review {i+1}"
         group = f"art/intro review {i+1}"
@@ -102,6 +113,10 @@ def sequence(g,data,index,cx,top,width,height,selection=None):
         g.spawn("boot/start",event+" clock",start+.025)
         g.compare(event+" clock","intro playing",1,event)
         g.trigger(event,1007,{51:g.group("art/intro native"),35:0,10:0})
+        if halfrate:
+            g.trigger("boot/start",1007,{51:part,35:0,10:0})
+            fade = min(.05,(stop-start)/2) if stop is not None else .05
+            g.trigger(event,1007,{51:part,35:1,10:fade})
         for row in rows:
             kind,x,y,sx,sy,angle,fx,fy,r,green,b,alpha,_,rank,_ = row
             flags = {k:v for k,v in ((4,fx),(5,fy),(6,angle)) if v}
@@ -113,8 +128,11 @@ def sequence(g,data,index,cx,top,width,height,selection=None):
             hide = event+" return"
             g.spawn("boot/start",hide+" clock",stop+.025)
             g.compare(hide+" clock","intro playing",1,hide)
-            g.toggle(hide,group,False)
-            g.move(hide,group,0,5000)
+            if halfrate:
+                g.trigger(hide,1007,{51:part,35:0,10:fade})
+            else:
+                g.toggle(hide,group,False)
+                g.move(hide,group,0,5000)
             if all(abs(stop-nextstart)>.0001 for nextstart,*_ in frames):
                 g.trigger(hide,1007,{51:g.group("art/intro native"),35:1,10:0})
     return end,shelve
@@ -150,7 +168,7 @@ def opening(demo,gallery=None,selection=None):
     alpha("intro/fade from black",black,0,.35)
     g.assign("boot/start","scene",0)
     g.assign("boot/start","intro playing",1)
-    end,shelve = sequence(g,data,index,cx,top,camera_width,camera_height,selection)
+    end,shelve = sequence(g,data,index,cx,top,camera_width,camera_height,selection,getattr(demo,"halfrate",False))
     start = len(g.objects)
     disclaimer(g,cx,top-camera_height,camera_height,g.group("art/intro ink"))
     for row in g.objects[start:]:

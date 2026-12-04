@@ -3,7 +3,7 @@ from functools import cache
 import numpy as np
 from PIL import Image
 
-from . import roundlayers
+from . import frameblend, roundlayers
 from .presentation import center, frameoffset, quad, unit
 
 
@@ -70,9 +70,21 @@ def burst(builder,kind,slot,atlas,frames,reference,start):
     g.compare("animation/in game",name,-1,step,1)
     g.trigger(step,1817,{80:g.item(name),77:1})
     previous = None
-    for index,frame in enumerate(frames):
+    reduced = getattr(builder.demo, "halfrate", False)
+    for index,frame in frameblend.sampled(builder,frames):
         linked = (starframe(builder,atlas,frame,position) if kind=="star" else
                   quad(builder,atlas,frame,(position,),roundlayers.pickupeffect))
+        if reduced:
+            for reset in ("boot/start","game/initialize",start):
+                frameblend.alpha(g,reset,linked,0)
+            if previous is None:
+                frameblend.alpha(g,reveal,linked,1)
+            else:
+                change = name+f" blend {index}"
+                g.compare(step,name,index-1,change)
+                frameblend.blend(g,change,previous,linked,.05)
+            previous = linked
+            continue
         for reset in ("boot/start","game/initialize"):
             g.trigger(reset,1049,{51:linked,56:0})
         g.trigger(start,1049,{51:linked,56:0})
@@ -85,7 +97,10 @@ def burst(builder,kind,slot,atlas,frames,reference,start):
         previous = linked
     end = name+" end"
     g.compare(step,name,len(frames),end)
-    g.trigger(end,1049,{51:previous,56:0})
+    if reduced:
+        frameblend.alpha(g,end,previous,0)
+    else:
+        g.trigger(end,1049,{51:previous,56:0})
     g.assign(end,name,-1)
 
 

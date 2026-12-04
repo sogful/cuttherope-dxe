@@ -1,4 +1,4 @@
-from . import roundlayers
+from . import frameblend, roundlayers
 from .presentation import frameoffset, quad
 
 
@@ -20,8 +20,9 @@ def build(builder):
     quad(builder,"char_supports",0,("game/target",),roundlayers.support)
     images = {}
     artwork = {}
-    for atlas,frames,_ in sequences.values():
-        for frame in frames:
+    reduced = getattr(builder.demo, "halfrate", False)
+    for name,(atlas,frames,following) in sequences.items():
+        for _,frame in frameblend.sampled(builder,frames,loop=name==following):
             key = atlas,frame
             if key not in images:
                 asset = builder.demo.catalog[f"{atlas}#{frame}"]
@@ -37,18 +38,35 @@ def build(builder):
     g.trigger(clock,1817,{80:g.item(cursor),77:1})
     builder.calc(clock,sample,cursor)
     offset = 0
+    blends = {}
     for name,(atlas,frames,following) in sequences.items():
         start = "animation/pose "+name
         g.assign(start,cursor,offset)
         g.assign(start,active,1)
         first = images[atlas,frames[0]]
         for linked in artwork.values():
-            g.trigger(start,1049,{51:linked,56:int(linked==first)})
-        for i in range(1,len(frames)):
-            if images[atlas,frames[i]]==images[atlas,frames[i-1]]:
+            if reduced:
+                frameblend.alpha(g,start,linked,int(linked==first))
+            else:
+                g.trigger(start,1049,{51:linked,56:int(linked==first)})
+        samples = frameblend.sampled(builder,frames,loop=name==following)
+        for (_,previous),(i,current) in zip(samples,samples[1:]):
+            if images[atlas,current]==images[atlas,previous]:
                 continue
-            for frame,on in ((frames[i-1],0),(frames[i],1)):
+            if reduced:
+                pair = images[atlas,previous],images[atlas,current]
+                if pair not in blends:
+                    event = start+f" frame {i}"
+                    blends[pair] = event
+                    frameblend.blend(g,event,*pair,.05)
+                g.compare(clock,sample,offset+i-1,blends[pair])
+                continue
+            for frame,on in ((previous,0),(current,1)):
                 g.trigger(clock,1811,{80:g.item(sample),77:offset+i,88:0,51:images[atlas,frame],56:on})
+        if reduced and name==following and images[atlas,samples[-1][1]]!=first:
+            wrap = start+" wrap"
+            g.compare(clock,sample,offset+len(frames)-1,wrap)
+            frameblend.blend(g,wrap,images[atlas,samples[-1][1]],first,.05)
         stop = start+" end"
         g.compare(clock,sample,offset+len(frames),stop)
         if following:
