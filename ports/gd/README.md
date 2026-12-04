@@ -1,17 +1,24 @@
 # Geometry Dash
 
-## Cardboard Box
+## Cut the Rope DX
 
-from the repository root, build either level using the reviewed sprite data in `.claude/gd/textures/review/data`.
+from the repository root, build the level using the reviewed sprite data in `.claude/gd/textures/review/data`.
 
 ```powershell
-python -m ports.gd.menus.prototype cardboard-box.gdlvl
-python -m ports.gd.menus.prototype cardboard-dx-font.gdlvl --dx-font
+python -m ports.gd.menus.prototype cut-the-rope-dx.gdlvl
 ```
 
 the main build uses Geometry Dash font 6 (GoodDog Old) for white captions. accented Latin letters use the same font with separate marks. dark captions use editable shapes traced from the same font's ink. the generator reads `gjFont05.fnt`, `gjFont05-uhd.fnt` and `gjFont05-uhd.png` from the isolated game's Resources folder. captions in scripts such as Cyrillic and Japanese use the shipped DX fonts. the comparison uses the outlined DX fonts throughout.
 
-both builds read the 25 Cardboard Box rooms from `content/maps/1_*.xml`. Infinite Inputs supplies the mouse position and button events. the level's triggers move the candy, attach and cut ropes, collect stars, float bubbles and check spikes and Om Nom. drag across a rope to cut it, or select click-to-cut in options. click a floating candy to pop its bubble.
+the box picker reads the first four packs from `content/ctroriginal_packs.json`. Cardboard, Fabric, Foil and Magic each contain 25 rooms. Fabric unlocks at 30 stars, Foil at 80 and Magic at 170. drag the cards or use the side arrows, then select the centered box to open its room grid. after room 25, Next shows the loading screen and returns to that box's grid.
+
+the level reads its rooms from the shipped XML maps. Infinite Inputs supplies mouse position and button events. the level's triggers move the candy, attach and cut ropes, collect stars and operate bubbles, air cushions, movable anchors and paired hats. drag across a rope to cut it, or select click-to-cut in options. generating the expansion artwork also uses `.claude/gd/textures/review/expansion/data`.
+
+the default export uses shared sprite pieces and fewer animation frames. to choose where the per-sprite object count report is saved, use the following command.
+
+```powershell
+python -m ports.gd.menus.experiment cut-the-rope-dx.gdlvl report.json
+```
 
 room ratings, best scores and menu settings use Geometry Dash's platformer save. exit through the GD pause menu. the next time you open the level, choose Load Save to continue. use Reset in the Cut the Rope options to clear room records.
 

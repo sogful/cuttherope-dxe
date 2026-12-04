@@ -11,22 +11,32 @@ from .prototype import defaultdata, demo
 from .spritevariants import optimizer
 
 
-def build(output,report,data=defaultdata,width=1280):
-    game = demo(data)
+def description():
+    project = Path(__file__).resolve().parents[3]/"src/CutTheRopeDX.Desktop/CutTheRopeDX.Desktop.csproj"
+    version = ElementTree.parse(project).findtext(".//VersionPrefix")
+    return f"v{version} (port v2.1)"
+
+
+def build(output,report,data=defaultdata,width=1280,*,name="Cut the Rope DX",font6=True,english=False):
+    game = demo(data,english,font6)
     game.halfrate = True
     game.variantfilter = optimizer(width,report.with_suffix(".cache.json"))
     graph = game.build()
     game.variantfilter.save()
     pending = output.with_suffix(".work.gdlvl")
-    export(pending,"Cut the Rope DX",graph.objects,graph.colors,5,description="meow")
+    export(pending,name,graph.objects,graph.colors,5 if font6 else None,description=description(),song=597704)
     document = ElementTree.fromstring(gzip.decompress(base64.urlsafe_b64decode(pending.read_bytes()))).find("dict")
     entries = {k.text:v.text for k,v in zip(document[::2],document[1::2])}
+    assert entries["k45"]=="597704" and base64.urlsafe_b64decode(entries["k3"]).decode()==description()
     raw = gzip.decompress(base64.urlsafe_b64decode(entries["k4"]))
     assert raw.count(b";")==len(graph.objects)+1
     assert graph.groupcount<=9999
     with pending.open("rb+") as file:
         os.fsync(file.fileno())
     os.replace(pending,output)
+    if font6 and not english and data==defaultdata:
+        from ..textures.review.costs import publish
+        publish(graph)
     rows = game.variantfilter.report
     report.write_text(json.dumps(dict(objects=len(graph.objects),groups=graph.groupcount,width=width,
                                       saved=sum(r["before"]-r["after"] for r in rows),sprites=rows),indent=2))

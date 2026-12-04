@@ -638,8 +638,6 @@ class demo:
                 row[2] += originx
                 row[3] += originy
                 row[20] = scenery[primary]
-        self.g.text(f"inf_inp:2 worldMouseX {self.g.item('cursor/physical x')}",700,1570)
-        self.g.text(f"inf_inp:2 worldMouseY {self.g.item('cursor/physical y')}",700,1545)
         self.g.text(f"inf_inp:1 leftMouse 1 {self.g.group('cursor/mouse press')}",700,1520)
         from .splash import opening
         opening(self)
@@ -673,15 +671,11 @@ if __name__=="__main__":
     parser.set_defaults(font6=True)
     parser.add_argument("--name",help="level name shown in the local level list")
     args = parser.parse_args()
-    if not (args.fixture or args.english_test or args.name or not args.font6):
+    if not args.fixture:
         from .experiment import build
-        build(args.output,defaultdata.parent/"build-report.json",data=args.data)
+        build(args.output,defaultdata.parent/"build-report.json",data=args.data,
+              name=args.name or "Cut the Rope DX",font6=args.font6,english=args.english_test)
         raise SystemExit(0)
     compiled=demo(args.data,args.english_test,args.font6).build()
-    title = "Swipe test" if args.fixture else "Cut the Rope DX"
-    export(args.output,args.name or title,compiled.objects,compiled.colors,
-           font=5 if args.font6 else None,description=None if args.fixture else "meow")
-    if args.font6 and not args.english_test and not args.fixture and args.data == defaultdata:
-        from ..textures.review.costs import publish
-        publish(compiled)
+    export(args.output,args.name or "Swipe test",compiled.objects,compiled.colors,font=5 if args.font6 else None)
     print(f"{len(compiled.objects)} objects, {compiled.groupcount} groups")

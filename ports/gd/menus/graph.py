@@ -25,7 +25,7 @@ def serialize(fields):
     return ",".join(number(part) for pair in fields.items() for part in pair)
 
 
-def export(output, name, objects, colors, font=None, description=None):
+def export(output, name, objects, colors, font=None, description=None, song=None):
     channels = [f"1_{r}_2_{g}_3_{b}_4_-1_5_0_6_{key}_7_{number(alpha)}_8_1"
                 for key,(r,g,b,alpha) in sorted(colors.items())]
     header = {"kA2":0,"kA6":13,"kA22":1,"kS38":"|".join(channels)+"|"}
@@ -42,6 +42,9 @@ def export(output, name, objects, colors, font=None, description=None):
     payload = base64.urlsafe_b64encode(compressed.getbuffer()).decode()
     doc = xml.Element("plist",version="1.0",gjver="2.0")
     dictionary = xml.SubElement(doc,"dict")
+    if song is not None:
+        xml.SubElement(dictionary,"k").text = "k45"
+        xml.SubElement(dictionary,"i").text = str(song)
     songs = sorted({int(obj[392]) for obj in objects if obj[1]==1934 and obj.get(392)})
     if songs:
         xml.SubElement(dictionary,"k").text = "k104"
