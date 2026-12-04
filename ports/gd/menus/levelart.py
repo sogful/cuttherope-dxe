@@ -1,11 +1,10 @@
 from functools import cache
 
 import numpy as np
-from contourpy import contour_generator
+import cv2
+from .buttonart import capsule, hull
+from .materials import geometry
 from PIL import Image
-from shapely import Polygon
-
-from .trace import objects
 
 
 def ink(rgb):
@@ -56,55 +55,42 @@ def stamp(builder,rows,name,x,y,width,height,scale,groups,z):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def arrow(mask):
-    yy,xx = np.indices(mask.shape)
-    distance = np.zeros(mask.shape,dtype=int)
-    interior = mask.copy()
-    while interior.any():
-        distance += interior
-        padded = np.pad(interior,1)
-        interior = np.logical_and.reduce([padded[y:y+mask.shape[0],x:x+mask.shape[1]]
-                                          for y in range(3) for x in range(3)])
-    while distance.max()>=3:
-        y,x = np.unravel_index(distance.argmax(),distance.shape)
-        radius = distance[y,x]-.5
-        yield 497,x+.5,y+.5,2*radius/50,2*radius/50,0
-        distance[(xx-x)**2+(yy-y)**2<=radius**2] = 0
-    paths,offsets = contour_generator(z=np.pad(mask,1),fill_type="OuterOffset").filled(.5,1.1)
-    for vertices,cuts in zip(paths,offsets,strict=True):
-        rings = [vertices[i:j]-.5 for i,j in zip(cuts,cuts[1:])]
-        shape = Polygon(rings[0],rings[1:])
-        if shape.area<3:
+@cache
+def hud(source,matte):
+    with Image.open(source) as image:
+        pixels = np.asarray(image.convert("RGBA"),dtype=float)
+    rgb,alpha = pixels[:,:,:3],pixels[:,:,3]/255
+    white = (rgb.min(2)>206)&(alpha>.8)
+    face = hull(white)
+    outer = hull(alpha>.40)
+    canvas = np.array(matte,dtype=float)
+    coverage = alpha[:,:,None]*.67
+    composite = canvas+(rgb-canvas)*coverage
+    result = []
+    for rank,(cut,opacity) in enumerate(((.08,.065),(.30,.14),(.58,.26))):
+        result.extend(capsule(hull(alpha>cut),(0,0,0),round(255*opacity),rank))
+    for mask,color,rank in ((outer,canvas*.68,4),(face,canvas*.33+255*.67,5)):
+        color = np.rint(color).astype(int)
+        for row in geometry(mask,.44):
+            result.append((*row,0,0,*color,255,5,rank,0))
+    intensity = composite.mean(2)
+    inside = cv2.erode(face.astype("uint8"),np.ones((7,7),"uint8")).astype(bool)
+    whitelevel = (canvas*.33+255*.67).mean()
+    for rank,shade in enumerate((.96,.85,.75,.63,.50,.42,.33),6):
+        mask = inside&(intensity<whitelevel*shade)
+        group = mask&(intensity>=whitelevel*(shade-.10))
+        if not np.any(group):
             continue
-        for line in objects(shape.simplify(.45),1,0j,1,.15):
-            fields = line.rstrip(";").split(",")
-            row = dict(zip(fields[::2],fields[1::2]))
-            x,y,sx,sy,angle = (float(row[k]) for k in ("2","3","128","129","6"))
-            yield 693,x,-y,sx+min(sx*.025,.012),sy+min(sy*.025,.012),angle
+        color = np.rint(np.median(composite[group],axis=0)).astype(int)
+        for row in geometry(mask,.65):
+            result.append((*row,0,0,*color,255,5,rank,0))
+    return result
 
 
-def restart(builder,x,y,scale):
-    from . import roundlayers
-
-    demo = builder.demo
-    source = demo.catalog["hud_ui#0"]
-    with Image.open(demo.data/source["source"]) as image:
-        pixels = np.array(image.convert("RGBA"))
-    with Image.open(demo.data/demo.catalog["backgrounds/bgr_01_p1#image"]["source"]) as background:
-        ax = round(x*background.width/569)
-        ay = round((366-y)*background.height/320)
-        matte = np.array(background.crop((ax-30,ay-30,ax+30,ay+30)).convert("RGB")).mean((0,1))
-    rgb,alpha = pixels[:,:,:3],pixels[:,:,3]
-    white = (rgb.min(2)>220)&(alpha>190)
-    face = ellipse(white)
-    rows = [(*ellipse(alpha>44),"000000",.58),(*face,ink(matte*.4+255*.6),1)]
-    h,w = alpha.shape
-    yy,xx = np.ogrid[:h,:w]
-    interior = ((xx-face[1])/(w*.40))**2+((yy-face[2])/(h*.40))**2<1
-    opacity = alpha.astype(float)[:,:,None]*(.67/255)
-    composited = rgb*opacity+matte*(1-opacity)
-    for mask in (interior&(rgb.max(2)<170),interior&(rgb.max(2)<35)&(alpha>125)):
-        if mask.any():
-            color = ink(np.median(composited[mask],axis=0))
-            rows.extend((*shape,color,1) for shape in arrow(mask))
-    stamp(builder,rows,"restart face",x,y,w,h,scale,(),roundlayers.hud)
+def hudmatte(demo,x,y):
+    source = demo.data/demo.catalog["backgrounds/bgr_01_p1#image"]["source"]
+    with Image.open(source) as background:
+        cx = round(x*background.width/569)
+        cy = round((366-y)*background.height/320)
+        sample = background.crop((cx-44,cy-44,cx+44,cy+44)).convert("RGB")
+        return tuple(map(int,np.rint(np.array(sample).mean((0,1)))))

@@ -174,7 +174,7 @@ def clock(g):
 
 
 def build(builder,slots,segments,readmap):
-    from . import character, levelart, pickups
+    from . import character, fragments, levelart, pickups
 
     g = builder.g
     backdrop(builder)
@@ -183,6 +183,7 @@ def build(builder,slots,segments,readmap):
     stars(builder)
     pickups.build(builder,slots)
     mass = f"game/draw{segments}"
+    fragments.build(builder,mass)
     for frame in range(3):
         quad(builder,"candies/obj_candy_01_new",frame,(mass,"game/candy"),roundlayers.candy+frame,scale=unit*.71)
     quad(builder,"obj_bubble",0,(mass,"game/floating bubble"),roundlayers.attachedbubble)
@@ -195,17 +196,15 @@ def build(builder,slots,segments,readmap):
     hooks(builder,slots["grab"],readmap)
     edge = 569-8*unit
     bottom = 46+8*unit
+    matte = levelart.hudmatte(builder.demo,edge-34,bottom+11)
     for key,index,action in (("pause",12,"hud/pause request"),("restart",0,"game/restart request")):
         art = builder.demo.catalog[f"hud_ui#{index}"]
         w,h = art["width"]*unit,art["height"]*unit
         x,y = edge-w/2,bottom+h/2
-        if index==0:
-            levelart.restart(builder,x,y,unit)
-        else:
-            quad(builder,"hud_ui",index,("animation/hud buttons",),roundlayers.hud,x,y,restore=False)
+        artwork = levelart.hud(builder.demo.data/art["source"],matte)
+        builder.demo.sprite("rainbow",f"hud_ui#{index}",x,y,w,h,z=roundlayers.hud,geometry=artwork)
         builder.demo.button("rainbow",key,x,y,w+2,h+2,action,caption=False)
         edge -= w+8*unit
-    g.trigger("boot/start",1007,{51:g.group("animation/hud buttons"),35:.67,10:0})
     g.compare("hud/pause request","game/active",1,builder.demo.route("rainbow","pause"))
     g.compare("game/restart request","game/active",1,"rainbow/restart")
 
