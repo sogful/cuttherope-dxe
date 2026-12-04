@@ -27,6 +27,8 @@ def optional(frame):
 
 def capacity(frame):
     name, index = frame["name"], frame["index"]
+    if name == "backgrounds/bgr_01_p1":
+        return 1
     if name == "confetti_particles":
         return (23,24,23)[index//9]
     if name == "candies/obj_candy_01_new" and 3 <= index <= 7:

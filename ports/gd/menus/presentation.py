@@ -242,17 +242,37 @@ def build(builder,slots,segments,readmap):
 
 
 def backdrop(builder):
-    upper,extra = "viewport/upper cardboard","viewport/lower cardboard"
+    demo,g = builder.demo,builder.g
+    upper,lower = "viewport/upper cardboard","viewport/bottom cardboard"
+    extra = "viewport/cardboard seam"
     base = "backgrounds/bgr_01_p1#image"
-    builder.sprite(base,284.5,206,569,320,(upper,"viewport/world"),-3)
-    builder.sprite(base,284.5,46,569,320,(extra,"viewport/world"),-3)
     key = "backgrounds/bgr_01_p2#image"
-    seam = builder.demo.catalog[key]
+    tile,seam = demo.catalog[base],demo.catalog[key]
     pack = json.loads((images.parent/"ctroriginal_packs.json").read_bytes())[0]
-    y = 206+320-(pack["boxBackgroundP2Y"]+seam["height"]/2)*unit
+    seamtop = pack["boxBackgroundP2Y"]*unit
+    seambottom = seamtop+seam["height"]*unit
+    tileheight = tile["height"]*unit
+    first = len(g.objects)
+    builder.sprite(base,284.5,206,569,320,("viewport/world",),-3)
+    origin = 206+tileheight/2+demo.park["rainbow"]
+    bridge = g.group("object/rainbow/cardboard seam backing")
+    baseobjects = g.objects[first:]
+    del g.objects[first:]
+    for row in baseobjects:
+        g.objects.append(row)
+        angle = math.radians(row.get(6,0))
+        extent = 20*(abs(row[128]*math.sin(angle))+abs(row[129]*math.cos(angle)))+1
+        depth = origin-row[3]
+        above = depth-extent <= seamtop
+        below = tileheight+depth+extent >= seambottom
+        groups = row[57]
+        row[57] = f"{groups}.{g.group(upper if above else lower)}"
+        if above and below:
+            g.objects.append({**row,3:row[3]-tileheight/2,57:f"{groups}.{g.group(extra)}",108:bridge})
+    y = 206+tileheight-seamtop-seam["height"]*unit/2
     builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,"viewport/world"),-1)
-    g = builder.g
     g.toggle("boot/start",extra,False)
     for node,direction in (("level data/load 15",1),("level data/clear 15",-1)):
-        g.move(node,upper,0,direction*160)
+        g.move(node,upper,0,direction*tileheight/2)
+        g.move(node,lower,0,-direction*tileheight/2)
         g.toggle(node,extra,direction==1)

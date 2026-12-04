@@ -46,8 +46,6 @@ def copies(name, index):
         return peak["manual" if index < 4 else "auto"]
     if name == "obj_spikes":
         return peak[f"spike{index - 7}"]
-    if name == "backgrounds/bgr_01_p1":
-        return 2
     if name == "obj_star_idle" and index < 19:
         return peak["star"]
     if name == "obj_star_idle" and index in (19, 20):
