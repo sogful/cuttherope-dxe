@@ -65,7 +65,7 @@ def buildsave(demo):
         stamp = f"save/write {slot}"
         park = f"save/park {slot}"
         x = 600+30*slot
-        g.object(2063,x,15,{57:g.group(point),99:1,11:1,36:1,448:g.group("save/resume")})
+        g.object(2063,x,15,{57:g.group(point),99:1,11:1,36:1,135:1,460:1,448:g.group("save/resume")})
         g.compare("save/write","save/current",slot,stamp)
         g.assign(stamp,"save/slot",1-slot)
         shelf = g.group(f"save/checkpoint shelf {slot}")
