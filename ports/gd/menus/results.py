@@ -162,13 +162,18 @@ class resultpanel(roundbuilder):
                 glyph = f"{slot} glyph {digit}"
                 demo.label(scene,str(digit),x,y,size,size if proportional else 2*radii[digit],False,
                            (*groups,glyph),color="000000")
-                self.alpha("boot/start",glyph,0)
-                hide,show = f"{slot} hide {digit}",f"{slot} show {digit}"
-                g.compare(update,slot+" previous",digit+1,hide)
-                g.compare(update,slot+" digit",digit+1,show)
-                self.alpha(show,glyph,1)
-                self.alpha(hide,glyph,0)
-                g.assign(show,slot+" radius",radii[digit])
+                g.toggle("boot/start",glyph,False)
+                g.trigger(update,1811,{80:g.item(slot+" previous"),77:digit+1,88:0,51:g.group(glyph),56:0})
+                g.compare(update,slot+" digit",digit+1,glyph)
+            for radius in sorted(set(radii)):
+                width = f"{slot} radius {radius}"
+                if len(set(radii))==1:
+                    g.compare(update,slot+" digit",0,width,1)
+                else:
+                    for digit,r in enumerate(radii,1):
+                        if r==radius:
+                            g.compare(update,slot+" digit",digit,width)
+                g.assign(width,slot+" radius",radius)
             self.calc(update,slot+" offset",slot+" radius",2,slot+" old radius")
             widths = {0,*radii}
             for delta in sorted({a-b for a in widths for b in widths if a!=b}):

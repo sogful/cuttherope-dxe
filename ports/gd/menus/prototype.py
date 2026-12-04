@@ -599,18 +599,19 @@ class demo:
         self.g.compare("input/check cover","box opening",0,"input/ready")
         for scene,targets in self.hitboxes.items():
             self.g.compare("input/ready","scene",states[scene],f"{scene}/hit dispatch")
+            checks = {}
             for n,(label,left,bottom,right,top,action) in enumerate(targets):
-                event=f"{scene}/check {n+1:02}"
-                hit=f"{scene}/{n+1:02} {label}"
+                contact = f"{scene}/{n+1:02} {label}"
+                hit = f"{scene}/hit dispatch"
                 edges=((left+pointeroriginx,"mouse x",1),(right+pointeroriginx,"mouse x",2),
                        (bottom+pointeroriginy,"mouse y",1),(top+pointeroriginy,"mouse y",2))
-                self.g.spawn(f"{scene}/hit dispatch",event)
-                self.g.compare(event,"scene",states[scene],hit)
-                contact = hit
                 for i,(value,item,mode) in enumerate(edges):
-                    link=f"{contact} edge {i+1}"
-                    self.g.compare(hit,item,math.floor(value),link,mode)
-                    hit=link
+                    check = hit,item,math.floor(value),mode
+                    if check not in checks:
+                        link = f"{contact} edge {i+1}"
+                        self.g.compare(hit,item,check[2],link,mode)
+                        checks[check] = link
+                    hit = checks[check]
                 commit = f"{contact} commit"
                 self.g.spawn(hit,commit,.01)
                 ready = f"{contact} ready"
