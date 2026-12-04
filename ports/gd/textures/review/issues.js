@@ -4,7 +4,7 @@ function verdicttags(item) {
   return item.tags.filter(tag => !Object.values(verdicts).includes(tag))
 }
 
-export function reviews(initial, changed) {
+export function reviews(initial, changed, endpoint="api/issues") {
   const records = new Map(Object.entries(initial))
   const pending = new Map()
   const running = new Set()
@@ -51,7 +51,7 @@ export function reviews(initial, changed) {
     errors.delete(id)
     const item = pending.get(id)
     try {
-      const response = await fetch("api/issues", {method:"PUT",headers:{"Content-Type":"application/json"},
+      const response = await fetch(endpoint, {method:"PUT",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({...item,id,revision:records.get(id)?.revision || 0})})
       if (response.status === 409) {
         const current = await response.json()

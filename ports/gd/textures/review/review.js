@@ -4,7 +4,7 @@ import {variationpanel} from "./variations.js"
 import {bindview} from "./view.js"
 
 const $ = name => document.querySelector("." + name)
-const tags = ["Low detail","Corrupted","Redundant frame","Shadow","Other"]
+const tags = ["Low detail","Corrupted","Redundant frame","Object count","Shadow","Other"]
 const names = {char_animations:"Om Nom",char_animations2:"Om Nom 2",char_animations3:"Om Nom 3",
   menu_extra_buttons:"Menu icons and flags",obj_star_idle:"Star",obj_bubble:"Bubble"}
 const countries = ["Russia","Germany","France","United States","Japan","China","South Korea","Spain","Brazil","Italy","Netherlands","United Nations"]
@@ -12,6 +12,10 @@ const country = f => f.name === "menu_extra_buttons" ? countries[f.index-4] || "
 const format = n => n.toLocaleString()
 const title = name => names[name] || name.split("/").pop().replaceAll("_"," ").replace(/^./,c => c.toUpperCase())
 const pressed = (button,value) => button.setAttribute("aria-pressed",String(value))
+const view = location.pathname === "/expansion/" ? "expansion" :
+  location.pathname === "/splash/" ? "splash" : new URLSearchParams(location.search).get("view") === "costs" ? "costs" : "cardboard"
+const collection = view === "expansion" || view === "costs"
+let costs
 const cache = new Map()
 let frames = [], visible = [], selected, feedback, renderer, catalog, mode = false, scope = "untagged"
 let enginepromise, variations, syncnotice, camera, exporting
@@ -49,10 +53,10 @@ function halt() {
   clearTimeout(timer)
   window.setgoldtext($("play").querySelector("gold"),"Play")
 }
-const filters = {untagged:"untagged",flagged:"flagged",onlyperfect:"perfect",onlyrecheck:"recheck"}
+const filters = {allframes:"all",untagged:"untagged",flagged:"flagged",onlyperfect:"perfect",onlyrecheck:"recheck"}
 const counts = {untagged:"untaggedcount",flagged:"flagcount",perfect:"perfectcount",recheck:"recheckcount"}
 function matches(id) {
-  return (feedback.verdict(id) || "untagged") === scope
+  return scope === "all" || (feedback.verdict(id) || "untagged") === scope
 }
 function countreviews() {
   const totals = {untagged:0,flagged:0,perfect:0,recheck:0}
@@ -65,7 +69,7 @@ function countreviews() {
 function library(keep) {
   const term = $("search").querySelector("input").value.trim().toLowerCase()
   visible = frames.filter(f => f === keep || (matches(f.id) &&
-    (f.id + " " + title(f.name) + " " + country(f) + " " + (f.index ?? "")).toLowerCase().includes(term)))
+    [f.id,title(f.name),country(f),f.index,f.feature,f.boxes].join(" ").toLowerCase().includes(term)))
   const sheets = new Map()
   for (const f of visible) {
     if (!sheets.has(f.name)) sheets.set(f.name,[])
@@ -74,7 +78,10 @@ function library(keep) {
   const nav = $("sheets")
   const {scrollLeft,scrollTop} = nav
   nav.replaceChildren()
-  for (const [name,items] of sheets) {
+  const sheetcost = items => items.reduce((sum,f) => sum + costs?.frames?.[f.id]?.total,0)
+  const entries = [...sheets]
+  if (view === "costs") entries.sort((a,b) => sheetcost(b[1])-sheetcost(a[1]))
+  for (const [name,items] of entries) {
     const row = button("","sheet",() => select(items[0]))
     row.setAttribute("aria-current",String(selected?.name === name))
     row.title = name
@@ -83,7 +90,7 @@ function library(keep) {
     const label = document.createElement("span")
     label.className = "sheetname"; label.textContent = title(name)
     const count = document.createElement("span")
-    count.className = "sheetcount"; count.textContent = items.length
+    count.className = "sheetcount"; count.textContent = view === "costs" ? format(sheetcost(items)) : items.length
     row.append(thumb,label,count); nav.append(row)
   }
   nav.scrollLeft = scrollLeft
@@ -91,6 +98,27 @@ function library(keep) {
   $("collectioncount").textContent = format(visible.length) + " frames"
   countreviews()
   for (const [cls,value] of Object.entries(filters)) pressed($(cls),scope === value)
+}
+async function costnotes(labels) {
+  const endpoint = "api/cost-notes"
+  const source = await json(endpoint)
+  const picker = $("costcategory"), note = $("costnote")
+  picker.replaceChildren(...labels.map(label => new Option(label,label)))
+  const notes = reviews(source.issues,paint,endpoint)
+  function paint() {
+    const id = picker.value
+    if (document.activeElement !== note) note.value = notes.get(id).note
+    const status = notes.status(id)
+    $("costsavestate").textContent = status
+    $("costremote").hidden = !status.startsWith("Changed in another")
+    $("costretry").hidden = !/^(Save failed|Changed in another)/.test(status)
+    $("costretry").textContent = $("costremote").hidden ? "retry save" : "keep my note"
+  }
+  picker.onchange = paint
+  note.oninput = () => notes.update(picker.value,{note:note.value},350)
+  $("costretry").onclick = () => notes.resolve(picker.value,true)
+  $("costremote").onclick = () => notes.resolve(picker.value,false)
+  paint()
 }
 function filter() {
   halt(); library()
@@ -120,8 +148,15 @@ function showcounts(frame,changes,objects) {
   const details = changes ?
     format(frame.changedpixels) + " changed source pixels · " + format(frame.removedpixels) + " removed · " +
     format(frame.redundantpixels) + " unchanged pixels in newly enabled layers" :
-    frame.copies > 1 ? frame.copies + " copies · " + format(objects * frame.copies) + " objects total" : ""
-  $("framedetails").textContent = [details,frame.reusedfrom != null ? "Uses frame " + frame.reusedfrom : ""].filter(Boolean).join(" · ")
+    !costs && frame.copies > 1 && objects != null ? frame.copies + " copies · " + format(objects * frame.copies) + " objects total" : ""
+  const cost = costs?.frames?.[frame.id]
+  const placed = cost && format(cost.total) + " objects in the last build · " + format(cost.copies) +
+    " placements (" + Object.entries(cost.scenes).map(([scene,n]) => scene + " " + format(n)).join(", ") + ")"
+  const custom = cost && (/^(menu_buttons|menu_options_packed)#/.test(frame.id) ||
+    ["menu_pack_selection#0","menu_pause#0","hud_ui#0","hud_ui#12","backgrounds/bgr_01_p1#image"].includes(frame.id))
+  const caveat = custom ? "the build fits this artwork separately from the gallery" : ""
+  const expansion = frame.boxes && "box " + frame.boxes + " · " + frame.feature
+  $("framedetails").textContent = [expansion,placed,caveat,details,frame.reusedfrom != null ? "Uses frame " + frame.reusedfrom : ""].filter(Boolean).join(" · ")
 }
 function paint() {
   if (!lastdraw || !renderer) return
@@ -270,7 +305,7 @@ function bind() {
     const issues = frames.filter(frame => feedback.active(frame.id)).map(frame => feedback.entry(frame.id))
     const url = URL.createObjectURL(new Blob([JSON.stringify({level:catalog.level,revision:catalog.revision,issues},null,2)],{type:"application/json"}))
     const link = document.createElement("a")
-    link.href = url; link.download = "cardboard-issues.json"; link.click()
+    link.href = url; link.download = view === "expansion" ? "expansion-issues.json" : "cardboard-issues.json"; link.click()
     setTimeout(() => URL.revokeObjectURL(url),1000)
   }
   document.addEventListener("keydown",e => {
@@ -281,12 +316,19 @@ function bind() {
   for (const stage of document.querySelectorAll(".stage")) resize.observe(stage)
 }
 async function start() {
-  if (location.pathname === "/splash/") {
-    const link = document.querySelector(".collectionlink")
-    link.href = "/"
-    link.textContent = "Cardboard Box"
+  for (const link of document.querySelectorAll(".collectiontabs a")) {
+    if (new URL(link.href).pathname + new URL(link.href).search === location.pathname + location.search) {
+      link.setAttribute("aria-current","page")
+      document.title = "Texture review · " + link.textContent
+    }
   }
-  const [data,records] = await Promise.all([json("data/index.json"),json("api/issues")])
+  $("allframes").hidden = !collection
+  $("costlimit").hidden = view !== "costs"
+  if (collection) scope = "all"
+  const [data,records,report] = await Promise.all([json("data/index.json"),json("api/issues"),
+    view === "costs" ? json("api/costs") : null])
+  costs = report
+  if (view === "costs" && !costs.frames) throw new Error("Build the Cardboard level to view its object counts.")
   catalog = data
   syncnotice = history.state?.gallery === catalog.revision ? history.state.frame : null
   enginepromise = createrenderer("/atlas/")
@@ -317,8 +359,20 @@ async function start() {
     }
   })
   frames = catalog.frames
-  const first = frames.find(f => f.name === "char_animations") || frames[0]
-  frames = [...frames].sort((a,b) => Number(b.name === first.name)-Number(a.name === first.name))
+  if (view === "costs") {
+    const published = Object.entries(costs.frames)
+    const ids = new Set(frames.map(frame => frame.id))
+    const available = published.filter(([id]) => ids.has(id)).reduce((sum,[,value]) => sum + value.total,0)
+    await costnotes(Object.keys(costs.other))
+    $("costsummary").hidden = false
+    $("costtotals").textContent = [format(costs.total) + " total",format(available) + " reviewable sprite objects",
+      ...Object.entries(costs.other).map(([label,n]) => format(n) + " " + label),
+      ...(published.some(([id]) => !ids.has(id)) ? [format(costs.total-available-Object.values(costs.other).reduce((a,b) => a+b,0)) + " other sprite objects"] : [])].join("\n")
+    frames = frames.filter(f => costs.frames[f.id]).sort((a,b) => costs.frames[b.id].total-costs.frames[a.id].total)
+  } else if (!collection) {
+    const first = frames.find(f => f.name === "char_animations") || frames[0]
+    frames = [...frames].sort((a,b) => Number(b.name === first.name)-Number(a.name === first.name))
+  }
   feedback = reviews(records.issues,() => {
     paintfeedback()
     countreviews()
@@ -329,7 +383,7 @@ async function start() {
     }
   })
   const linked = frames.find(f => encodeURIComponent(f.id) === location.hash.slice(1))
-  if (linked) scope = feedback.verdict(linked.id) || "untagged"
+  if (linked && !collection) scope = feedback.verdict(linked.id) || "untagged"
   bind(); library()
   select(linked || visible[0])
 }

@@ -90,6 +90,9 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
   generate.onclick = async () => {
     const selected = frame
     const requested = Number(count.value)
+    const input = $("objectlimit")
+    if (!$("costlimit").hidden && !input.reportValidity()) return
+    const maximum = !$("costlimit").hidden && input.value ? Number(input.value) : undefined
     const current = new AbortController()
     request = current
     panel.hidden = false
@@ -99,7 +102,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
     status.textContent = "Generating " + requested + " variations..."
     try {
       const [result,base,image,view] = await Promise.all([
-        post("api/variations",{id:selected.id,revision,count:requested},current.signal),
+        post("api/variations",{id:selected.id,revision,count:requested,maximum},current.signal),
         station(selected),source(selected),engine()
       ])
       if (request !== current) return
@@ -112,7 +115,7 @@ export function variationpanel({engine,station,source,preview,stop,canapply,acce
         if (exhausted) return []
         current.signal.throwIfAborted()
         status.textContent = "Finding more distinct variations..."
-        const extra = await post("api/variations",{id:selected.id,revision,batch:result.batch,
+        const extra = await post("api/variations",{id:selected.id,revision,batch:result.batch,maximum,
           count:Math.min(requested,Math.ceil(missing*1.5))},current.signal)
         exhausted = extra.exhausted
         return entries(extra.variants)

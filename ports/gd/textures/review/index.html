@@ -17,7 +17,12 @@
 <body class="gdtheme">
 <header class="mast">
   <div class="brand"><oxygene class="gdlogo">Texture review</oxygene></div>
-  <a class="matchlink collectionlink" href="/splash/">ZeptoLab intro</a>
+  <nav class="collectiontabs">
+    <a class="matchlink" href="/">cardboard box</a>
+    <a class="matchlink" href="/expansion/">boxes 2 to 4</a>
+    <a class="matchlink" href="/?view=costs">object counts</a>
+    <a class="matchlink" href="/splash/">ZeptoLab intro</a>
+  </nav>
   <a class="matchlink" href="/matcher.html">Sprite matcher</a>
   <a class="matchlink" href="/audio/">audio2sfx</a>
   <button class="export gdbutton"><gold class="gdgold">Export review</gold></button>
@@ -26,7 +31,15 @@
   <aside class="library gdpane">
     <div class="railhead"><h2><pusab>Library</pusab></h2><span class="collectioncount"></span></div>
     <label class="search"><span>Search textures</span><input class="gdinput" type="search" placeholder="Search textures" autocomplete="off"></label>
+    <details class="costsummary" hidden><summary>level object breakdown</summary>
+      <div class="costtotals"></div>
+      <label>category <select class="costcategory gdinput"></select></label>
+      <label>optimization note <textarea class="costnote gdinput" rows="2" maxlength="4000"></textarea></label>
+      <span class="costsavestate" role="status"></span>
+      <button class="costretry" hidden>retry save</button><button class="costremote" hidden>load saved note</button>
+    </details>
     <div class="filters">
+      <button class="allframes" aria-pressed="false" hidden>All</button>
       <button class="untagged" aria-pressed="true">Untagged <span class="untaggedcount"></span></button>
       <button class="flagged" aria-pressed="false">Flagged <span class="flagcount"></span></button>
       <button class="onlyperfect" aria-pressed="false">Perfect <span class="perfectcount"></span></button>
@@ -41,6 +54,7 @@
     <div class="toolstrip"><div class="modes"><button class="full" aria-pressed="true">Full frame</button><button class="delta" aria-pressed="false">Changed parts</button></div>
       <div class="displaytools">
         <div class="variantcontrols">
+          <label class="costlimit" hidden>max objects <input class="objectlimit gdinput" type="number" min="1" step="1" placeholder="auto"></label>
           <div class="reviewpicker"><span class="optionlabel">batch size</span>
             <select class="variantcount gdinput"><option>12</option><option selected>24</option><option>36</option><option>48</option></select>
           </div>

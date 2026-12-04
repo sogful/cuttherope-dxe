@@ -140,7 +140,7 @@ class traceplan:
         return output
 
 
-def candidates(root, frame, group, count, limit, rng, exclude=()):
+def candidates(root, frame, group, count, limit, rng, exclude=(), ceiling=None):
     plans = sourceplans(root, frame["source"], group)
     seen = set(exclude)
     found = 0
@@ -148,7 +148,7 @@ def candidates(root, frame, group, count, limit, rng, exclude=()):
     single = len(plans) == 1 and plans[0].module is tracing
     attempts = 1 if single else perplan*5
     streams = [iter(plan.module.presets(attempts, random.Random(rng.getrandbits(64)), plan.source)) for plan in plans]
-    reserve = limit*2
+    reserve = min(limit*2,ceiling) if ceiling is not None else limit*2
     with ThreadPoolExecutor(max_workers=len(plans)) as pool:
         tried = 0
         while found < count and tried < attempts:
@@ -310,17 +310,25 @@ class variations:
         original = len(station[str(group)])
         fixed = frame["objects"] - original
         limit = max(256, 2*original, round(2*math.sqrt(frame["visiblepixels"])))
+        maximum = request.get("maximum")
+        if maximum is not None and (type(maximum) is not int or maximum <= fixed):
+            raise ValueError(f"Choose a limit above the {fixed} objects shared with other frames")
+        ceiling = maximum-fixed if maximum is not None else None
+        if ceiling is not None:
+            limit = min(limit,ceiling)
         results = []
         snapshots = prior[2].copy() if prior else {}
         if not prior:
             from finishes import proposals
             for label,parts in proposals(frame["id"],station[str(group)]):
+                if ceiling is not None and len(parts)>ceiling:
+                    continue
                 choice = str(len(snapshots)+1)
                 layers = {str(group):parts}
                 snapshots[choice] = zlib.compress(encoded(layers),1)
                 results.append({"id":choice,"label":label,"objects":fixed+len(parts),"layers":layers,"prepared":True})
         for _, label, layers, snapshot in candidates(self.root, frame, group, count-len(results), limit, random.Random(seed),
-                                                      snapshots.values()):
+                                                      snapshots.values(),ceiling):
             choice = str(len(snapshots)+1)
             objects = fixed + len(layers[str(group)])
             results.append({"id": choice, "label": label, "objects": objects, "layers": layers})

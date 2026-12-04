@@ -20,6 +20,16 @@ h2 {font-size:23px; line-height:1.15}
   gap:clamp(8px,1.5vw,22px); padding:9px 4px;
 }
 .brand {font-size:clamp(27px,3.5vw,48px); line-height:1}
+.mast,.collectiontabs {flex-wrap:wrap}
+.collectiontabs {display:flex; gap:5px 14px}
+.collectiontabs [aria-current=page] {color:#ffff96; text-decoration-thickness:2px}
+.costsummary {margin-bottom:8px; font-size:14px}
+.costsummary summary {cursor:pointer; color:#ffe1b6}
+.costtotals {padding-top:4px; white-space:pre-line}
+.costsummary label {display:block; margin-top:5px}
+.costsummary .gdinput {display:block; width:100%}
+.costlimit {display:flex; align-items:center; gap:4px}
+.objectlimit {width:68px; padding:3px 4px}
 .export {margin-left:auto}
 .matchlink {color:#fff4d7; text-underline-offset:3px}
 .gdtheme .gdbutton {
