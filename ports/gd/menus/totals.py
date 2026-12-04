@@ -66,7 +66,8 @@ def pausescore(builder,right,y):
     demo,g = builder.demo,builder.g
     refresh = "pause/refresh number"
     prefix = "art/pause best caption"
-    cell = 7
+    widths = [max(1,round(nativeadvance(str(n))*11.5/28)) for n in range(10)]
+    columns = tuple(f"art/pause left of {i}" for i in range(4))
     for code in demo.locales:
         text = demo.translations[code]["bestscore"].rstrip(":")+":"
         if demo.font6 and covered(text):
@@ -74,7 +75,7 @@ def pausescore(builder,right,y):
             width = min(80,(end-left)*10/emheight)
         else:
             width = meshmetrics(text,10,80,code,False)[0]
-        demo.label("pause",text,right-cell-2-width/2,y,10,80,extra=(prefix,),
+        demo.label("pause",text,right-2-width/2,y,10,80,extra=(prefix,*columns),
                    codes=(code,),literal=True,color="000000")
     for index in range(1,26):
         read = f"pause/read score {index}"
@@ -90,18 +91,22 @@ def pausescore(builder,right,y):
         builder.calc(draw,"pause digit","pause remaining",2,"pause tens")
         for n in range(10):
             g.toggle(draw,f"art/pause digit {place}.{n}",False)
+        last = f"pause/old width {place}"
+        for width in sorted(set(widths)):
+            undo = f"pause/unshift {place} by {width}"
+            g.compare(draw,last,width,undo)
+            g.move(undo,columns[place],width,0)
+        g.assign(draw,last,0)
         if place:
-            left = f"pause/extend caption {place}"
-            undo = f"pause/restore caption {place}"
-            g.compare(draw,left,1,undo)
-            g.move(undo,prefix,cell,0)
-            g.assign(undo,left,0)
             g.compare(draw,"pause remaining",0,digits,1)
-            g.compare(digits,"pause remaining",0,left,1)
-            g.move(left,prefix,-cell,0)
-            g.assign(left,left,1)
-        for n in range(10):
+        for n,width in enumerate(widths):
             group = f"art/pause digit {place}.{n}"
-            demo.label("pause",str(n),right-(place+.5)*cell,y,11.5,cell,False,(group,),color="000000")
+            demo.label("pause",str(n),right-width/2,y,11.5,12,False,(group,*columns[:place]),color="000000")
             g.toggle("boot/start",group,False)
-            g.compare(digits if place else draw,"pause digit",n,group)
+            visible = digits if place else draw
+            g.compare(visible,"pause digit",n,group)
+            shift = f"pause/shift {place} by {width}"
+            g.compare(visible,"pause digit",n,shift)
+            if shift not in g.pending:
+                g.move(shift,columns[place],-width,0)
+                g.assign(shift,last,width)
