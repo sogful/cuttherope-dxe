@@ -7,7 +7,7 @@ actions = {
     "game/fed commit":"monster_chewing",
     "game/open mouth now":"monster_open",
     "game/close mouth now":"monster_close",
-    "game/lost commit":"monster_sad",
+    "animation/pose sad":"monster_sad",
     "game/popped commit":"candy_break",
     "rainbow/open results":"win",
 }

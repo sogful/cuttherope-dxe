@@ -12,6 +12,9 @@ def draw(builder,slot,palette):
     view = demo.viewgroup("rainbow")
     pieces = g.group(f"rope/pieces {slot}")
     invisible = g.tint("000000",0)
+    follow = f"cut/follow pieces {slot}"
+    g.spawn(f"cut/mark {slot}",follow)
+    g.trigger("game/prepare",1616,{51:g.group(follow)})
     for side in ("head","tail"):
         root = g.group(f"rope/{side} root {slot}")
         channels = (("weight","vector",256),("bend","curve",64))
@@ -34,7 +37,7 @@ def draw(builder,slot,palette):
                 64:1,67:1,96:1,121:1,128:1.76/50,129:1.76/50,134:1,
             })
         for group,reference,weight in sorted(weights):
-            g.trigger("rope/follow tail",1347,{51:group,71:reference,72:weight,73:weight,10:600})
+            g.trigger(follow,1347,{51:group,71:reference,72:weight,73:weight,10:600})
         if side=="tail":
             g.trigger("rope/follow tail",1347,{51:root,71:g.group("rope/tail reference"),72:1,73:1,10:600})
 
@@ -186,6 +189,7 @@ def release(builder,slot,hit):
     grab = f"grab{slot}"
     fed = f"cut/release candy {slot}"
     g.compare("game/fed commit",grab+"state",1,fed)
+    g.compare("game/popped commit",grab+"state",1,fed)
     g.assign(fed,grab+"state",0)
     g.assign(fed,f"cut at {slot}",256)
     g.spawn(fed,begin)
@@ -204,6 +208,7 @@ def release(builder,slot,hit):
     g.toggle(ready,tail,True)
     if slot==0:
         g.assign("game/fed commit","cut candy gone",1)
+        g.assign("game/popped commit","cut candy gone",1)
         g.assign("game/prepare","cut candy gone",0)
     hidehead,hidetail = f"cut/short head {slot}",f"cut/short tail {slot}"
     g.toggle(hidehead,head,False)
@@ -244,12 +249,20 @@ def release(builder,slot,hit):
     g.compare(ready,pending,0,init)
     g.compare(ready,pending,0,draw)
     g.toggle(ready,intact,False)
+    placed = f"cut/placed {slot}"
+    reveal = f"cut/reveal {slot}"
+    g.trigger(ready,1007,{51:g.group(pieces),35:0,10:0})
     g.toggle(ready,pieces,True)
-    g.trigger(ready,1007,{51:g.group(pieces),35:1,10:0})
-    g.trigger(ready,1007,{51:g.group(pieces),35:0,10:fade})
+    g.spawn(ready,placed,.025)
+    g.compare(placed,life,0,reveal,1)
+    g.trigger(reveal,1007,{51:g.group(pieces),35:1,10:0})
+    g.trigger(reveal,1007,{51:g.group(pieces),35:0,10:fade-.025})
     g.assign(ready,life,round(fade*30))
     g.compare("game/while playing",life,0,advance,1)
     g.trigger(advance,1817,{80:g.item(life),77:-1})
     for side in ("head","tail"):
         endpoint(builder,slot,side,advance,init,draw)
     g.compare(advance,pending,0,draw)
+    stop = f"cut/finish pieces {slot}"
+    g.compare(advance,life,0,stop)
+    g.trigger(stop,1616,{51:g.group(f"cut/follow pieces {slot}")})

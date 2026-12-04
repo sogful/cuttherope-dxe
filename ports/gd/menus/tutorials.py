@@ -70,12 +70,13 @@ def placeletters(demo,line,x,y,size,width,marks,slots,letters,load,unload):
 
 def buildtutorials(builder):
     from .fontatlas import covered
+    from .gameplay import mapdoc
 
     demo,g = builder.demo,builder.g
     locales = {code:json.loads((root/f"content/locales/{code}.json").read_bytes()).get("TUTORIAL_TEXTS",{})
                for code in demo.locales}
-    for index in range(1,26):
-        doc = xml.parse(root/f"content/maps/1_{index}.xml")
+    for index in range(1,101):
+        doc = mapdoc(index)
         bylocale = collections.defaultdict(list)
         for node in doc.findall("./layer/*"):
             if node.tag.startswith("tutorial"):
@@ -152,6 +153,7 @@ def buildtutorials(builder):
         clock = group+" clock"
         g.assign(init,"tutorial/time",0)
         g.compare("game/contacts","game/layout",index,clock)
+        g.compare("game/outcome motion","game/layout",index,clock)
         g.trigger(clock,1817,{80:g.item("tutorial/time"),77:1})
         initial = g.group(group+" initial")
         g.trigger(init,1007,{51:initial,35:0,10:0})
@@ -162,10 +164,10 @@ def buildtutorials(builder):
         g.trigger(fadeout,1007,{51:initial,35:0,10:.5})
 
     tip = "tutorial/bubble tip"
-    for node in ("level data/load 5","game/pop bubble"):
-        g.assign(node,"tutorial/bubble shown",0)
-        g.trigger(node,1007,{51:g.group(tip),35:0,10:0})
-        g.toggle(node,tip,False)
+    g.assign("level data/load 5","tutorial/bubble shown",0)
+    g.trigger("level data/load 5",1007,{51:g.group(tip),35:0,10:0})
+    g.toggle("level data/load 5",tip,False)
+    g.trigger("game/pop bubble",1007,{51:g.group(tip),35:0,10:.5})
     g.compare("tutorial/level 5 clock","game/float",1,"tutorial/check area")
     area = (133,0,186,133)
     mapwidth,mapheight = 320,480

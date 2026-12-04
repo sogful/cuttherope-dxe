@@ -95,7 +95,9 @@ def build(builder):
     choose("animation/vary idle",("animation/pose idle one","animation/pose idle two"))
     for event,name in (("game/initialize",idle),("game/open mouth now","open"),
                        ("game/close mouth now","close"),("game/fed commit","bite"),
-                       ("game/lost commit","sad"),("game/popped commit","sad")):
+                       ("game/lost commit","sad")):
         g.spawn(event,"animation/pose "+name)
+    g.spawn("game/popped commit","animation/hazard reaction",.3)
+    g.compare("animation/hazard reaction","game/failed",1,"animation/pose sad")
     g.assign("game/fed commit","animation/winning",1)
     g.assign("game/initialize","animation/winning",0)
