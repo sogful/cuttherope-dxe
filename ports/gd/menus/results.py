@@ -279,15 +279,24 @@ class resultpanel(roundbuilder):
         self.add("results/flight","results/flip",2)
         g.compare("results/flight","results/flip",26,"results/flip loop",1)
         self.add("results/flip loop","results/flip",-27)
-        for flip in range(3):
+        reduced = getattr(self.demo,"halfrate",False)
+        phases = (0,2) if reduced else range(3)
+        for i,flip in enumerate(phases):
             faces = f"results/confetti face {flip}"
-            g.toggle("boot/start",faces,flip==0)
-            g.toggle("results/burst",faces,flip==0)
+            select = f"results/confetti turn {flip}"
             for sub in range(2):
-                select = f"results/confetti turn {flip}"
                 g.compare("results/flight","results/flip",flip*9+sub,select)
-            g.toggle(select,f"results/confetti face {(flip-1)%3}",False)
-            g.toggle(select,faces,True)
+            previous = f"results/confetti face {phases[i-1]}"
+            if reduced:
+                self.alpha("boot/start",faces,int(flip==0))
+                self.alpha("results/burst",faces,int(flip==0))
+                self.alpha(select,previous,0,.1)
+                self.alpha(select,faces,1,.1)
+            else:
+                g.toggle("boot/start",faces,flip==0)
+                g.toggle("results/burst",faces,flip==0)
+                g.toggle(select,previous,False)
+                g.toggle(select,faces,True)
 
         self.calc("results/flight","results/flight interval","results/frame",factor=16,rounding=2,divide=True)
         intervals = set()
@@ -331,12 +340,18 @@ class resultpanel(roundbuilder):
             angle = rng.randrange(360)
             rotation = complex(math.cos(math.radians(angle)),-math.sin(math.radians(angle)))
             linked = g.group(f"object/results/confetti {i}")
-            for flip in range(3):
+            for flip in phases:
                 frame = variant+(flip*3+first)%9
                 asset = self.demo.catalog[f"confetti_particles#{frame}"]
                 center = complex(asset["width"],-asset["height"])/2
                 groups = ".".join(map(str,(self.demo.viewgroup(scene),g.group(name),g.group(f"results/confetti face {flip}"))))
-                for kind,position,turn,width,height,color,opacity,depth in ribbonmesh(self.demo.data/asset["source"]):
+                mesh = ribbonmesh(self.demo.data/asset["source"])
+                if getattr(self.demo,"variantfilter",None):
+                    paints = [(kind,p.real,-p.imag,w,h,a,0,0,*bytes.fromhex(color),alpha*255,5,depth,index)
+                              for index,(kind,p,a,w,h,color,alpha,depth) in enumerate(mesh)]
+                    kept, = self.demo.variantfilter(asset["id"],[paints],rate,angle)
+                    mesh = [mesh[r[14]] for r in kept]
+                for kind,position,turn,width,height,color,opacity,depth in mesh:
                     point = (position-center)*rate*rotation
                     tint = g.tint(color,opacity)
                     g.object(kind,x+point.real,y+point.imag+self.demo.park[scene],{

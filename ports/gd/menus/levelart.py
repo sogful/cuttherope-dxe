@@ -44,7 +44,12 @@ def stamp(builder,rows,name,x,y,width,height,scale,groups,z):
     g,demo = builder.g,builder.demo
     link = g.group(f"object/rainbow/{name}/{len(g.objects)}")
     membership = ".".join(map(str,(demo.viewgroup("rainbow"),*(g.group(k) for k in groups))))
-    for rank,(kind,cx,cy,sx,sy,angle,color,opacity) in enumerate(rows):
+    visible = enumerate(rows)
+    if getattr(demo,"variantfilter",None):
+        paints = [(*row[:6],0,0,*bytes.fromhex(row[6]),row[7]*255,5,i,0) for i,row in enumerate(rows)]
+        kept, = demo.variantfilter(name,[paints],scale)
+        visible = ((row[13],rows[row[13]]) for row in kept)
+    for rank,(kind,cx,cy,sx,sy,angle,color,opacity) in visible:
         channel = g.tint(color,round(opacity,5))
         g.object(kind,x+(cx-width/2)*scale,y+(height/2-cy)*scale+demo.park["rainbow"],{
             6:angle,21:channel,22:channel,24:z,25:rank,57:membership,64:1,67:1,

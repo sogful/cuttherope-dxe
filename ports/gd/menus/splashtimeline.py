@@ -95,7 +95,7 @@ def animation(root):
     return parts,end/42
 
 
-def movingparts(g,root,cx,top,height,shelve):
+def movingparts(g,root,cx,top,height,shelve,variantfilter=None):
     from .splash import hsv
     parts,end = animation(root)
     stage = height/960
@@ -120,6 +120,11 @@ def movingparts(g,root,cx,top,height,shelve):
         first,(x,y,sx,sy,alpha) = nodes[0]
         ox,oy = cx+(x-320)*stage,top-y*stage
         start = len(g.objects)
+        if variantfilter:
+            largest = max(max(pose[2:4]) for _,pose in nodes)
+            paints = [(*row,i) for i,row in enumerate(rows)]
+            kept, = variantfilter("intro part/"+name,[paints],largest*stage/1.56)
+            rows = [rows[row[14]] for row in kept]
         for kind,mx,my,sw,sh,angle,fx,fy,r,green,b,a,_,rank in rows:
             dx = (mx/1.56-px)*(-1 if flipped else 1)
             flags = {k:v for k,v in ((4,int(bool(fx)^flipped)),(5,fy),(6,-angle if flipped else angle)) if v}

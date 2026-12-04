@@ -69,7 +69,7 @@ def reviewed(data,index,selection=None):
     return result
 
 
-def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False):
+def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False,variantfilter=None):
     from .prototype import root
     from .splashtimeline import movingparts
 
@@ -91,7 +91,7 @@ def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False):
         row[3] += dy
         row[57] = f"{row[57]}.{bank}"
 
-    end = movingparts(g,root,cx,top,height,shelve)
+    end = movingparts(g,root,cx,top,height,shelve,variantfilter)
     ink = g.group("art/intro ink")
     factor = height/540
     frames = reviewed(data,index,selection)
@@ -107,6 +107,8 @@ def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False):
             i += 1
         frames = reduced
     for i,(start,stop,(left,upper),rows) in enumerate(frames):
+        if variantfilter:
+            rows, = variantfilter(f"intro review {i+1}",[rows],factor)
         event = f"intro/review {i+1}"
         group = f"art/intro review {i+1}"
         part = g.group(group)
@@ -168,7 +170,8 @@ def opening(demo,gallery=None,selection=None):
     alpha("intro/fade from black",black,0,.35)
     g.assign("boot/start","scene",0)
     g.assign("boot/start","intro playing",1)
-    end,shelve = sequence(g,data,index,cx,top,camera_width,camera_height,selection,getattr(demo,"halfrate",False))
+    end,shelve = sequence(g,data,index,cx,top,camera_width,camera_height,selection,
+                          getattr(demo,"halfrate",False),getattr(demo,"variantfilter",None))
     start = len(g.objects)
     disclaimer(g,cx,top-camera_height,camera_height,g.group("art/intro ink"))
     for row in g.objects[start:]:
