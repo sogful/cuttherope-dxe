@@ -15,7 +15,9 @@ here = Path(__file__).resolve().parent
 repo = here.parents[3]
 sys.path[:0] = [str(repo),str(here.parent)]
 from ports.gd.menus.materialfit import shape
+from ports.gd.menus.cardboard import fitrows
 from variants import atomic, encoded, finishlevel, layerchanges, parselevel
+from cloth import decorate
 
 
 def budgets(review):
@@ -31,7 +33,7 @@ def render(rows,image,width):
     size = tuple(max(1,round(axis*scale)) for axis in image.size)
     source = np.asarray(image.convert("RGB").resize(size,Image.Resampling.LANCZOS),np.float32)
     canvas = np.full_like(source,112)
-    for row in sorted(rows,key=lambda row:row[12:15]):
+    for row in sorted(rows,key=lambda row:tuple(row[12:15])):
         region = shape(row,scale,size)
         if region:
             bounds,mask = region
@@ -43,7 +45,8 @@ def quality(rows,image):
     source,canvas = render(rows,image,800)
     difference = source-canvas
     smooth = cv2.GaussianBlur(difference,(0,0),1.6)
-    return float(np.sqrt(np.mean(difference**2))+.5*np.sqrt(np.mean(smooth**2)))
+    details = difference-cv2.GaussianBlur(difference,(0,0),4)
+    return float(np.sqrt(np.mean(difference**2))+.5*np.sqrt(np.mean(smooth**2))+np.sqrt(np.mean(details**2)))
 
 
 def candidate(exe,file,image,limit,seed):
@@ -63,19 +66,22 @@ def candidate(exe,file,image,limit,seed):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def generate(review,exe):
+def generate(review,exe,cache):
+    cv2.setNumThreads(1)
     folder = review/"expansion"
     root = folder/"data"
     index = json.loads((root/"index.json").read_bytes())
-    cache = folder/"backgrounds"
-    cache.mkdir(exist_ok=True)
+    cache.mkdir(parents=True,exist_ok=True)
     limits = budgets(review)
     def fit(frame):
         key = frame["id"]
         code = key.split("_")[-1].split("#image")[0]
         limit = limits[code]
         source = root/frame["source"]
-        identity = hashlib.sha256(source.read_bytes()+exe.read_bytes()).hexdigest()[:12]
+        motif = key in ("bgr_02_cover#0","bgr_03_cover#0")
+        extra = (here/"cloth.py").read_bytes() if motif else b""
+        identity = hashlib.sha256(source.read_bytes()+(here/"paintbackground.cpp").read_bytes()+
+                                  Path(__file__).read_bytes()+extra).hexdigest()[:12]
         output = cache/f"{frame['station']}-{limit}-{identity}.json.gz"
         if output.is_file():
             return key,json.loads(gzip.decompress(output.read_bytes()))
@@ -87,13 +93,20 @@ def generate(review,exe):
             try:
                 for seed in (4301,7313):
                     rows = candidate(exe,raw,image,limit,seed)
-                    fits.append((quality(rows,image),rows))
+                    fits.append((quality(rows,image),"material shading",rows))
+                    if motif:
+                        marked = decorate(key,image,limit,exe,raw,seed,candidate,render,shape)
+                        if marked:
+                            marked,_ = fitrows(marked,source,500)
+                            fits.append((quality(marked,image),"cloth pattern",marked))
             finally:
                 if raw.exists():
                     raw.unlink()
-            loss,rows = min(fits,key=lambda t:t[0])
+            fits.sort(key=lambda t:t[0])
+            loss,label,rows = fits[0]
             previous = json.loads((root/frame["geometry"]).read_bytes())["layers"][str(frame["station"])]
-            result = {"rows":rows,"loss":loss,"oldloss":quality(previous,image)}
+            result = {"rows":rows,"loss":loss,"oldloss":quality(previous,image),
+                      "choices":[(label,parts) for _,label,parts in fits]}
             atomic(output,gzip.compress(encoded(result),mtime=0))
             print(key,len(rows),round(result["oldloss"],2),round(loss,2),flush=True)
             return key,result
@@ -102,7 +115,7 @@ def generate(review,exe):
         return dict(pool.map(fit,targets))
 
 
-def publish(review,solutions):
+def publish(review,solutions,backuproot):
     root = review/"expansion/data"
     folder = root.parent
     indexfile,levelfile,issuefile = root/"index.json",folder/"expansion.gdlvl",folder/"issues.json"
@@ -121,13 +134,25 @@ def publish(review,solutions):
             continue
         issue = issues.get(key,{"revision":0,"tags":[],"note":""})
         solution = solutions[key]
-        if "Perfect" in issue["tags"] or solution["loss"]>=solution["oldloss"]:
+        optionfile = folder/"background-choices"/f"{frame['station']}.json.gz"
+        atomic(optionfile,gzip.compress(encoded(solution["choices"]),mtime=0))
+        if "Perfect" in issue["tags"]:
             continue
         rows = solution["rows"]
+        loss = solution["loss"]
+        pattern = next((parts for label,parts in solution["choices"] if label=="cloth pattern"),None)
+        if pattern is not None and rows!=pattern:
+            with Image.open(root/frame["source"]) as image:
+                patternloss = quality(pattern,image)
+            if patternloss <= loss*1.05:
+                rows,loss = pattern,patternloss
         layer = str(frame["station"])
         station = json.loads((root/frame["geometry"]).read_bytes())["layers"]
         if rows==station[layer]:
             continue
+        with Image.open(root/frame["source"]) as image:
+            if loss>=quality(station[layer],image):
+                continue
         changes.update(layerchanges(frame,station,{layer:rows},world,groups,list(groups)))
         updated.append((frame,{layer:rows}))
         issues[key] = {**issue,"revision":issue["revision"]+1,
@@ -140,7 +165,7 @@ def publish(review,solutions):
         geometry = f"{revision}/stations/{frame['station']}.json"
         atomic(root/geometry,encoded({"layers":layers}))
         frame.update(geometry=geometry,objects=len(layers[str(frame["station"])]))
-    backup = folder/"backgrounds/previous"/index["revision"]
+    backup = backuproot/index["revision"]
     for filename,contents in ((levelfile,oldlevel),(indexfile,oldindex),(issuefile,oldissues)):
         atomic(backup/filename.name,contents)
         if filename.exists() and filename.read_bytes()!=contents:
@@ -162,8 +187,10 @@ if __name__=="__main__":
     args = argparse.ArgumentParser()
     args.add_argument("executable",type=Path)
     args.add_argument("--review",type=Path,default=repo/".claude/gd/textures/review")
+    args.add_argument("--work",type=Path)
     args.add_argument("--publish",action="store_true")
     options = args.parse_args()
-    results = generate(options.review,options.executable.resolve())
+    cache = options.work or options.review/"expansion/backgrounds"
+    results = generate(options.review,options.executable.resolve(),cache)
     if options.publish:
-        publish(options.review,results)
+        publish(options.review,results,cache/"previous")

@@ -1,4 +1,5 @@
 from functools import cache
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -24,7 +25,12 @@ def flapart():
     return json.loads((Path(__file__).resolve().parents[2]/"menus/flaps.json").read_bytes())
 
 
-def proposals(key,rows):
+def proposals(key,rows,prepared=None):
+    if prepared is not None and prepared.is_file():
+        original = signature(rows)
+        for label,parts in json.loads(gzip.decompress(prepared.read_bytes())):
+            if signature(parts)!=original:
+                yield label,parts
     entry = library().get(key)
     flap = flapart().get(key)
     if entry is None and flap is None:

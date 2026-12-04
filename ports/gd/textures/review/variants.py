@@ -141,6 +141,8 @@ class traceplan:
 
 
 def candidates(root, frame, group, count, limit, rng, exclude=(), ceiling=None):
+    if count<=0:
+        return
     plans = sourceplans(root, frame["source"], group)
     seen = set(exclude)
     found = 0
@@ -320,7 +322,10 @@ class variations:
         snapshots = prior[2].copy() if prior else {}
         if not prior:
             from finishes import proposals
-            for label,parts in proposals(frame["id"],station[str(group)]):
+            prepared = self.root.parent/"background-choices"/f"{group}.json.gz"
+            for label,parts in proposals(frame["id"],station[str(group)],prepared):
+                if len(results)>=count:
+                    break
                 if ceiling is not None and len(parts)>ceiling:
                     continue
                 choice = str(len(snapshots)+1)
