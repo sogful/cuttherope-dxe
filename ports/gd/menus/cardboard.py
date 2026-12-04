@@ -83,7 +83,8 @@ def background(source,geometry,layers,scale):
         with gzip.open(path,"rt",encoding="utf-8") as file:
             shading=json.load(file)
         if shading["signature"]==signature(source,geometry,scale):
-            return shading["rows"]
+            return [(*row[:8],min(255,row[8]+12),min(255,row[9]+14),min(255,row[10]+13),*row[11:])
+                    for row in shading["rows"]]
     rows=originals(source,geometry,layers,scale)
     budget=(len(rows)-1)//100*100
     fitted,scores=fitrows(rows,source,1280)
