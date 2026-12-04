@@ -492,13 +492,20 @@ class roundbuilder:
         g.compare("input/click","scene",8,"game/press gate")
         g.compare("game/press gate","game/active",1,"game/allow pointer")
         g.compare("game/allow pointer","viewport/input",1,"game/press")
-        g.compare("game/release","game/drag",1,"game/sample")
-        g.assign("game/release","game/drag",0)
-        g.compare("game/contacts","game/drag",1,"game/sample")
-        for node in ("game/sample","game/press"):
+        g.compare("game/release","game/drag",1,"game/store release")
+        for axis in axes:
+            self.calc("game/store release","release "+axis,"mouse "+axis)
+        g.assign("game/store release","game/drag",2)
+        g.compare("game/contacts","game/drag",1,"game/sample live")
+        g.compare("game/contacts","game/drag",2,"game/sample release")
+        for node in ("game/sample live","game/sample release","game/press"):
             for axis in axes:
-                self.calc(node,"pointer"+axis,"mouse "+axis,2,"game/mouse origin "+axis)
+                source = "release " if node=="game/sample release" else "mouse "
+                self.calc(node,"pointer"+axis,source+axis,2,"game/mouse origin "+axis)
             self.calc(node,"pointery","pointery",2,"viewport/offset")
+        g.assign("game/sample release","game/drag",0)
+        for node in ("game/sample live","game/sample release"):
+            g.spawn(node,"game/sample")
         for axis in axes:
             self.calc("game/press","previous"+axis,"pointer"+axis)
         g.assign("game/press","slice armed",0)
