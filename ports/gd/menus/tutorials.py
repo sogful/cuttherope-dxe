@@ -161,8 +161,11 @@ def buildtutorials(builder):
         g.compare(clock,"tutorial/time",330 if index==1 else 180,fadeout)
         g.trigger(fadeout,1007,{51:initial,35:0,10:.5})
 
-    g.toggle("level data/load 5","tutorial/bubble tip",False)
-    g.toggle("game/pop bubble","tutorial/bubble tip",False)
+    tip = "tutorial/bubble tip"
+    for node in ("level data/load 5","game/pop bubble"):
+        g.assign(node,"tutorial/bubble shown",0)
+        g.trigger(node,1007,{51:g.group(tip),35:0,10:0})
+        g.toggle(node,tip,False)
     g.compare("tutorial/level 5 clock","game/float",1,"tutorial/check area")
     area = (133,0,186,133)
     mapwidth,mapheight = 320,480
@@ -175,7 +178,11 @@ def buildtutorials(builder):
         node = f"tutorial/area edge {i}"
         g.compare(previous,item,round(value),node,mode)
         previous = node
-    g.toggle(previous,"tutorial/bubble tip",True)
+    reveal = "tutorial/reveal bubble tip"
+    g.compare(previous,"tutorial/bubble shown",0,reveal)
+    g.assign(reveal,"tutorial/bubble shown",1)
+    g.toggle(reveal,tip,True)
+    g.trigger(reveal,1007,{51:g.group(tip),35:1,10:1})
     drawgesture(builder)
 
 
