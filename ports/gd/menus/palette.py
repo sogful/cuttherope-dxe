@@ -16,8 +16,16 @@ def compact(g):
                 uses[channel] += 1
                 if row[1] in (914,1615) or (row.get(flag) and adjust in row):
                     retained.add(channel)
-    extraalphas = {g.colors[ch][3] for ch in fixed-retained if not g.colors[ch][3]
-                   or abs(round(255*g.colors[ch][3])/255-g.colors[ch][3])>1e-7}
+    weights = Counter()
+    for channel in fixed-retained:
+        alpha = g.colors[channel][3]
+        nearest = round(alpha*255)/255
+        if not nearest or abs(nearest-alpha)>1e-7:
+            weights[alpha] += max(1,uses[channel])*abs(nearest-alpha)
+    remaining = 744-len(dynamic)-len(retained)
+    required = {a for a in weights if round(a*255)==0}
+    ranked = sorted(weights.keys()-required,key=lambda a:(-weights[a],a))
+    extraalphas = required|set(ranked[:max(0,remaining-len(required))])
     spare = max(0,744-len(dynamic)-len(retained)-len(extraalphas))
     retained.update([ch for ch,_ in uses.most_common() if ch not in retained][:spare])
     convert = {}
@@ -33,7 +41,7 @@ def compact(g):
     for channel in fixed-retained:
         r,green,b,a = g.colors[channel]
         base = round(a*255)
-        if not base or abs(base/255-a)>1e-7:
+        if a in extraalphas:
             if a not in alphas:
                 alphas[a] = allocate((255,0,0,a))
             base = alphas[a]
