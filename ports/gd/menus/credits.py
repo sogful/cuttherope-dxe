@@ -84,6 +84,10 @@ def drawcredits(demo):
 
     unlocky = y - 15
     demo.sprite(scene,"menu_buttons#0",284.5,unlocky,111,26,(mark,),z=5)
+    from .buttontint import recolor
+    linked = recolor(demo,"menu_buttons#0")
+    demo.g.spawn("about/unlock all",f"button/hold {linked}")
+    demo.g.spawn("about/release",f"button/restore {linked}")
     demo.label(scene,"Unlock All",284.5,unlocky+1,13,100,False,(group,))
     band = 16
     swaps = creditglyphs(demo,lines,group,band)
