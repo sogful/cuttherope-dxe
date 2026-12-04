@@ -386,8 +386,8 @@ class resultpanel(roundbuilder):
         for action in ("restart","next","menu"):
             destination = {"restart":"results/open loading","next":"results/next","menu":"results/open levels"}[action]
             g.compare("results/press "+action,"results/unlocked",1,destination)
-        for node,(source,_) in g.routes.items():
+        for node,(source,target) in g.routes.items():
             if source==scene:
-                self.alpha(node,panel,0,.5)
+                self.alpha(node,panel,0,.08 if target=="loading" else .5)
 
 
