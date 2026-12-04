@@ -83,6 +83,8 @@ def choreograph(demo):
         closing = flaptime+.015 if source=="pause" else 0
         hold = .68 if target=="home" else .53
         core = switch(node,closing+hold+.208)
+        g.spawn(node,"music/loading")
+        g.spawn(core,"music/menu")
         loader = after(node,closing,"seal")
         darken = after(loader,hold,"fade")
         alpha(darken,"art/fade 000000",1,.208)
@@ -158,6 +160,7 @@ def choreograph(demo):
         elif source=="levels" and target=="loading":
             dissolve = 19/60
             core = switch(node,dissolve)
+            g.spawn(node,"music/loading")
             group = demo.viewgroup("loading dim")
             defer(core,node,lambda k,p:k in (901,1049) and p.get(51)==group)
             alpha(node,"art/loading dim",0)
@@ -175,6 +178,7 @@ def choreograph(demo):
         elif source=="loading":
             hidden = after(node,flaptime+.005,"hide flaps")
             done = after(node,flaptime+.035,"park flaps")
+            g.spawn(done,"music/show round")
             deferpark(node,done,shared)
             g.compare(node,"first opening",1,"loading/return cutter")
             g.move("loading/return cutter","art/loading cutter",0,-278)
@@ -194,6 +198,7 @@ def choreograph(demo):
         elif source=="pause" and target in ("levels","home"):
             reseal(node,source,target)
         elif source=="results" and target=="loading":
+            g.spawn(node,"music/hide round")
             g.assign(node,"menu transition",1)
             done = after(node,.54,"park result")
             deferpark(node,done,("results",),("captions/hide results",))
