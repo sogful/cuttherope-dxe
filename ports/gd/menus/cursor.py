@@ -75,16 +75,3 @@ def build(demo):
         key = "cursor/key "+str(code)
         g.object(3604,0,1410+(code-69)*30,{430:code,525:2,51:g.group(key),155:1})
         g.compare(key,"cursor/keys",1,action)
-
-    for slot in range(2):
-        stamp = f"save/write {slot}"
-        park = f"save/park {slot}"
-        point = g.group(f"save/checkpoint {slot}")
-        home = g.group(f"cursor/checkpoint shelf {slot}")
-        g.object(2016,600+30*slot,15,{57:home,155:1})
-        for node,fields in ((stamp,{138:1}),(park,{71:home})):
-            for kind,props in g.pending[node]:
-                if kind==901 and props.get(51)==point:
-                    props.pop(28,None)
-                    props.pop(29,None)
-                    props.update({100:1,**fields})
