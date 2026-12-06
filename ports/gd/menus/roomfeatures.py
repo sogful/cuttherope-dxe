@@ -186,6 +186,9 @@ def pump(builder,entry,x,y,n,init,clear,width):
 
 def rail(builder,entry,x,y,n,rank,init,clear,width,height):
     g=builder.g
+    if rank==0:
+        g.compare(init,"rail/desktop",1,"rail/enable press strips")
+        g.toggle(clear,"rail/press strips",False)
     axis="y" if entry.get("moveVertical")=="true" else "x"
     sign=1 if axis=="x" else -1
     extent=round(float(entry.get("moveLength"))*scale)
@@ -266,6 +269,7 @@ def rail(builder,entry,x,y,n,rank,init,clear,width,height):
         builder.calc(sample,"rail moved "+coordinate,"rail mouse "+coordinate,2,name+" pointer "+coordinate,absolute=True)
         builder.calc(sample,name+" pointer "+coordinate,"rail mouse "+coordinate)
     builder.calc(sample,"rail moved","rail moved x",1,"rail moved y")
+    g.compare(press,"rail/press edge",2,drag)
     g.compare(sample,"rail moved",0,drag,1)
     builder.calc(drag,"rail position","mouse "+axis,2,"game/mouse origin "+axis)
     if axis=="y":
@@ -638,9 +642,11 @@ def spider(builder,entry,n,init,clear):
 
 
 def features(builder):
+    from . import railedge
     from .chain import equations, f32
     from .gameplay import mapdoc, readmap
     g=builder.g
+    railedge.build(g)
     g.spawn("game/before physics","features/move")
     for _ in range(2):
         g.spawn("game/outcome motion","features/move")
