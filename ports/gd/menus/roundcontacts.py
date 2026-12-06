@@ -5,9 +5,7 @@ def bounds(g, init, scale, precision, width, height):
     unit = scale * precision / 3
     # Desktop candy and star collision rectangles are offset from their atlas centers.
     boxes = {
-        "star": (-8.5, 6.5, 97, 93),
-        "bubble": (0, 0, 85, 85),
-        "mouth": (-3.5, -31, 110, 53),
+        "star": (-9, 6.5, 97, 93),
         "pop": (0, 0, 60, 60),
     }
     for name, (cx, cy, hx, hy) in boxes.items():
@@ -28,10 +26,51 @@ def rectangle(builder, node, kind, hit):
     g.compare(node+" column", "contact gap y", 1, hit, 2)
 
 
+def mouthbounds(g,node,entry,width,height,scale,precision):
+    from .chain import equations
+    eq = equations(g,node)
+    unit = scale*precision/3
+    for axis,center,low,high in (("x",(float(entry.get("x"))-width/2)*3,-114,106),
+                                 ("y",(height/2-float(entry.get("y")))*3,-84,22)):
+        eq.const("mouth low "+axis,(center+low)*unit)
+        eq.const("mouth high "+axis,(center+high)*unit)
+
+
+def feed(builder,node):
+    from .chain import equations
+    g = builder.g
+    for axis in "xy":
+        for bound,sign in (("low",1),("high",-1)):
+            equations(g,node).value("mouth outside","chain candy "+axis,"mouth "+bound+" "+axis,2,
+                                    factor=sign*4096,target=1)
+            inside = "mouth/inside "+bound+" "+axis
+            g.compare(node,"mouth outside",-1,inside,1)
+            node = inside
+    g.compare(node,"game/one",1,"game/fed")
+
+
 def subpixel(g,node,slot,entry,width,height,scale,precision):
     for axis,dimension,sign in (("x",width,1),("y",height,-1)):
         value=(float(entry.get(axis))-dimension/2)*scale*sign
         g.assign(node,slot+axis+" residual",round(value*precision)-round(value)*precision)
+        if entry.tag=="bubble":
+            from .chain import equations
+            origin=1280 if axis=="x" else -height*1.5
+            equations(g,node).const(slot+" capture offset "+axis,origin+(value-round(value))*3/scale)
+
+
+def bubble(builder,node,slot,hit):
+    from .chain import equations
+    g=builder.g
+    v=equations(g,node).value
+    for axis,sign in (("x",1),("y",-1)):
+        v("bubble center",slot+axis,source=1,factor=4.5)
+        v("bubble center",slot+" capture offset "+axis,mode=1)
+        v("bubble gap "+axis,"world candy "+axis,"bubble center",2,factor=sign*32768,target=1)
+        builder.calc(node,"bubble gap "+axis,"bubble gap "+axis,factor=2)
+        builder.calc(node,"bubble gap "+axis,"bubble gap "+axis,1,"game/one",absolute=True)
+    g.compare(node,"bubble gap x",85*65536,node+" column",2)
+    g.compare(node+" column","bubble gap y",85*65536,hit,2)
 
 
 def relative(builder, node, slot, precision):

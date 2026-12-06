@@ -367,8 +367,7 @@ class roundbuilder:
                     g.trigger(hit,1817,{80:g.item("stars"),77:1})
                     g.spawn(hit,"game/paint stars",.01)
                 else:
-                    roundcontacts.relative(self,event,slot,precision)
-                    roundcontacts.rectangle(self,event,"bubble",event+" near")
+                    roundcontacts.bubble(self,event,slot,event+" near")
                     g.compare(event+" near","bubble taken this step",0,hit)
                     g.assign(hit,"bubble taken this step",1)
                     g.assign(hit,state,0)
