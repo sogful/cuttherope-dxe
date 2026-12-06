@@ -350,9 +350,10 @@ def swipetest(builder,node,chosen):
     denominator(builder,node,"crossing","cross magnitude")
     calc(node,"cut fraction","cut numerator",4,"cut divisor",factor=256)
     g.compare(node,"cut miss",0,chosen)
+    taptest(builder,node,chosen,radius=4*8)
 
 
-def taptest(builder,node,chosen):
+def taptest(builder,node,chosen,radius=None):
     g,calc = builder.g,builder.calc
     for axis in "xy":
         calc(node,"pa"+axis,"cut pointer"+axis,2,"strand start"+axis)
@@ -373,8 +374,14 @@ def taptest(builder,node,chosen):
         calc(node,"gap","pa"+axis,2,"nearest")
         calc(node,"gap"+axis,"gap",3,"gap")
     calc(node,"cut distance","gapx",1,"gapy")
-    calc(node,"nearer","cut distance",2,"cut best")
-    g.compare(node,"nearer",0,chosen,2)
+    if radius is None:
+        calc(node,"nearer","cut distance",2,"cut best")
+        g.compare(node,"nearer",0,chosen,2)
+    else:
+        limit=radius*radius+1
+        calc(node,"braid penalty","cut found",factor=limit)
+        calc(node,"braid distance","cut distance",1,"braid penalty")
+        g.compare(node,"braid distance",limit,chosen,2)
 
 
 def denominator(builder,node,value,magnitude):
