@@ -205,18 +205,21 @@ def rail(builder,entry,x,y,n,rank,init,clear,width,height):
         g.toggle("boot/start",track,False)
         g.move("boot/start",track,parking,0)
     tile=builder.demo.catalog["obj_hook#8"]["width"]*unit
-    count=max(1,math.ceil(extent/tile))
-    pieces=[(6,0,-extent/2),(7,0,extent/2)]
-    pieces.extend((8,i,extent*((i+.5)/count-.5)) for i in range(count))
-    for frame,i,pos in pieces:
-        piece=f"{track} {frame}.{i}"
+    for frame,pos in ((6,-extent/2),(7,extent/2),(8,0)):
+        piece=f"{track} {frame}"
         if piece not in g.groups:
             presentation.quad(builder,"obj_hook",frame,(track,piece),roundlayers.support,
                               scale=unit,angle=0 if sign==1 else 90,restore=False)
             g.toggle("boot/start",piece,False)
         dx,dy=(pos,0) if sign==1 else (0,-pos)
-        g.move(init,piece,dx,dy)
-        g.move(clear,piece,-dx,-dy)
+        if frame==8:
+            factor=extent/tile
+            for node,amount in ((init,factor),(clear,1/factor)):
+                sx,sy=(amount,1) if sign==1 else (1,amount)
+                g.trigger(node,2067,{51:g.group(piece),71:pivot(builder,track),150:sx,151:sy,10:0})
+        else:
+            g.move(init,piece,dx,dy)
+            g.move(clear,piece,-dx,-dy)
         g.toggle(init,piece,True)
         g.toggle(clear,piece,False)
     tx,ty=(mid,y) if axis=="x" else (x,mid)
@@ -642,7 +645,7 @@ def spider(builder,entry,n,init,clear):
 
 
 def features(builder):
-    from . import railedge
+    from . import railedge, startimer
     from .chain import equations, f32
     from .gameplay import mapdoc, readmap
     g=builder.g
@@ -703,13 +706,16 @@ def features(builder):
                     electro(builder,index,entry,x,y,n,init,clear)
                 if kind=="star" and float(entry.get("timeout",-1))>0:
                     slot=f"star{n}"
-                    g.assign(init,slot+" expires",math.ceil(float(entry.get("timeout"))/stepseconds))
+                    duration=math.ceil(float(entry.get("timeout"))/stepseconds)
+                    g.assign(init,slot+" expires",duration)
+                    startimer.load(g,n,init,clear,duration)
                     g.assign(clear,slot+" expires",0)
     for n in range(3):
         slot=f"star{n}"
         tick=f"star/expire {n}"
         g.compare("game/before physics",slot+" expires",0,tick,1)
         g.trigger(tick,1817,{80:g.item(slot+" expires"),77:-1})
+        startimer.countdown(builder,n,tick)
         g.compare(tick,slot+" expires",0,tick+" hide")
         g.assign(tick+" hide",slot+"active",0)
         g.toggle(tick+" hide","game/"+slot,False)
