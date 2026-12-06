@@ -5,6 +5,7 @@
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/utils/Keyboard.hpp>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -20,6 +21,7 @@ class probe : public CCObject
     static inline probe *armed = nullptr;
     bool polling = false;
     bool screenreplay = false;
+    bool cocosreplay = false;
     fs::path folder;
     std::ofstream trace;
     int frames = 0;
@@ -138,10 +140,12 @@ class probe : public CCObject
         return saved;
     }
 
-    static CCPoint pointer(PlayLayer *play, CCPoint desired, int edge)
+    static CCPoint pointer(PlayLayer *play, CCPoint desired, int edge, bool cocos = false)
     {
         auto view = CCEGLView::sharedOpenGLView();
         auto current = geode::cocos::getMousePos();
+        const auto oldx = view->m_fMouseX;
+        const auto oldy = view->m_fMouseY;
         view->m_fMouseX += (desired.x - current.x) * view->getScaleX();
         view->m_fMouseY -= (desired.y - current.y) * view->getScaleY();
         auto point = play->m_objectLayer->convertToNodeSpace(geode::cocos::getMousePos());
@@ -150,14 +154,32 @@ class probe : public CCObject
             MouseInputData event(MouseInputData::Button::Left,
                                  edge ? MouseInputData::Action::Press : MouseInputData::Action::Release,
                                  view->getPlatformTimestamp(), static_cast<KeyboardModifier>(0));
-            MouseInputEvent().send(event);
+            auto result = MouseInputEvent().send(event);
+            if (cocos && result == ListenerResult::Propagate) {
+                int id = 0;
+                view->m_bCaptured = edge != 0;
+                if (view->m_bCaptured)
+                    view->handleTouchesBegin(1, &id, &view->m_fMouseX, &view->m_fMouseY, event.timestamp);
+                else
+                    view->handleTouchesEnd(1, &id, &view->m_fMouseX, &view->m_fMouseY, event.timestamp);
+            }
+        }
+        if (cocos && (view->m_fMouseX != oldx || view->m_fMouseY != oldy)) {
+            const float zoom = view->m_fFrameZoomFactor != 0 ? view->m_fFrameZoomFactor : 1.f;
+            const float scale = view->m_bInRetinaMonitor && view->m_nRetinaFactor == 1 ? zoom * .5f : zoom;
+            auto result = MouseMoveEvent().send(std::lround(view->m_fMouseX * scale), std::lround(view->m_fMouseY * scale));
+            if (result == ListenerResult::Propagate && view->m_bCaptured) {
+                int id = 0;
+                view->handleTouchesMove(1, &id, &view->m_fMouseX, &view->m_fMouseY, view->getPlatformTimestamp());
+            }
         }
         return point;
     }
 
     bool arm(std::string const &command)
     {
-        bool fractional = command.rfind("replay-screen-float ", 0) == 0;
+        bool cocos = command.rfind("replay-screen-cocos ", 0) == 0;
+        bool fractional = cocos || command.rfind("replay-screen-float ", 0) == 0;
         bool screen = fractional || command.rfind("replay-screen ", 0) == 0;
         std::istringstream args(command.substr(fractional ? 20 : screen ? 14 : 7));
         int level, clock, active, count, columns;
@@ -187,6 +209,7 @@ class probe : public CCObject
         if (!replaylog)
             return false;
         screenreplay = screen;
+        cocosreplay = cocos;
         inputs = std::move(events);
         observed = std::move(fields);
         replaylevel = level;
@@ -246,7 +269,7 @@ class probe : public CCObject
                 float scale = std::min(size.width / 2560.f, size.height / 1440.f);
                 desired = CCPoint(size.width / 2 + (e.x - 1280) * scale, size.height / 2 + (720 - e.y) * scale);
             }
-            auto point = pointer(play, desired, e.down);
+            auto point = pointer(play, desired, e.down, cocosreplay);
             replaylog << "pointer " << tick << " " << e.tick << " " << e.down << " " << point.x << " " << point.y << "\n";
         }
         if (!(tick % 15))
@@ -267,10 +290,18 @@ class probe : public CCObject
         session->polling = false;
     }
 
-    static void countchanged(GJEffectManager *effects, int id)
+    static void countchanged(GJEffectManager *effects, int id, int count)
     {
-        if (!armed || armed->clockitem != id || armed->polling)
+        if (!armed || armed->polling)
             return;
+        if (id != armed->clockitem) {
+            if (id != armed->activeitem || count != 1 || armed->lasttick >= 0)
+                return;
+            auto const& items = effects->m_itemCountMap;
+            auto clock = items.find(armed->clockitem);
+            if (clock != items.end() && clock->second != 0)
+                return;
+        }
         auto play = PlayLayer::get();
         if (play && play->m_effectManager == effects)
             poll(play);
@@ -337,7 +368,7 @@ class probe : public CCObject
         fs::remove(commandpath);
         std::ostringstream out;
         if (command.rfind("replay ", 0) == 0 || command.rfind("replay-screen ", 0) == 0 ||
-            command.rfind("replay-screen-float ", 0) == 0)
+            command.rfind("replay-screen-float ", 0) == 0 || command.rfind("replay-screen-cocos ", 0) == 0)
             out << (arm(command) ? "armed" : "invalid replay");
         else if (command.rfind("test-clock ",0)==0 && play && menu(play->m_level))
         {
@@ -644,7 +675,7 @@ class $modify(probeclock, GJEffectManager)
     void updateCountForItem(int id, int count)
     {
         GJEffectManager::updateCountForItem(id, count);
-        probe::countchanged(this, id);
+        probe::countchanged(this, id, count);
     }
 };
 

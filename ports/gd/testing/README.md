@@ -29,6 +29,8 @@ use `edit "Cardboard menus"` to open the fixture in the level editor. `editor-vi
 
 a room tape records pointer events at 60 Hz in a 2560 by 1440 playfield, with the origin at the top left. each event contains a frame, action, x and y. use 1 for press, -1 for motion and 0 for release. use the clock rate of the level build. the 60 Hz port consumes the original DX frame numbers through its gameplay frame counter. for older 30 Hz builds, use `--hz 30` to schedule odd frames on the next tick.
 
+set `"coordinate_format": "float"` in a route to replay fractional screen coordinates. record hover as motion with action -1, including moves before a press. add `"dispatch": "cocos"` to exercise the Windows touch path that follows a propagated mouse button event in the private probe.
+
 open the matching box's grid in the isolated game with swipe controls enabled. use the item map from the same level build. arm the probe and select the room.
 
 ```powershell

@@ -43,6 +43,8 @@ def command(route, items, hz=30, extra=()):
     if held:
         raise ValueError("recording ends with a held button")
     prefix = "replay-screen-float " if fractional else "replay-screen "
+    if fractional and route.get("dispatch") == "cocos":
+        prefix = "replay-screen-cocos "
     return prefix + " ".join(map(str, values))
 
 
