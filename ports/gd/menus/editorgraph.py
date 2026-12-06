@@ -117,6 +117,9 @@ def categorybox(title, panels):
         area = sum(p.width*p.height for p in panels)
         target = min(2080,max(340,math.sqrt(area)*.92))
         layout = pack(panels,target,12,vertical=True)
+        while dimensions(layout)[0]>33700 and target<sum(p.height+12 for p in panels):
+            target *= 1.5
+            layout = pack(panels,target,12,vertical=True)
     width,height = dimensions(layout)
     return tile(width+22,height+55,(title,layout))
 
@@ -158,28 +161,26 @@ def plan(g, section):
     categories = [categorybox(title,[panelbox(label,nodes,title=="controls") for label,nodes in buckets[title].items()])
                   for title in sections if title in buckets]
     positions = []
-    for lower in (False,True):
-        cards = [c for c in categories if c.contents[0]!="controls" and (c.contents[0] in underground)==lower]
-        if not cards:
-            continue
-        columns = defaultdict(list)
-        for x,y,card in pack(cards,2210,24,vertical=True):
-            columns[x].append((y,card))
-        ceiling = -125 if lower else 2310
-        low = ceiling-max(y+c.height for col in columns.values() for y,c in col)
-        obstacles = blocked(g.objects,low-12,ceiling+12)
-        for col in columns.values():
-            width = max(c.width for y,c in col)
-            left = freeleft(360,width,obstacles)
-            for y,card in col:
-                top = ceiling-y
-                x = left
-                if card.contents[0]=="captions":
-                    top = 3875
-                    obstaclesabove = blocked(g.objects,top-card.height-12,top+12)
-                    x = freeleft(left,card.width,obstaclesabove)
-                positions.append((x,top,card))
-            obstacles = sorted([*obstacles,[left-12,left+width+12]])
+    lanes = {}
+    widthlimit = 36200
+    cards = sorted((c for c in categories if c.contents[0]!="controls"),
+                   key=lambda c:c.width,reverse=True)
+    pitch = max(2360,math.ceil(max((c.height for c in cards),default=0))+64)
+    for card in cards:
+        lower = card.contents[0] in underground
+        for i in range(len(cards)+2):
+            below = lower != bool(i%2)
+            top = -125-(i//2)*pitch if below else pitch-50+(i//2)*pitch
+            if top not in lanes:
+                lanes[top] = blocked(g.objects,top-pitch+32,top+12)
+            spans = lanes[top]
+            left = freeleft(360,card.width,spans)
+            if left+card.width<=widthlimit:
+                positions.append((left,top,card))
+                lanes[top] = sorted([*spans,[left-14,left+card.width+14]])
+                break
+        else:
+            raise ValueError(f"editor graph category is too wide: {card.contents[0]}")
     return positions,next((c for c in categories if c.contents[0]=="controls"),None)
 
 

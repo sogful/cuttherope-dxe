@@ -9,7 +9,7 @@ def frame(g,cx,cy,width,height):
     margin = 1600
     matte = "camera/matte"
     groups = (g.group(matte),)
-    shelf = 36000
+    shelf = 31800
     g.rect(cx+shelf,cy,.1,.1,g.tint("000000",0),groups)
     g.object(3662,0,480,{51:groups[0],155:1})
     for sign in (-1,1):
