@@ -195,6 +195,12 @@ def build(demo):
         g.trigger(compatible,3619,{80:position,476:1,95:offset,477:1,51:offset,478:1,481:2,482:3,479:camera_width})
         g.trigger(compatible,3619,{80:offset,476:1,95:g.item("camera/zoom width"),477:1,
                                    51:dest,478:1,481:4,482:3,479:1,485:1})
+        residual = g.item("cursor/residual "+axis)
+        rounded = g.item("cursor/rounded coordinate")
+        g.trigger(compatible,3619,{80:offset,476:1,95:g.item("camera/zoom width"),477:1,
+                                   51:residual,478:1,481:4,482:3,479:16,485:1})
+        g.trigger(compatible,3619,{80:dest,476:1,51:rounded,478:1,482:3,479:16})
+        g.trigger(compatible,3619,{80:residual,476:1,95:rounded,477:1,51:residual,478:1,481:2,479:1,482:3})
         g.trigger(compatible,1817,{80:dest,77:round(center)})
     g.assign("boot/start","camera/zoom width",camera_width)
 
@@ -202,11 +208,12 @@ def build(demo):
         read = "cursor/read "+name
         if index:
             for axis in ("x","y"):
+                g.assign(read,"cursor/residual "+axis,0)
                 g.trigger(read,3619,{80:g.item("cursor/"+source+" "+axis),476:1,51:g.item("mouse "+axis),
                                      478:1,479:1,482:3})
         else:
             g.spawn(read,compatible)
-        for tick in ("game/clock","about/frame"):
+        for tick in ("game/clock","game/physics playing","about/frame"):
             g.compare(tick,"cursor/source",index,read)
             g.pending[tick].insert(0,g.pending[tick].pop())
         press = f"cursor/{name} press"
@@ -231,6 +238,8 @@ def build(demo):
     for i,key in enumerate(("r","escape","f4","p")):
         action = "hud/pause request" if key=="p" else "game/restart request"
         g.text(f"inf_inp:1 {key} 1 {g.group(action)}",735,1395-25*i)
+    from . import pointerprecision
+    pointerprecision.build(g,mouse,round(cx),round(pointeroriginy+camera_bottom+camera_height/2))
     from .touch import mobile
     mobile(g,touch,left,bottom,camera_width,camera_height,pointeroriginy-originy)
     beneathplayer(g)

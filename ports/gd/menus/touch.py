@@ -9,6 +9,8 @@ def mobile(g,art,left,bottom,width,height,yoffset):
     g.spawn("cursor/mobile ready",ready)
     g.compare("intro/show home","cursor/mobile",1,ready)
     g.assign(down,"cursor/source",2)
+    for axis in "xy":
+        g.assign(down,"cursor/residual "+axis,0)
     g.assign(down,"cursor/touch held",1)
     g.spawn(down,"input/click")
     g.compare(visit,"cursor/touch held",0,down)
