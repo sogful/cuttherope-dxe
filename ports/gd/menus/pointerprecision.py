@@ -1,5 +1,6 @@
 def build(g,mouse,cx,cy):
     from .gameplay import roundbuilder
+    from .prototype import originy, pointeroriginy
     from types import SimpleNamespace
     builder = SimpleNamespace(g=g)
     calc = lambda *args,**kwargs: roundbuilder.calc(builder,*args,**kwargs)
@@ -33,6 +34,6 @@ def build(g,mouse,cx,cy):
             event = f"cursor/fraction {axis} {step}"
             dx,dy = (step/16,0) if axis=="x" else (0,step/16)
             w,h = (1/16,4) if axis=="x" else (4,1/16)
-            g.object(1816,cx+dx,cy+dy,{57:g.group(board),80:slot,128:w/30,129:h/30,155:1})
+            g.object(1816,cx+dx,cy+dy+originy-pointeroriginy,{57:g.group(board),80:slot,128:w/30,129:h/30,155:1})
             g.trigger(node,3609,{80:sensor,95:slot,51:g.group(event)})
             g.assign(event,"cursor/residual "+axis,step)
