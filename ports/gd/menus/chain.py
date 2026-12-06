@@ -171,12 +171,12 @@ def constraint(eq,head,tail,rest,parentfixed=False,candy=False,slot=None,correct
     v("chain stretch","chain norm",rest,2)
     v("chain difference","chain norm","chain minimum",2,absolute=True)
     v("chain divisor","chain norm","chain minimum")
-    v("chain divisor","chain divisor","chain difference",factor=.5)
+    v("chain divisor","chain divisor","chain difference",factor=8192 if candy else .5,divide=candy)
     if candy:
         v("chain divisor","chain divisor",f"chain tail total {slot}",3)
     else:
         v("chain divisor","chain divisor",factor=100)
-    v("chain ratio","chain stretch","chain divisor",4)
+    v("chain ratio","chain stretch","chain divisor",4,factor=4096 if candy else 1,divide=candy)
     if candy:
         v("chain head ratio","chain ratio",f"chain tail mass {slot}",3)
     else:
