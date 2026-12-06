@@ -224,6 +224,37 @@ def bow(builder, slot, solve):
 #//////////////////////////////////////////////////////////////////////#
 
 
+def swipehistory(builder):
+    from . import chain
+    g,calc=builder.g,builder.calc
+    node="cut/sample drag"
+    edges=("previous","pointer")
+    for age in reversed(range(1,7)):
+        for field in ("frame",*(edge+axis for edge in edges for axis in "xy")):
+            calc(node,f"swipe {age} {field}",f"swipe {age-1} {field}")
+    calc(node,"swipe 0 frame","game/frame")
+    g.trigger(node,1817,{80:g.item("swipe 0 frame"),77:7})
+    for edge in edges:
+        residual="previous residual " if edge=="previous" else "sample residual "
+        for axis in "xy":
+            key=f"swipe 0 {edge}{axis}"
+            calc(node,key,edge+axis,factor=16)
+            calc(node,key,key,1,residual+axis)
+            chain.equations(g,node).value(key,key,"cut source unit",3,source=1,target=1,factor=8)
+    for age in reversed(range(7)):
+        visit=f"cut/read swipe {age}"
+        expiry=f"swipe {age} frame"
+        g.assign("game/initialize",expiry,0)
+        calc(node,"swipe remaining",expiry,2,"game/frame")
+        g.compare(node,"swipe remaining",0,visit,1)
+        for edge in edges:
+            for axis in "xy":
+                calc(visit,"cut "+edge+axis,f"swipe {age} {edge}{axis}")
+        g.repeat(visit,"cut/test segment",age+1)
+    for axis in "xy":
+        calc("cut/test segment","stroke"+axis,"cut pointer"+axis,2,"cut previous"+axis)
+
+
 def cutting(builder,slot):
     from . import chain,ropepieces
     g,calc = builder.g,builder.calc
@@ -231,7 +262,7 @@ def cutting(builder,slot):
     release = f"cut/release {slot}"
     check = f"cut/check {slot}"
     swipe,tap = (f"cut/{kind} {slot}" for kind in ("swipe","tap"))
-    g.compare("cut/sample drag",name+"state",1,check)
+    g.compare("cut/test segment",name+"state",1,check)
     calc(check,"cut priority",name+" order",2,"cut best order")
     g.compare(check,"cut priority",0,swipe,2)
     g.compare("game/tap",name+"state",1,tap)
@@ -245,17 +276,13 @@ def cutting(builder,slot):
         g.assign(node,"cut link start",0)
         for axis in "xy":
             calc(node,"strand start"+axis,name+axis+"fixed")
-            calc(node,"cut pointer"+axis,"pointer"+axis,factor=16)
-            calc(node,"cut pointer"+axis,"cut pointer"+axis,1,"sample residual "+axis)
             if node==swipe:
                 units = chain.equations(g,node)
-                units.value("strand start"+axis,chain.link(slot,0)+axis,"cut source unit",3,factor=8,target=1)
-                calc(node,"cut previous"+axis,"previous"+axis,factor=16)
-                calc(node,"cut previous"+axis,"cut previous"+axis,1,"previous residual "+axis)
-                for edge in ("cut pointer","cut previous"):
-                    units.value(edge+axis,edge+axis,"cut source unit",3,source=1,target=1)
-                    calc(node,edge+axis,edge+axis,factor=8)
-                calc(node,"stroke"+axis,"cut pointer"+axis,2,"cut previous"+axis)
+                units.value("cut anchor",chain.world(slot,0)+axis,"chain origin "+axis,2)
+                units.value("strand start"+axis,"cut anchor",factor=8,target=1)
+            else:
+                calc(node,"cut pointer"+axis,"pointer"+axis,factor=16)
+                calc(node,"cut pointer"+axis,"cut pointer"+axis,1,"sample residual "+axis)
     for j in range(1,chain.capacities()[slot]+2):
         tail = j>chain.capacities()[slot]
         chosen = f"cut/found {slot}.{j}"

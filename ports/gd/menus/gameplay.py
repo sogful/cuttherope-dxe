@@ -457,25 +457,29 @@ class roundbuilder:
         g.compare("game/press","pointer consumed",0,"game/press objects")
         g.compare("game/press objects","game/layout",25,"expansion/press",1)
         self.calc("game/pop bubble","game/acceleration","game/gravity")
-        g.assign("cut/sample drag","cut slot",-1)
-        g.assign("cut/sample drag","cut best order",2*slots["grab"]+1)
+        g.assign("cut/test segment","cut slot",-1)
+        g.assign("cut/test segment","cut best order",2*slots["grab"]+1)
         self.calc("game/tap","cut best","cut reach",factor=precision*precision)
         g.assign("game/tap","cut slot",-1)
         self.calc("game/sample","slice phase","slice armed")
         g.compare("game/sample","game/one",1,"cut/check drag")
         for axis in axes:
-            self.calc("cut/check drag","slice delta "+axis,"pointer"+axis,2,"previous"+axis)
+            self.calc("cut/check drag","slice delta "+axis,"sample screen "+axis,2,"previous screen "+axis,factor=precision)
+            self.calc("cut/check drag","slice delta "+axis,"slice delta "+axis,1,"sample residual "+axis)
+            self.calc("cut/check drag","slice delta "+axis,"slice delta "+axis,2,"previous residual "+axis)
             self.calc("cut/check drag","slice squared "+axis,"slice delta "+axis,3,"slice delta "+axis)
         self.calc("cut/check drag","slice squared","slice squared x",1,"slice squared y")
         g.compare("cut/check drag","slice phase",0,"cut/first movement")
         g.compare("cut/check drag","slice phase",1,"cut/continued movement")
-        g.compare("cut/first movement","slice squared",24,"cut/sample drag",1)
+        threshold = math.ceil((5*presentation.unit*precision)**2)
+        g.compare("cut/first movement","slice squared",threshold-1,"cut/sample drag",1)
         g.compare("cut/continued movement","slice squared",0,"cut/sample drag",1)
         g.assign("cut/sample drag","slice armed",1)
+        ropes.swipehistory(self)
         for n in range(slots["grab"]):
             ropes.cutting(self,n)
         for n in range(slots["grab"]):
-            for node in ("game/tap","cut/sample drag"):
+            for node in ("game/tap","cut/test segment"):
                 g.compare(node,"cut slot",n,f"cut/release {n}")
         trails.buildtrail(self)
         for axis in axes:
