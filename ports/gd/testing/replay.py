@@ -1,5 +1,6 @@
 import argparse
 import json
+import math
 from pathlib import Path
 
 
@@ -16,6 +17,7 @@ def command(route, items, hz=30, extra=()):
     fields = [items[name] for name in names]
     clock = items["game/frame"] if hz==60 else items["results/played"]
     values = [room, clock, items["game/active"], len(fields), *fields]
+    fractional = route.get("coordinate_format") == "float"
     events = route["events"]
     if len(events) > 4096:
         raise ValueError("recording exceeds the probe event limit")
@@ -23,8 +25,13 @@ def command(route, items, hz=30, extra=()):
     previous = -1
     held = False
     for frame, action, x, y in events:
-        if any(type(n) != int for n in (frame, action, x, y)):
-            raise ValueError("pointer events require integer coordinates and timestamps")
+        if type(frame) != int or type(action) != int:
+            raise ValueError("pointer events require integer timestamps and actions")
+        if fractional:
+            if any(type(n) not in (int,float) or not math.isfinite(n) for n in (x,y)):
+                raise ValueError("pointer coordinates must be finite")
+        elif any(type(n) != int for n in (x,y)):
+            raise ValueError("pointer coordinates must be integers")
         if not previous <= frame <= 36000 or frame < 0 or not (0 <= x <= 2560 and 0 <= y <= 1440):
             raise ValueError("pointer event is outside the recording")
         if action not in (-1, 0, 1) or (action != -1 and bool(action) == held):
@@ -35,7 +42,8 @@ def command(route, items, hz=30, extra=()):
         values.extend(((frame*hz+59)//60, action, x, y))
     if held:
         raise ValueError("recording ends with a held button")
-    return "replay-screen " + " ".join(map(str, values))
+    prefix = "replay-screen-float " if fractional else "replay-screen "
+    return prefix + " ".join(map(str, values))
 
 
 if __name__ == "__main__":

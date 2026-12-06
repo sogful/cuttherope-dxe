@@ -29,7 +29,8 @@ class probe : public CCObject
     int filmlength = 0;
     struct pointevent
     {
-        int tick, down, x, y;
+        int tick, down;
+        float x, y;
     };
     std::vector<pointevent> inputs;
     std::vector<int> observed;
@@ -156,8 +157,9 @@ class probe : public CCObject
 
     bool arm(std::string const &command)
     {
-        bool screen = command.rfind("replay-screen ", 0) == 0;
-        std::istringstream args(command.substr(screen ? 14 : 7));
+        bool fractional = command.rfind("replay-screen-float ", 0) == 0;
+        bool screen = fractional || command.rfind("replay-screen ", 0) == 0;
+        std::istringstream args(command.substr(fractional ? 20 : screen ? 14 : 7));
         int level, clock, active, count, columns;
         if (!(args >> level >> clock >> active >> columns) || level < 1 || level > 100 ||
             clock < 1 || clock > 9999 || active < 1 || active > 9999 || columns < 0 || columns > 96)
@@ -334,7 +336,8 @@ class probe : public CCObject
         }
         fs::remove(commandpath);
         std::ostringstream out;
-        if (command.rfind("replay ", 0) == 0 || command.rfind("replay-screen ", 0) == 0)
+        if (command.rfind("replay ", 0) == 0 || command.rfind("replay-screen ", 0) == 0 ||
+            command.rfind("replay-screen-float ", 0) == 0)
             out << (arm(command) ? "armed" : "invalid replay");
         else if (command.rfind("test-clock ",0)==0 && play && menu(play->m_level))
         {
