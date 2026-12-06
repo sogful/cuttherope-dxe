@@ -17,11 +17,14 @@ def build(g):
     top=math.ceil(pointeroriginy+camera_bottom+camera_height)+1
     for axis in "xy":
         horizontal=axis=="x"
+        shelf="rail/strip shelf "+axis
+        shift=-4700 if horizontal else -5200
+        g.move("boot/start",shelf,0,-shift)
         start,end=(leftedge,rightedge) if horizontal else (bottom,top)
         for coordinate in range(start,end):
             x,y=(coordinate+.5,(bottom+top)/2) if horizontal else ((leftedge+rightedge)/2,coordinate+.5)
             width,height=(1.02,top-bottom) if horizontal else (rightedge-leftedge,1.02)
-            g.object(1816,x,y+originy-pointeroriginy,{57:g.group(cells),80:block,128:width/30,129:height/30,155:1})
+            g.object(1816,x,y+originy-pointeroriginy+shift,{57:f"{g.group(cells)}.{g.group(shelf)}",80:block,128:width/30,129:height/30,155:1})
     quiet=g.group("rail/strip enter")
     g.text(f"inf_inp:3 {block} {quiet} {g.group(left)} {g.group(down)} {g.group(reset)} 0 0",700,1340)
     desktop="rail/desktop ready"

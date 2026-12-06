@@ -14,7 +14,7 @@ def build(demo):
     normal = demo.catalog["cursor#image"]
     arrowwidth = round(normal["width"]*factor)
     arrowheight = round(normal["height"]*factor)
-    dx,dy = -arrowwidth-8,arrowheight+8
+    dx,dy = -arrowwidth-2,arrowheight+2
     tip = "cursor/ship tip"
     raw = "cursor/uncorrected tip"
     touch = "cursor/touch artwork"
@@ -52,7 +52,10 @@ def build(demo):
                           ("cursor/check jetpack",True),("cursor/hide jetpack",False)):
         g.trigger(event,1007,{51:g.group(mouse),35:int(not usekeys),10:0})
         g.trigger(event,1007,{51:g.group(ship),35:int(usekeys),10:0})
-    g.text(f"inf_inp:2 cursor {g.group(mouse)}",700,1420)
+    physical = "cursor/physical pointer"
+    marker = g.group(physical)
+    g.object(2016,*anchor,{57:marker,274:marker,155:1})
+    g.text(f"inf_inp:2 cursor {marker}",700,1420)
     g.text(f"inf_inp:2 modLoaded {g.group('cursor/mod ready')}",700,1395)
     g.assign("cursor/mod ready","cursor/mod",1)
     g.text(f"inf_inp:2 modLoadedMobile {g.group('cursor/mobile ready')}",700,1370)
@@ -87,7 +90,7 @@ def build(demo):
     g.compare(enable,"cursor/mod",1,"cursor/hide jetpack")
     g.trigger("cursor/hide jetpack",2899,{162:1})
     g.compare("cursor/hide jetpack","cursor/mobile",1,"cursor/mobile ready")
-    g.spawn("cursor/mouse press","cursor/hide jetpack")
+    g.spawn("cursor/desktop press","cursor/hide jetpack")
     start = g.group("cursor/jetpack start")
     cx,cy = originx+camera_width/2,originy+camera_bottom+camera_height/2
     station = g.group("cursor/jetpack portals")
@@ -119,17 +122,28 @@ def build(demo):
             g.object(1,x,y,{**solid,128:2,129:1.1})
 
     block = 40
-    g.object(1816,anchor[0]+dx,anchor[1]+dy,{57:g.group(ship),80:block,94:1,128:.01,129:.01,155:1})
+    grid = "cursor/jetpack surface"
+    g.object(1816,anchor[0]+dx,anchor[1]+dy,{57:f"{g.group(ship)}.{g.group(grid)}",80:block,94:1,128:.01,129:.01,155:1})
     poll = "cursor/poll jetpack"
-    g.spawn(enable,poll,1/30)
-    g.compare(poll,"cursor/source",1,sample)
-    g.spawn(poll,poll,1/30)
+    arm = "cursor/schedule jetpack sample"
+    tick = "cursor/advance jetpack sample"
+    g.assign(arm,"cursor/poll queued",1)
+    g.spawn(arm,poll,1/30)
+    g.assign(poll,"cursor/poll queued",0)
+    g.compare(poll,"cursor/source",1,tick)
+    g.compare(tick,"cursor/one",1,sample)
+    g.compare(tick,"cursor/poll queued",0,arm)
+    for event in ("cursor/check jetpack","cursor/default jetpack"):
+        g.compare(event,"cursor/poll queued",0,arm)
     g.trigger(sample,901,{51:g.group(ship),100:1,138:1,10:0})
     g.assign("boot/start","cursor/one",1)
     for axis,edge,extent,startvalue in (("x",left,camera_width,round(pointeroriginx)),
                                        ("y",bottom,camera_height,round(pointeroriginy+camera_bottom))):
         cross = camera_height if axis=="x" else camera_width
         crossedge = bottom if axis=="x" else left
+        shelf = "cursor/jetpack shelf "+axis
+        shift = -3700 if axis=="x" else -4200
+        g.move("boot/start",shelf,0,-shift)
         g.assign(sample,"cursor/jetpack "+axis,startvalue)
         g.assign(sample,"cursor/binary "+axis,0)
         g.assign("boot/start","cursor/jetpack "+axis,startvalue+extent//2)
@@ -138,14 +152,11 @@ def build(demo):
             block += 1
             for pos in range(step,extent,4*step):
                 span = min(2*step,extent-pos)
-                for stripe in range(0,span,48):
-                    band = min(48,span-stripe)
-                    along = edge+pos+stripe+band/2
-                    for offset in range(-2,cross+2,64):
-                        length = min(64,cross+2-offset)
-                        center = crossedge+offset+length/2
-                        x,y,w,h = (along,center,band,length) if axis=="x" else (center,along,length,band)
-                        g.object(1816,x,y,{80:block,128:w/30,129:h/30,155:1})
+                along = edge+pos+span/2
+                length = cross+4
+                center = crossedge+cross/2
+                x,y,w,h = (along,center,span,length) if axis=="x" else (center,along,length,span)
+                g.object(1816,x,y+shift,{57:f"{g.group(shelf)}.{g.group(grid)}",80:block,128:w/30,129:h/30,155:1})
             switch = f"cursor/read jetpack {axis} {step}"
             parity = g.item("cursor/binary "+axis)
             dest = g.item("cursor/jetpack "+axis)
@@ -154,6 +165,14 @@ def build(demo):
                                    478:1,481:2,482:3,479:1})
             g.trigger(sample,3619,{80:parity,476:1,51:dest,478:1,480:1,482:3,479:step})
 
+    g.toggle("boot/start",grid,False)
+    for active,events in ((True,("cursor/check jetpack","cursor/default jetpack")),
+                          (False,("cursor/hide jetpack","cursor/touch press"))):
+        change = "cursor/enable jetpack grid" if active else "cursor/disable jetpack grid"
+        for event in events:
+            g.compare(event,"cursor/grid enabled",int(not active),change)
+        g.toggle(change,grid,active)
+        g.assign(change,"cursor/grid enabled",int(active))
     g.trigger(sample,901,{51:g.group(tip),71:g.group(raw),100:1,10:0})
     for axis,sign,edge,amount,size in (("x",1,round(pointeroriginx)+camera_width,arrowwidth+13-dx,arrowwidth),
                                        ("y",-1,round(pointeroriginy+camera_bottom),arrowheight+13+dy,arrowheight)):
@@ -183,9 +202,17 @@ def build(demo):
             g.toggle(change,f"{face} {flipped}",True)
 
     compatible = "cursor/read screen coordinates"
+    align = "cursor/align mouse artwork"
+    g.trigger(align,901,{51:g.group(mouse),71:marker,100:1,10:0})
+    for event in ("intro/show home","cursor/mouse press"):
+        g.compare(event,"rail/desktop",1,align)
     for axis,center,screen,extent in (("x",cx,"mouseX","windowWidth"),
                                       ("y",pointeroriginy+camera_bottom+camera_height/2,"mouseY","windowHeight")):
         position = g.item("cursor/screen "+axis)
+        previous = g.item("cursor/last visual "+axis)
+        delta = g.item("cursor/visual delta "+axis)
+        g.trigger(compatible,3619,{80:position,476:1,95:previous,477:1,51:delta,478:1,481:2,482:3,479:1,578:1})
+        g.trigger(align,3619,{80:position,476:1,51:previous,478:1,482:3,479:1})
         size = g.item("cursor/screen extent "+axis)
         offset = g.item("cursor/from center "+axis)
         dest = g.item("mouse "+axis)
@@ -203,6 +230,9 @@ def build(demo):
         g.trigger(compatible,3619,{80:residual,476:1,95:rounded,477:1,51:residual,478:1,481:2,479:1,482:3})
         g.trigger(compatible,1817,{80:dest,77:round(center)})
     g.assign("boot/start","camera/zoom width",camera_width)
+    g.trigger(compatible,3619,{80:g.item("cursor/visual delta x"),476:1,95:g.item("cursor/visual delta y"),477:1,
+                                51:g.item("cursor/visual motion"),478:1,481:1,482:3,479:1})
+    g.compare(compatible,"cursor/visual motion",0,align,1)
 
     for source,name,index in (("screen","mouse",0),("jetpack","key",1)):
         read = "cursor/read "+name
@@ -218,6 +248,9 @@ def build(demo):
             g.pending[tick].insert(0,g.pending[tick].pop())
         press = f"cursor/{name} press"
         release = f"cursor/{name} release"
+        if not index:
+            g.compare(press,"cursor/mobile",0,"cursor/desktop press")
+            press = "cursor/desktop press"
         g.assign(press,"cursor/source",index)
         if index:
             g.pending[press].extend(g.pending[sample])
@@ -239,7 +272,7 @@ def build(demo):
         action = "hud/pause request" if key=="p" else "game/restart request"
         g.text(f"inf_inp:1 {key} 1 {g.group(action)}",735,1395-25*i)
     from . import pointerprecision
-    pointerprecision.build(g,mouse,round(cx),round(pointeroriginy+camera_bottom+camera_height/2))
+    pointerprecision.build(g,physical,round(cx),round(pointeroriginy+camera_bottom+camera_height/2))
     from .touch import mobile
     mobile(g,touch,left,bottom,camera_width,camera_height,pointeroriginy-originy)
     beneathplayer(g)
