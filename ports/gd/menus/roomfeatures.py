@@ -74,7 +74,7 @@ def channel(g,tick,slot,init,clear,action):
         g.compare(tick,flag,1,action)
 
 
-def pump(builder,entry,x,y,n,init,clear):
+def pump(builder,entry,x,y,n,init,clear,width):
     g=builder.g
     slot=f"pump{n}"
     angle=int(entry.get("angle"))
@@ -87,8 +87,14 @@ def pump(builder,entry,x,y,n,init,clear):
     layout(g,init,clear,group,slot,x,y)
     rotate(builder,init,group,angle+90)
     rotate(builder,clear,group,-angle-90)
-    for axis,v in zip("xy",direction(angle)):
-        g.assign(init,slot+" direction "+axis,v)
+    from .chain import display, equations, f32
+    setup=equations(g,init)
+    theta=f32(math.radians(angle+90))
+    for axis,component,origin in (("x",math.sin(theta),1280+3*(float(entry.get("x"))-width/2)),
+                                  ("y",math.cos(theta),-3*float(entry.get("y")))):
+        g.assign(init,slot+" direction "+axis,round(component*1024))
+        setup.const(slot+" jet direction "+axis,f32(component))
+        setup.const(slot+" jet origin "+axis,origin)
     tick,press,hit=(f"cushion/{n} "+s for s in ("tick","test","press"))
     g.assign(clear,slot+" delay",0)
     g.assign(init,slot+" age",12)
@@ -99,22 +105,33 @@ def pump(builder,entry,x,y,n,init,clear):
     channel(g,"expansion/press",slot,init,clear,press)
     if press in g.pending:
         return
-    within(builder,press,"pointer",slot,round(87.5*unit),hit)
+    for axis,shift in (("x",7.5),("y",-7.5)):
+        builder.calc(press,"feature "+axis,"pointer"+axis,2,slot+axis,factor=16)
+        builder.calc(press,"feature "+axis,"feature "+axis,1,"sample residual "+axis)
+        builder.calc(press,"feature "+axis,"feature "+axis,2,slot+axis+" residual")
+        g.trigger(press,1817,{80:g.item("feature "+axis),77:-round(shift*unit*16)})
+        builder.calc(press,"feature "+axis,"feature "+axis,absolute=True)
+    g.compare(press,"feature x",round(87.5*unit*16)+1,hit+" tapped x",2)
+    g.compare(hit+" tapped x","feature y",round(87.5*unit*16)+1,hit,2)
     g.assign(hit,"pointer consumed",1)
     g.assign(hit,"rope settling",0)
     g.assign(hit,slot+" delay",4)
     g.assign(hit,slot+" tracking",1)
     for axis in "xy":
-        builder.calc(hit,slot+" down "+axis,"mouse "+axis)
+        builder.calc(hit,slot+" last "+axis,"mouse "+axis,factor=16)
+        builder.calc(hit,slot+" last "+axis,slot+" last "+axis,1,"sample residual "+axis)
     g.assign("game/release",slot+" tracking",0)
     delay=hit+" countdown"
     g.compare("game/contacts",slot+" delay",0,delay,1)
     g.compare(delay,slot+" tracking",1,hit+" check drag")
     for axis in "xy":
-        builder.calc(hit+" check drag","jet drag "+axis,"mouse "+axis,2,slot+" down "+axis)
+        builder.calc(hit+" check drag","jet sample "+axis,"mouse "+axis,factor=16)
+        builder.calc(hit+" check drag","jet sample "+axis,"jet sample "+axis,1,"cursor/residual "+axis)
+        builder.calc(hit+" check drag","jet drag "+axis,"jet sample "+axis,2,slot+" last "+axis)
+        builder.calc(hit+" check drag",slot+" last "+axis,"jet sample "+axis)
         builder.calc(hit+" check drag","jet drag "+axis,"jet drag "+axis,3,"jet drag "+axis)
     builder.calc(hit+" check drag","jet drag squared","jet drag x",1,"jet drag y")
-    g.compare(hit+" check drag","jet drag squared",int((10*unit)**2),hit+" cancel",1)
+    g.compare(hit+" check drag","jet drag squared",int((10*unit*16)**2),hit+" cancel",1)
     g.assign(hit+" cancel",slot+" delay",0)
     g.compare(delay,slot+" delay",0,delay+" tick",1)
     g.trigger(delay+" tick",1817,{80:g.item(slot+" delay"),77:-1})
@@ -138,22 +155,36 @@ def pump(builder,entry,x,y,n,init,clear):
     for perpendicular,label in ((False,"depth"),(True,"width")):
         dot(builder,fire,label,"feature x","feature y",slot+" direction x",slot+" direction y",perpendicular)
     builder.calc(fire,"width","width",absolute=True)
-    length=round(624*unit*16)
-    g.compare(fire,"depth",0,hit+" front",1)
+    builder.calc(fire,"jet gap x","feature x")
+    g.trigger(fire,1817,{80:g.item("jet gap x"),77:round(2*unit*16)})
+    builder.calc(fire,"jet gap x","jet gap x",absolute=True)
+    builder.calc(fire,"jet gap y","feature y",absolute=True)
+    g.compare(fire,"jet gap x",round((624+56)*unit*16)+1,hit+" field x",2)
+    g.compare(hit+" field x","jet gap y",round((624+52)*unit*16)+1,hit+" field",2)
+    g.compare(hit+" field","depth",0,hit+" front",1)
     g.compare(hit+" front","depth",round((624+87.5)*unit*16),hit+" range",2)
     blow=hit+" blow"
     g.compare(hit+" range","width",round(175*unit*16),blow,2)
-    g.assign(blow,"jet length",length)
-    builder.calc(blow,"jet force","jet length",2,"depth",factor=2*stepseconds)
+    jet=equations(g,blow)
+    v=jet.value
     for axis in "xy":
-        builder.calc(blow,"jet component","jet force",3,slot+" direction "+axis,factor=1024,divide=True)
-        builder.calc(blow,axis,axis,1,"jet component")
+        v("jet offset","world candy "+axis,slot+" jet origin "+axis,2)
+        v("jet projection "+axis,"jet offset",slot+" jet direction "+axis,3)
+    v("jet depth","jet projection x","jet projection y")
+    jet.const("jet length",624)
+    v("jet force","jet length","jet depth",2,factor=2*stepseconds)
+    for axis in "xy":
+        v("jet component","jet force",slot+" jet direction "+axis,3)
+        v("world candy "+axis,"jet component",mode=1)
+        display(v,axis,"world candy "+axis,"chain candy "+axis)
+        v(axis,"chain candy "+axis,target=1)
+        v("chain published "+axis,axis,source=1,target=1)
 
 
 #//////////////////////////////////////////////////////////////////////#
 
 
-def rail(builder,entry,x,y,n,rank,init,clear):
+def rail(builder,entry,x,y,n,rank,init,clear,width,height):
     g=builder.g
     axis="y" if entry.get("moveVertical")=="true" else "x"
     sign=1 if axis=="x" else -1
@@ -196,13 +227,26 @@ def rail(builder,entry,x,y,n,rank,init,clear):
         g.toggle(clear,art,False)
     test,press,drag=(name+" "+s for s in ("test","press","drag"))
     channel(g,"expansion/press",name,init,clear,test)
-    for tag,value in (("min",min(start,end)),("max",max(start,end)),("origin",x if axis=="x" else y)):
-        g.assign(init,name+" "+tag,value)
+    pin = (float(entry.get("x"))-width/2 if axis=="x" else height/2-float(entry.get("y")))*scale
+    low = pin-sign*float(entry.get("moveOffset",0))*scale
+    high = low+sign*float(entry.get("moveLength"))*scale
+    g.assign(init,name+" min",round(min(low,high)*16))
+    g.assign(init,name+" max",round(max(low,high)*16))
+    g.assign(init,name+" origin",x if axis=="x" else y)
     g.assign(clear,name+" displacement",0)
     g.spawn(clear,name+" apply")
     if test in g.pending:
         return
-    within(builder,test,"pointer",slot,round(65*unit),press)
+    for coordinate in "xy":
+        delta="rail hit "+coordinate
+        builder.calc(test,delta,"pointer"+coordinate,factor=16)
+        builder.calc(test,delta,delta,1,"sample residual "+coordinate)
+        builder.calc(test,delta,delta,2,slot+coordinate+"fixed",factor=1 if coordinate=="x" else -1)
+    radius=math.ceil(65*unit*16)
+    g.compare(test,"rail hit x",-radius,press+" left",1)
+    g.compare(press+" left","rail hit x",radius,press+" right",2)
+    g.compare(press+" right","rail hit y",-radius,press+" top",1)
+    g.compare(press+" top","rail hit y",radius,press,2)
     for node,held in ((press,True),(name+" release",False)):
         g.toggle(node,name+" rest",not held)
         g.toggle(node,name+" held",held)
@@ -215,21 +259,32 @@ def rail(builder,entry,x,y,n,rank,init,clear):
     sample=drag+" sample"
     g.compare("game/before physics",name+" dragging",1,sample)
     for coordinate in "xy":
-        builder.calc(press,name+" pointer "+coordinate,"mouse "+coordinate)
-        builder.calc(sample,"rail moved "+coordinate,"mouse "+coordinate,2,name+" pointer "+coordinate,absolute=True)
-        builder.calc(sample,name+" pointer "+coordinate,"mouse "+coordinate)
+        for event,residual in ((press,"sample residual "),(sample,"cursor/residual ")):
+            builder.calc(event,"rail mouse "+coordinate,"mouse "+coordinate,factor=16)
+            builder.calc(event,"rail mouse "+coordinate,"rail mouse "+coordinate,1,residual+coordinate)
+        builder.calc(press,name+" pointer "+coordinate,"rail mouse "+coordinate)
+        builder.calc(sample,"rail moved "+coordinate,"rail mouse "+coordinate,2,name+" pointer "+coordinate,absolute=True)
+        builder.calc(sample,name+" pointer "+coordinate,"rail mouse "+coordinate)
     builder.calc(sample,"rail moved","rail moved x",1,"rail moved y")
     g.compare(sample,"rail moved",0,drag,1)
     builder.calc(drag,"rail position","mouse "+axis,2,"game/mouse origin "+axis)
     if axis=="y":
         builder.calc(drag,"rail position","rail position",2,"viewport/offset")
+    builder.calc(drag,"rail position","rail position",factor=16)
+    builder.calc(drag,"rail position","rail position",1,"cursor/residual "+axis)
     for tag,mode in (("min",2),("max",1)):
         builder.calc(drag,"rail bound","rail position",2,name+" "+tag)
         g.compare(drag,"rail bound",0,drag+" "+tag,mode)
         builder.calc(drag+" "+tag,"rail position",name+" "+tag)
-    builder.calc(drag,slot+axis,"rail position")
-    builder.calc(drag,slot+axis+"fixed","rail position",factor=16)
-    builder.calc(drag,name+" displacement","rail position",2,name+" origin")
+    from .chain import equations, world
+    v=equations(g,drag).value
+    v("rail world position","rail position","chain unit",4,source=1)
+    v("rail world position","chain origin "+axis,mode=1)
+    v(world(n,0)+axis,"rail world position")
+    builder.calc(drag,f"chain pin {n} {axis}","rail position")
+    builder.calc(drag,slot+axis+"fixed","rail position")
+    builder.calc(drag,slot+axis,"rail position",factor=16,divide=True)
+    builder.calc(drag,name+" displacement",slot+axis,2,name+" origin")
     g.assign(drag,slot+"taut ticks",0)
     g.spawn(drag,name+" apply")
     previous=name+" previous"
@@ -296,6 +351,8 @@ def pose(builder,index,entry,group,slot,x,y,angle,init,clear,update):
 
 
 def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
+    from .chain import capacities, display, equations, f32
+    from .gameplay import mapdoc
     g=builder.g
     slot=f"hat{n}"
     other=f"hat{mate}"
@@ -323,8 +380,20 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
     rotate(builder,init,group,angle)
     dx,dy=8*math.sin(math.radians(angle)),-8*math.cos(math.radians(angle))
     g.move(init,ink,dx,dy)
+    size=mapdoc(index).find("./layer/map")
+    setup=equations(g,init)
+    for axis,anchor,origin in (("x",x,1280+3*(float(entry.get("x"))-int(size.get("width"))/2)),
+                               ("y",y,-3*float(entry.get("y")))):
+        g.assign(init,slot+" anchor "+axis,anchor)
+        setup.const(slot+" origin "+axis,origin)
     def update(node,a):
-        dx,dy=direction(a-90)
+        theta=f32(f32(a*f32(math.pi))/180)
+        sample=int(f32(f32(theta*1024)/f32(math.tau)))%1024
+        theta=f32(f32(sample*2*f32(math.pi))/1024)
+        normal=(f32(math.sin(theta)),f32(math.cos(theta)))
+        for axis,component in zip("xy",normal):
+            equations(g,node).const(slot+" exit "+axis,component)
+        dx,dy=(round(component*1024) for component in normal)
         g.assign(node,slot+" normal x",dx)
         g.assign(node,slot+" normal y",dy)
         normal=(dx/1024,dy/1024)
@@ -365,35 +434,48 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
         g.assign(hit,other+" cooldown",50)
         g.spawn(hit,slot+" flash")
         g.toggle(hit,"game/candy",False)
+        v=equations(g,hit).value
         for axis in "xy":
-            v="hat velocity "+axis
-            builder.calc(hit,"hat square "+axis,v,3,v)
-            builder.calc(hit,"hat abs "+axis,v,absolute=True)
-        builder.calc(hit,"hat norm squared","hat square x",1,"hat square y")
-        builder.calc(hit,"hat speed","hat abs x",1,"hat abs y")
-        g.compare(hit,"hat speed",0,hit+" stationary")
-        g.assign(hit+" stationary","hat speed",1)
+            v("hat incident","chain candy step "+axis,"hat inverse step",3)
+            v("hat square "+axis,"hat incident","hat incident",3)
+            v("hat abs "+axis,"hat incident",absolute=True)
+        v("hat norm squared","hat square x","hat square y")
+        v("hat speed","hat abs x","hat abs y")
         for _ in range(4):
-            builder.calc(hit,"hat quotient","hat norm squared",4,"hat speed")
-            builder.calc(hit,"hat speed","hat speed",1,"hat quotient",.5)
-        builder.calc(hit,"hat exit speed","hat speed",3,"hat speed ratio",factor=1024,divide=True)
+            v("hat quotient","hat norm squared","hat speed",4)
+            v("hat speed","hat speed","hat quotient",factor=.5)
+        v("hat exit speed","hat speed",factor=.9)
+        v("hat exit speed","hat exit speed",factor=1.4)
         g.assign(hit,"rope settling",0)
-        g.assign(hit,"game/float",0)
-        builder.calc(hit,"game/acceleration","game/gravity")
         g.toggle(hit,"game/floating bubble",False)
-        for k in range(7):
-            g.compare(hit,f"grab{k}state",1,f"cut/release {k}")
+        for k,capacity in enumerate(capacities()):
+            release=f"hats/release {k}"
+            g.compare(hit,f"grab{k}state",1,release)
+            if release not in g.pending:
+                g.assign(release,f"cut link {k}",capacity+1)
+                g.compare(release,"game/one",1,f"cut/release {k}")
     if test in g.pending:
         return
     exit=f"hats/exit {n}"
     g.compare("hats/emerge","hats/destination",n,exit)
+    v=equations(g,exit).value
     for axis in "xy":
-        builder.calc(exit,axis,slot+axis,factor=16)
-        builder.calc(exit,axis,axis,1,slot+axis+" residual")
-        builder.calc(exit,"exit offset",slot+" normal "+axis,factor=16*16*unit/1024)
-        builder.calc(exit,axis,axis,1,"exit offset")
-        builder.calc(exit,"exit velocity","hat exit speed",3,slot+" normal "+axis,factor=1024,divide=True)
-        builder.calc(exit,"last"+axis,axis,2,"exit velocity")
+        pos="world candy "+axis
+        prev="world candy last"+axis
+        v("hat movement",slot+axis,slot+" anchor "+axis,2,source=1,other=1,factor=4.5)
+        v(pos,slot+" origin "+axis,"hat movement")
+        v("hat offset",slot+" exit "+axis,factor=16)
+        v(pos,"hat offset",mode=1)
+        v("hat exit component","hat exit speed",slot+" exit "+axis,3)
+        v("hat exit component","hat exit component",factor=60,divide=True)
+        v(prev,pos,"hat exit component",2)
+        for key,value in ((axis,pos),("last"+axis,prev)):
+            display(v,axis,value,"chain candy "+key)
+            v(key,"chain candy "+key,target=1)
+            v("chain published "+key,key,source=1,target=1)
+    g.compare(exit,"game/float",1,"hats/restore bubble")
+    if "hats/restore bubble" not in g.pending:
+        g.toggle("hats/restore bubble","game/floating bubble",True)
     g.spawn(exit,slot+" flash")
     g.toggle(exit,"game/candy",True)
     #//////////////////////////////////////////////////////////////////////#
@@ -517,10 +599,9 @@ def spider(builder,entry,n,init,clear):
     g.toggle(init,name+" pose 0",True)
     g.toggle(init,name+" pose 1",False)
     g.assign(init,name+" age",-44)
-    length=float(entry.get("length","0"))
-    if float(entry.get("radius",-1))>=0:
-        length=float(entry.get("radius"))+14
-    g.assign(init,name+" duration",max(1,math.ceil((length+35)*3/117/stepseconds)))
+    from .chain import dimensions
+    segments=(dimensions(entry)[0]+1)*4
+    g.assign(init,name+" duration",math.ceil(segments*70/117/stepseconds))
     g.assign(init,name+" attached",1)
     g.assign(clear,name+" attached",0)
     reset=name+" rewind"
@@ -557,6 +638,7 @@ def spider(builder,entry,n,init,clear):
 
 
 def features(builder):
+    from .chain import equations, f32
     from .gameplay import mapdoc, readmap
     g=builder.g
     g.spawn("game/before physics","features/move")
@@ -565,8 +647,9 @@ def features(builder):
     g.compare("features/move","game/layout",25,"expansion/motion",1)
     g.assign("game/prepare","hats/transit",0)
     g.spawn("game/contacts","hats/ready")
-    g.compare("game/step","hats/transit",0,"hats/count transit",1)
+    g.compare("game/before physics","hats/transit",0,"hats/count transit",1)
     g.trigger("hats/count transit",1817,{80:g.item("hats/transit"),77:-1})
+    g.compare("hats/count transit","hats/transit",0,"chain/ropes",1)
     g.compare("hats/count transit","hats/transit",0,"hats/emerge")
     g.spawn("game/step","hats/tick")
     for box in range(2,5):
@@ -586,7 +669,7 @@ def features(builder):
             _,parts=readmap(index)
             design=mapdoc(index).find("./layer/gameDesign")
             speed=float(design.get("ropePhysicsSpeed","1"))
-            g.assign(init,"hat speed ratio",round(1024*.9375/speed))
+            equations(g,init).const("hat inverse step",f32(1/f32(f32(.016)*f32(f32(1.4)*speed))))
             counts=Counter()
             hats=[e for e,_,_ in parts if e.tag=="sock"]
             for entry,x,y in parts:
@@ -598,9 +681,10 @@ def features(builder):
                     slot={"sock":"hat","pump":"pump","electro":"electrode"}[kind]+str(n)
                     roundcontacts.subpixel(g,init,slot,entry,int(size.get("width")),int(size.get("height")),scale,16)
                 if kind=="pump":
-                    pump(builder,entry,x,y,n,init,clear)
+                    pump(builder,entry,x,y,n,init,clear,int(size.get("width")))
                 if kind=="grab" and float(entry.get("moveLength",-1))>0:
-                    rail(builder,entry,x,y,n,counts["track"],init,clear)
+                    size=mapdoc(index).find("./layer/map")
+                    rail(builder,entry,x,y,n,counts["track"],init,clear,int(size.get("width")),int(size.get("height")))
                     counts["track"]+=1
                 if kind=="grab" and entry.get("spider")=="true":
                     spider(builder,entry,n,init,clear)

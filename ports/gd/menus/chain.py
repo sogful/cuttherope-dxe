@@ -1,6 +1,5 @@
 import math
 import struct
-import re
 from fractions import Fraction
 from functools import cache
 
@@ -39,12 +38,6 @@ class equations:
         if absolute:
             fields[578]=1
         g.trigger(self.node,3619,fields)
-        # perform one binary32 position addition inside the double-precision gd timer.
-        if mode and re.fullmatch(r"world (?:candy|\d+\.\d+) [xy]|chain head [xy]",dest):
-            bias="chain single precision"
-            self.value(bias,dest,"chain float shift",3)
-            for operation in (1,2):
-                g.trigger(self.node,3619,{57:self.groups,51:g.item(dest),478:2,80:g.item(bias),476:2,479:1,482:3,480:operation})
 
     def const(self,dest,number):
         if abs(number-round(number,3))<1e-10:
@@ -98,9 +91,6 @@ def level(builder,init,clear,parts,width,height,scale,speed,force):
     g=builder.g
     eq=equations(g,init)
     unit=scale*precision/3
-    # 2**29 expands a double ulp to the float ulp at the coordinate's own magnitude.
-    eq.value("chain float shift","game/one",source=1,factor=32768)
-    eq.value("chain float shift","chain float shift",factor=16384)
     eq.const("chain unit",unit)
     eq.const("chain origin x",1280)
     eq.const("chain origin y",-height*1.5)
@@ -116,12 +106,17 @@ def level(builder,init,clear,parts,width,height,scale,speed,force):
         return (float(entry.get("x"))-width/2)*scale*precision,(height/2-float(entry.get("y")))*scale*precision
     for axis,coord in zip("xy",coords(candy)):
         for name in (axis,"last"+axis):
+            origin=1280 if axis=="x" else -height*1.5
+            eq.const("world candy "+name,origin+coord/unit)
             eq.const("chain candy "+name,coord)
             g.assign(init,"chain published "+name,round(coord))
     hooks=[entry for entry,_,_ in parts if entry.tag=="grab"]
     for n,capacity in enumerate(capacities()):
         g.assign(init,f"chain linger {n}",0)
         g.assign(init,f"chain fresh {n}",1)
+        eq.const(f"chain tail mass {n}",50)
+        eq.const(f"chain tail total {n}",51)
+        g.assign(init,f"cut link {n}",capacity+1)
         g.toggle(clear,attach(n),False)
         if n>=len(hooks):
             g.toggle(init,attach(n),False)
@@ -132,9 +127,10 @@ def level(builder,init,clear,parts,width,height,scale,speed,force):
         g.toggle(init,attach(n),attached)
         for j in range(1,capacity+1):
             g.toggle(init,member(n,j),j<=count)
+            g.assign(init,f"chain correction {n}.{j}",50)
             g.toggle(init,endpoint(n,j),j==count)
         eq.const(f"chain tail rest {n}",last*3)
-        eq.const(f"chain spacing {n}",1/divisor)
+        eq.const(f"chain spacing {n}",divisor)
         for axis,coord,goal in zip("xy",coords(hook),coords(candy)):
             origin=1280 if axis=="x" else -height*1.5
             pin=origin+coord/unit
@@ -154,32 +150,44 @@ def level(builder,init,clear,parts,width,height,scale,speed,force):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def constraint(eq,head,tail,rest,parentfixed=False,candy=False):
+def constraint(eq,head,tail,rest,parentfixed=False,candy=False,slot=None,correction=None):
     v=eq.value
     for axis in "xy":
         v("chain d"+axis,head+axis,tail+axis,2)
         v("chain sq"+axis,"chain d"+axis,"chain d"+axis,3)
         v("chain abs"+axis,"chain d"+axis,absolute=True)
     v("chain sq","chain sqx","chain sqy")
-    v("chain norm","chain absx","chain absy")
-    for _ in range(3):
+    v("chain norm","chain absx","chain absy",factor=.828)
+    for _ in range(2):
         v("chain quotient","chain sq","chain norm",4)
         v("chain norm","chain norm","chain quotient",factor=.5)
+    v("chain whole","chain norm",target=1)
+    v("chain fraction","chain norm","chain whole",2,other=1)
+    v("chain residual","chain sq")
+    v("chain residual","chain whole","chain whole",3,source=1,other=1,mode=2)
+    v("chain residual","chain fraction","chain whole",3,other=1,factor=2,mode=2)
+    v("chain residual","chain fraction","chain fraction",3,mode=2)
+    v("chain norm","chain residual","chain norm",4,factor=.5,mode=1)
     v("chain stretch","chain norm",rest,2)
     v("chain difference","chain norm","chain minimum",2,absolute=True)
     v("chain divisor","chain norm","chain minimum")
     v("chain divisor","chain divisor","chain difference",factor=.5)
+    if candy:
+        v("chain divisor","chain divisor",f"chain tail total {slot}",3)
+    else:
+        v("chain divisor","chain divisor",factor=100)
     v("chain ratio","chain stretch","chain divisor",4)
+    if candy:
+        v("chain head ratio","chain ratio",f"chain tail mass {slot}",3)
+    else:
+        v("chain head ratio","chain ratio",correction,3,other=1)
     for axis in "xy":
-        v("chain delta","chain d"+axis,"chain ratio",3)
-        if candy:
-            v("chain delta","chain delta",factor=51,divide=True)
-            v(tail+axis,"chain delta",mode=1)
-            v(head+axis,"chain delta",factor=50,mode=2)
-        else:
-            v(tail+axis,"chain delta",factor=.5,mode=1)
-            if not parentfixed:
-                v(head+axis,"chain delta",factor=.5,mode=2)
+        v("chain delta","chain d"+axis,"chain ratio" if candy else "chain head ratio",3)
+        v(tail+axis,"chain delta",mode=1)
+        if not parentfixed:
+            if candy:
+                v("chain delta","chain d"+axis,"chain head ratio",3)
+            v(head+axis,"chain delta",mode=2)
 
 
 def build(builder):
@@ -189,12 +197,10 @@ def build(builder):
     for axis in "xy":
         for key in (axis,"last"+axis):
             v("chain external",key,"chain published "+key,2,source=1,other=1)
-            v("chain candy "+key,"chain external",mode=1)
-            worldcandy(v,axis,key)
-    g.assign(node,"chain active count",0)
-    for n in range(len(capacities())):
-        g.compare(node,f"grab{n}state",1,"chain/count attached")
-    g.trigger("chain/count attached",1817,{80:g.item("chain active count"),77:1})
+            v("chain external","chain external","chain unit",4)
+            v("world candy "+key,"chain external",mode=1)
+    node="chain/ropes"
+    g.compare(builder.tick,"game/one",1,node)
     for n,capacity in enumerate(capacities()):
         make=f"contact/take grab{n}"
         cut=f"cut/release {n}"
@@ -209,16 +215,26 @@ def build(builder):
         builder.calc(cut,f"chain linger {n}",f"chain fade duration {n}")
         g.compare(node,f"grab{n}state",1,active)
         capture=f"chain/capture {n}"
-        g.compare(node,f"grab{n}state",2,capture)
+        g.compare(node,f"grab{n}state",2,capture+" available")
+        g.compare(capture+" available","hats/transit",0,capture)
         for axis in "xy":
             display(equations(g,capture).value,axis,"world candy "+axis,"chain candy "+axis)
         g.compare(capture,"game/one",1,f"contact/grab{n}")
         g.compare(node,f"chain linger {n}",0,linger,1)
         g.trigger(linger,1817,{80:g.item(f"chain linger {n}"),77:-1})
-        g.compare(linger,f"chain lingering full {n}",1,aftercut,2)
-        g.toggle(aftercut,attach(n),False)
-        g.compare(aftercut,"chain active count",0,f"chain/loose sweep {n}",1)
-        g.compare(linger,f"chain lingering full {n}",0,active,1)
+        g.compare(linger,f"chain lingering full {n}",0,aftercut)
+        weakened=equations(g,aftercut)
+        weakened.const(f"chain tail mass {n}",100000)
+        weakened.const(f"chain tail total {n}",100001)
+        for j in range(1,capacity+1):
+            g.assign(aftercut,"chain edge",255+j)
+            builder.calc(aftercut,"chain edge","chain edge",2,f"cut link {n}",factor=256,divide=True,rounding=2)
+            builder.calc(aftercut,f"chain correction {n}.{j}","chain edge",factor=50)
+        g.compare(aftercut,f"cut link {n}",capacity+1,aftercut+" tail")
+        g.toggle(aftercut+" tail",attach(n),False)
+        g.compare(linger,"game/one",1,active)
+        g.compare(linger,f"chain linger {n}",0,linger+" end")
+        g.toggle(linger+" end",attach(n),False)
         g.trigger(linger,1817,{80:g.item(f"chain lingering full {n}"),77:-1})
         g.assign(make,f"chain fresh {n}",1)
         fresh=f"chain/first {n}"
@@ -228,7 +244,7 @@ def build(builder):
         hold=equations(g,active).value
         for axis in "xy":
             start("chain spacing "+axis,"world candy "+axis,world(n,0)+axis,2)
-            start("chain spacing "+axis,"chain spacing "+axis,f"chain spacing {n}",3)
+            start("chain spacing "+axis,"chain spacing "+axis,f"chain spacing {n}",4)
             hold("chain pin change",f"grab{n}{axis}fixed",f"chain pin {n} {axis}",2,source=1,other=1)
             hold("chain pin change","chain pin change","chain unit",4)
             hold(world(n,0)+axis,"chain pin change",mode=1)
@@ -250,10 +266,11 @@ def build(builder):
                     hold("chain speed","chain point gravity",mode=1)
                 hold(prefix+"last"+axis,prefix+axis)
                 hold(prefix+axis,"chain speed",mode=1)
-            constraint(equations(g,sweep,member(n,j)),world(n,j-1),prefix,"chain rest",parentfixed=j==1)
+            constraint(equations(g,sweep,member(n,j)),world(n,j-1),prefix,"chain rest",
+                       parentfixed=j==1,correction=f"chain correction {n}.{j}")
             for axis in "xy":
                 equations(g,tail,endpoint(n,j)).value("chain head "+axis,prefix+axis)
-        constraint(equations(g,tail),"chain head ","world candy ",f"chain tail rest {n}",candy=True)
+        constraint(equations(g,tail),"chain head ","world candy ",f"chain tail rest {n}",candy=True,slot=n)
         for j in range(1,capacity+1):
             for axis in "xy":
                 equations(g,tail,endpoint(n,j)).value(world(n,j)+axis,"chain head "+axis)
@@ -261,7 +278,6 @@ def build(builder):
         for iteration in range(30):
             instance=n*30+iteration+1
             g.repeat(active,sweep,instance)
-            g.repeat(f"chain/loose sweep {n}","chain/tails",instance)
         draw=f"chain/material {n}"
         eq=equations(g,draw)
         # the first segment controls the braid, and the endpoint distance controls slack.

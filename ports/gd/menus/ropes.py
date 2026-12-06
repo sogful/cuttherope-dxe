@@ -314,6 +314,7 @@ def cutting(builder,slot):
                 for _,fields in g.pending[node][start:]:
                     fields[57] = groups
         g.assign(chosen,"cut found",1)
+        g.assign(chosen,f"cut link {slot}",j)
         g.assign(chosen,"cut slot",slot)
         calc(chosen,"cut best","cut distance")
         calc(chosen,"cut best order",name+" order")

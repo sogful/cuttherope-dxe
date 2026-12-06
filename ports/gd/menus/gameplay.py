@@ -355,7 +355,6 @@ class roundbuilder:
                     eq.value("grab distance","grab square x","grab square y")
                     eq.value("reach","grab distance",slot+"capture",2,other=1,target=1)
                     g.compare(event,"reach",1,hit,2)
-                    g.trigger(hit,1817,{80:g.item("chain active count"),77:1})
                     g.assign(hit,state,1)
                     g.toggle(hit,f"game/rope{n}",True)
                 elif kind=="star":
