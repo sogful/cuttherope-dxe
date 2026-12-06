@@ -73,6 +73,7 @@ class demo:
         self.langpark = {code:18000+i*690 for i,code in enumerate(self.locales)}
         self.hitboxes = {scene:[] for scene in screens}
         self.heldbuttons = {}
+        self.captionruns = []
         self.g.item("scene")
         self.g.item("level")
         self.g.item("language")
@@ -103,9 +104,15 @@ class demo:
             hidden = self.langpark[code] if code and code!="en" else 0
             language = (self.g.group("locale/"+code),) if code else ()
             groups = ".".join(map(str,(level,*language,*marks)))
-            for row in render(word,x,y+self.park[scene]+hidden,size,
-                              colour=foreground,maxwidth=width,language=code,outline_colour=outline):
-                self.g.objects.append({**row,57:groups,24:9 if scene=="quit" else 7,121:1,134:1})
+            rows = render(word,x,y+self.park[scene]+hidden,size,colour=foreground,
+                          maxwidth=width,language=code,outline_colour=outline)
+            self.addcaption(rows,groups,9 if scene=="quit" else 7,code)
+
+    def addcaption(self,rows,groups,layer,code):
+        run = [{**row,57:groups,24:layer,121:1,134:1} for row in rows]
+        self.g.objects.extend(run)
+        if code and run:
+            self.captionruns.append((code,run))
 
     def sprite(self,scene,key,x,y,width,height,extra=(),z=5,order=4,rotation=0,geometry=None):
         frame = self.catalog[key]
@@ -674,7 +681,7 @@ if __name__=="__main__":
     if not args.fixture:
         from .experiment import build
         build(args.output,defaultdata.parent/"build-report.json",data=args.data,
-              name=args.name or "Cut the Rope DX",font6=args.font6,english=args.english_test)
+              name=args.name or "Cut the Rope DX Test",font6=args.font6,english=args.english_test)
         raise SystemExit(0)
     compiled=demo(args.data,args.english_test,args.font6).build()
     export(args.output,args.name or "Swipe test",compiled.objects,compiled.colors,font=5 if args.font6 else None)

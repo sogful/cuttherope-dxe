@@ -122,8 +122,8 @@ def buildtutorials(builder):
                             placeletters(demo,line,x+span/2,cy-hidden,fontsize,span,marks,
                                          slots,letters,load,unload)
                             continue
-                        for row in demo.inkrows(line,x+span/2,cy,fontsize,g.tint("000000"),span,code):
-                            g.objects.append({**row,57:".".join(map(str,groups)),24:roundlayers.tutorialtext,121:1,134:1})
+                        rows = demo.inkrows(line,x+span/2,cy,fontsize,g.tint("000000"),span,code)
+                        demo.addcaption(rows,".".join(map(str,groups)),roundlayers.tutorialtext,code)
                     continue
                 frame = int(node.tag[8:])-1
                 if frame==9:

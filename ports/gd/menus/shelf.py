@@ -8,24 +8,31 @@ class gallery:
         self.top = 2180
         self.bottom = 140
 
-    def arrange(self, entries, grid=1):
+    def arrange(self, entries, grid=1, sprites=None):
+        if not entries:
+            return
         column = self.left
         upper = self.top
         width = 0
         measured = [(key,rows,bounds(rows)) for key,rows in entries.items()]
-        for key,rows,(x0,y0,x1,y1) in sorted(measured,key=lambda e:e[2][0]-e[2][2]):
+        if sprites is None:
+            measured.sort(key=lambda entry:entry[2][0]-entry[2][2])
+        else:
+            measured.sort(key=lambda entry:(-math.ceil((entry[2][2]-entry[2][0])/48),sprites[entry[0]]))
+        for key,rows,(x0,y0,x1,y1) in measured:
+            gap = 60 if len(rows)>=500 else 20
             dx = math.ceil((column-x0)/grid)*grid
             dy = math.floor((upper-y1)/grid)*grid
             if y0+dy < self.bottom and upper != self.top:
-                column += width+20
+                column += width
                 upper = self.top
                 width = 0
                 dx = math.ceil((column-x0)/grid)*grid
                 dy = math.floor((upper-y1)/grid)*grid
             if y0+dy<self.bottom:
                 raise ValueError(f"editor artwork too tall: {key} {y1-y0}")
-            upper = y0+dy-16
-            width = max(width,x1+dx-column)
+            upper = y0+dy-gap
+            width = max(width,x1+dx-column+gap)
             yield key,rows,dx,dy
         self.left = math.ceil(column+width+90)
 
@@ -58,21 +65,17 @@ def parkroundsprites(demo):
     art = demo.gallery = gallery(2000-originx)
     art.top -= originy
     art.bottom -= originy
-    byscene = defaultdict(lambda:defaultdict(list))
-    sceneids = {demo.viewgroup(name):name for name in demo.park}
+    sprites = defaultdict(list)
     for row in g.objects:
         if 108 in row:
-            scene = sceneids[int(str(row[57]).split(".",1)[0])]
-            byscene[scene][row[108]].append(row)
-    for scene,entries in byscene.items():
-        left = art.left
-        for linked,rows,dx,dy in art.arrange(entries):
-            g.trigger("boot/start",901,{51:linked,28:-dx,29:-dy,10:0})
-            for row in rows:
-                row[2] += dx
-                row[3] += dy
-                row[57] = f"{row[57]}.{linked}"
-        g.text(scene.title(),originx+(left+art.left)/2,2280,.65,g.tint("ffffff"))
+            sprites[row[108]].append(row)
+    names = {group:name.split("/",2)[-1].rsplit("/",1)[0] for name,group in g.groups.items() if group in sprites}
+    for linked,rows,dx,dy in art.arrange(sprites,sprites=names):
+        g.trigger("boot/start",901,{51:linked,28:-dx,29:-dy,10:0})
+        for row in rows:
+            row[2] += dx
+            row[3] += dy
+            row[57] = f"{row[57]}.{linked}"
 
     for node,(source,target) in g.routes.items():
         if source in ("rainbow","pause") and target not in ("rainbow","pause"):
@@ -101,8 +104,9 @@ def parkcaptions(demo):
     offsets = {}
     lines = defaultdict(list)
     entries = defaultdict(list)
+    translated = {id(row) for code,run in demo.captionruns for row in run}
     for row in g.objects:
-        if 108 in row or 57 not in row:
+        if 108 in row or 57 not in row or id(row) in translated:
             continue
         groups = str(row[57])
         rope = next((group for group in groups.split(".") if group in strands),None)
@@ -124,8 +128,12 @@ def parkcaptions(demo):
         for row in rows:
             row[2] += dx
             row[3] += dy
+    def placements():
+        yield from demo.gallery.arrange(entries,grid=32)
+        yield from languagerows(demo)
+
     shifts = {}
-    for key,rows,dx,dy in demo.gallery.arrange(entries,grid=32):
+    for key,rows,dx,dy in placements():
         extra = []
         for axis,value in ((28,dx//32),(29,dy//32)):
             high,low = divmod(value,32)
@@ -155,6 +163,30 @@ def parkcaptions(demo):
             row[3] += dy
     from .prototype import originx
     g.galleryend = demo.gallery.left+originx
+
+
+def languagerows(demo):
+    art = demo.gallery
+    bylanguage = defaultdict(list)
+    for code,rows in demo.captionruns:
+        bylanguage[code].append((rows,bounds(rows)))
+    right = art.left
+    top = art.top
+    for code in demo.locales:
+        runs = bylanguage[code]
+        if not runs:
+            continue
+        left = art.left
+        tallest = max(box[3]-box[1] for rows,box in runs)
+        for rows,(x0,y0,x1,y1) in runs:
+            dx = math.ceil((left-x0)/32)*32
+            dy = round((top-tallest/2-(y0+y1)/2)/32)*32
+            yield code,rows,dx,dy
+            left = x1+dx+16
+        top -= tallest+60
+        right = max(right,left)
+    art.left = math.ceil(right+60)
+    demo.captionruns.clear()
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -297,6 +329,8 @@ def localizescenes(demo):
 def parkintro(g):
     shelves = {str(v) for k,v in g.groups.items() if k.startswith("art/intro shelf ")}
     entries = defaultdict(list)
+    reveal = {str(fields[51]):fields for event,actions in g.pending.items() if event.startswith("intro/")
+              for kind,fields in actions if kind==901 and str(fields.get(51)) in shelves}
     for row in g.objects:
         last = str(row.get(57,"")).rsplit(".",1)[-1]
         if last in shelves:
@@ -306,7 +340,8 @@ def parkintro(g):
         for row in rows:
             row[2] += dx
             row[3] += dy
-        g.trigger("boot/start",901,{51:int(key),28:-dx,29:-dy,10:0})
+        reveal[key][28] -= dx
+        reveal[key][29] -= dy
 
 
 #//////////////////////////////////////////////////////////////////////#

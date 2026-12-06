@@ -126,8 +126,8 @@ def drawpopup(demo):
         groups = f"{demo.viewgroup(scene)}.{g.group('locale/'+code)}.{g.group('art/quit question')}"
         for i,line in enumerate(lines):
             y=245.4+(len(lines)-1)*12.3-i*24.6
-            for row in demo.textrows(line,286.2,y+demo.park[scene]+hidden,17.3,g.tint("ffffff"),155,code,g.tint("000000")):
-                g.objects.append({**row,57:groups,24:9,121:1,134:1})
+            rows = demo.textrows(line,286.2,y+demo.park[scene]+hidden,17.3,g.tint("ffffff"),155,code,g.tint("000000"))
+            demo.addcaption(rows,groups,9,code)
     for code in demo.locales:
         lines = splitcaption(soundprompts[code],153,13.5,code)
         for i,line in enumerate(lines):
