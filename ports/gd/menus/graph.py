@@ -90,6 +90,7 @@ class graph:
         self.sharedslots = []
         self.roomgates = {}
         self.items = {}
+        self.repeatkey = None
         self.routes = {}
         self.edges = []
         self.pending = {}
@@ -116,12 +117,17 @@ class graph:
 
     def allocate(self):
         self.groupcount += 1
-        if self.groupcount>9999:
+        if self.groupcount>(9999 if self.repeatkey is None else self.repeatkey-1):
             raise ValueError("too many editor groups")
         return self.groupcount
 
     def item(self,name):
-        return self.items.setdefault(name,len(self.items)+1)
+        if name not in self.items:
+            index = len(self.items)+1
+            if self.repeatkey is not None and index>=self.repeatkey:
+                raise ValueError("too many counter items")
+            self.items[name] = index
+        return self.items[name]
 
     def colorchannel(self,key,rgba):
         if key not in self.tints:
@@ -163,6 +169,15 @@ class graph:
 
     def spawn(self,source,target,delay=0):
         self.edge(source,target,1268,{63:delay},"spawn")
+
+    def repeat(self,source,target,instance):
+        # a distinct remap lets the same spawn run synchronously again within one gd step.
+        # the source id is shared by groups and items and must stay unused in both.
+        if self.repeatkey is None:
+            self.repeatkey = 9999
+            if self.groupcount>=self.repeatkey or len(self.items)>=self.repeatkey:
+                raise ValueError("no unused id for repeated spawns")
+        self.trigger(source,1268,{51:self.group(target),442:f"{self.repeatkey}.{instance}"})
 
     def compare(self,node,item,value,target,mode=0):
         self.edge(node,target,1811,{80:self.item(item),77:value,88:mode,56:1},"count")
