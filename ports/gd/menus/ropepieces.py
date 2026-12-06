@@ -54,21 +54,6 @@ def place(g,init,clear,slot,x,y,length):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def capture(builder,slot,tap,swipe):
-    g,calc = builder.g,builder.calc
-    at = f"cut at {slot}"
-    calc(tap,"cut numerator","dot",factor=64)
-    calc(tap,at,"cut numerator",4,"len")
-    for dest,a,b in (("cut numerator","toanchor","stroke"),("cut denominator","stroke","rope")):
-        calc(swipe,"cut a",a+"x",3,b+"y")
-        calc(swipe,"cut b",a+"y",3,b+"x")
-        calc(swipe,dest,"cut a",2,"cut b")
-    calc(swipe,"cut numerator","cut numerator",factor=64)
-    calc(swipe,at,"cut numerator",4,"cut denominator")
-    for node in (swipe,tap):
-        calc(node,at,at,1,"cut sample offset")
-
-
 def drawbank(builder):
     g,calc = builder.g,builder.calc
     bank = "cut move/coordinates"

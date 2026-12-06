@@ -153,7 +153,7 @@ def buildtutorials(builder):
         builder.calc(init,"tutorial/language","language")
         clock = group+" clock"
         g.assign(init,"tutorial/time",0)
-        g.compare("game/contacts","game/layout",index,clock)
+        g.compare("game/visual contacts","game/layout",index,clock)
         g.compare("game/outcome motion","game/layout",index,clock)
         g.trigger(clock,1817,{80:g.item("tutorial/time"),77:1})
         initial = g.group("tutorial/initial")

@@ -2,7 +2,7 @@ import math
 from functools import cache
 from pathlib import Path
 import xml.etree.ElementTree as xml
-from . import presentation, ropes, roundcontacts, roundlayers, settling, trails
+from . import chain, presentation, ropes, roundcontacts, roundlayers, trails
 
 root = Path(__file__).resolve().parents[3]
 scene = "rainbow"
@@ -21,7 +21,15 @@ def mapfile(index):
 
 @cache
 def mapdoc(index):
-    return xml.parse(mapfile(index))
+    doc = xml.parse(mapfile(index))
+    design = doc.find("./layer/gameDesign")
+    for axis in axes:
+        offset = float(design.get("mapOffset"+axis.upper(),0))/3
+        if offset:
+            for entry in doc.find("./layer[@name='Objects']"):
+                if axis in entry.attrib:
+                    entry.set(axis,str(float(entry.get(axis))+offset))
+    return doc
 
 
 @cache
@@ -70,24 +78,16 @@ class roundbuilder:
         g.compare("game/initialize","level",index,init)
         g.compare("game/prepare","game/layout",index,clear)
         g.assign(init,"game/layout",index)
+        g.assign(init,"cut next order",slots["grab"])
         settings = mapdoc(index).find("./layer")
         dimensions = settings.find("map")
         design = settings.find("gameDesign")
         speed = 1.4*float(design.get("ropePhysicsSpeed","1"))
         force = float(design.get("globalGravityY","784"))
-        gravity = force*(.016*speed)**2
-        damping = 1-1/(14*speed)
-        fixed = scale*precision*1024/3
-        g.assign(init,"game/gravity",round(-4*gravity*fixed))
-        g.assign(init,"game/buoyancy",round((.016*40-gravity*damping)*(1+damping)**2*fixed))
-        g.assign(init,"gravity fraction",round(gravity*fixed))
         width,height = (int(dimensions.get(k)) for k in ("width","height"))
         roundcontacts.bounds(g,init,scale,precision,width,height)
-        if index<=25:
-            settling.level(g,index,init,parts,width,height,scale,precision,force,speed)
-        else:
-            g.assign(init,"rope settling",0)
-            g.assign(init,"rope settling released",0)
+        chain.level(self,init,clear,parts,width,height,scale,speed,force)
+        chain.equations(g,init).const("cut source unit",3/(scale*precision))
         g.assign(init,"cut reach",round((60*scale/3)**2))
         counts = dict.fromkeys(slots,0)
         spikes = 0
@@ -103,6 +103,7 @@ class roundbuilder:
             if kind.startswith("spike"):
                 slot = f"spike{spikes}"
                 spikes += 1
+                roundcontacts.subpixel(g,init,slot,entry,width,height,scale,precision)
                 size = int(kind[-1])
                 from .roomfeatures import rotate
                 rank = counts.get(kind,0)
@@ -138,6 +139,10 @@ class roundbuilder:
             if kind in slots:
                 slot += str(counts[kind])
                 counts[kind] += 1
+            if kind=="target":
+                roundcontacts.mouthbounds(g,init,entry,width,height,scale,precision)
+            if kind in ("target","bubble","star"):
+                roundcontacts.subpixel(g,init,slot,entry,width,height,scale,precision)
             group = "game/"+slot
             g.move(init,group,x,y)
             if not entry.get("path"):
@@ -151,15 +156,13 @@ class roundbuilder:
                 attach = float(entry.get("radius",-1))
                 length = float(entry.get("length")) if attach<0 else attach+14
                 g.assign(init,slot+"state",1 if attach<0 else 2)
+                g.assign(init,slot+" order",n)
                 g.assign(clear,slot+"state",0)
                 g.assign(init,slot+"radius",max(precision,round((length+35)*scale*precision)))
-                links = math.ceil(length*3/settling.restlength)+1
-                spring,damping = settling.axialresponse(links)
+                links = chain.dimensions(entry)[0]+1
                 g.assign(init,slot+"links",links)
-                g.assign(init,slot+"strain threshold",round((links+1)*7/6*scale*precision))
-                g.assign(init,slot+"spring",round(spring*1024))
-                g.assign(init,slot+"rate",round((damping-spring)*1024))
-                g.assign(init,slot+"capture",max(1,round(((max(attach,0)+14)*scale)**2)))
+                g.assign(init,slot+"strain threshold",round(7/6*scale*precision))
+                g.assign(init,slot+"capture",max(1,round(((max(attach,0)+14)*scale*precision)**2)))
                 g.toggle(init,f"game/rope{n}",attach<0)
                 g.toggle(clear,f"game/rope{n}",False)
                 for axis,value in zip(axes,(float(entry.get("x"))-width/2,height/2-float(entry.get("y")))):
@@ -187,13 +190,13 @@ class roundbuilder:
         speed = float(entry.get("moveSpeed"))*1.1
         if path.startswith("R"):
             radius = float(path[2:])
-            frames = max(4,round(2*math.pi*radius/speed*30))
+            frames = max(4,round(2*math.pi*radius/speed/.016))
             turn = math.tau/frames*(1 if path.startswith("RC") else -1)
             points = [(round(radius*scale*math.cos(i*turn)),-round(radius*scale*math.sin(i*turn))) for i in range(frames)]
         else:
             dx,dy = (float(number) for number in path.rstrip(",").split(","))
             distance = math.hypot(dx,dy)
-            frames = max(1,round(distance / speed * 30))
+            frames = max(1,round(distance / speed / .016))
             points = [(round(dx*scale*i/frames),-round(dy*scale*i/frames)) for i in range(frames+1)]
             points += points[-2:0:-1]
         prefix = f"movement/{index} {slot}"
@@ -204,8 +207,7 @@ class roundbuilder:
             for axis,offset in zip(axes,points[0]):
                 if offset:
                     g.trigger(init,1817,{80:g.item(slot+axis),77:offset})
-        g.compare("game/contacts","game/layout",index,prefix)
-        g.compare("game/outcome motion","game/layout",index,prefix)
+        g.compare("features/move","game/layout",index,prefix)
         g.trigger(prefix,1817,{80:g.item(prefix),77:1})
         movements = {}
         for i,point in enumerate(points):
@@ -271,116 +273,13 @@ class roundbuilder:
     def physics(self):
         g = self.g
         node = self.tick
-        for axis in axes:
-            self.calc(node,"velocity",axis,2,"last"+axis)
-            self.g.compare(node,"game/float",1,"game/damp "+axis)
-            damp = "game/damp "+axis
-            carry = "float remainder "+axis
-            self.calc(damp,"float scaled","velocity",factor=1024*(1-1/(14*1.4))**2)
-            self.calc(damp,"float scaled","float scaled",1,carry)
-            self.calc(damp,"velocity","float scaled",factor=1024,divide=True)
-            self.calc(damp,"float whole","velocity",factor=1024)
-            self.calc(damp,carry,"float scaled",2,"float whole")
-            for reset in ("game/initialize","game/pop bubble"):
-                g.assign(reset,carry,0)
-            self.calc(node,"last"+axis,axis)
-            self.calc(node,axis,axis,1,"velocity")
-        self.calc(node,"gravity fraction","gravity fraction",1,"game/acceleration")
-        self.calc(node,"gravity step","gravity fraction",factor=1024,divide=True)
-        self.calc(node,"y","y",1,"gravity step")
-        self.calc(node,"gravity whole","gravity step",factor=1024)
-        self.calc(node,"gravity fraction","gravity fraction",2,"gravity whole")
-        recoil = "rope solve/recoil"
-        decay = "rope solve/recoil decay"
-        g.assign("game/initialize","rope recoil ticks",0)
-        g.assign(recoil,"rope recoil ticks",8)
-        g.compare(node,"rope recoil ticks",0,decay,1)
-        g.trigger(decay,1817,{80:g.item("rope recoil ticks"),77:-1})
-        for n in range(slots["grab"]):
-            slot = f"grab{n}"
-            self.g.compare(node,slot+"state",1,f"rope solve/{n}")
-            solve = f"rope solve/{n}"
-            release = f"rope solve/release {n}"
-            g.assign("game/initialize",slot+"releasing",0)
-            g.assign("game/initialize",slot+"taut ticks",0)
-            g.assign(f"cut/release {n}",slot+"releasing",1)
-            g.compare(f"cut/release {n}",slot+"strained",1,recoil)
-            g.compare(node,slot+"releasing",1,release)
-            g.spawn(release,solve)
-            g.compare(release,slot+"strained",1,f"rope/material switch {n}.0")
-            g.assign(release,slot+"releasing",0)
-            for axis in axes:
-                self.calc(solve,"d"+axis,axis,2,slot+axis+"fixed")
-                self.calc(solve,"s"+axis,"d"+axis,3,"d"+axis)
-            self.calc(solve,"squared","sx",1,"sy")
-            self.calc(solve,"length",slot+"radius")
-            for _ in range(4):
-                self.calc(solve,"ratio","squared",4,"length")
-                self.calc(solve,"length","length",1,"ratio",.5)
-            self.calc(solve,"excess","length",2,slot+"radius")
-            ropes.bow(self,n,solve)
-            for axis in axes:
-                self.calc(solve,"velocity",axis,2,"last"+axis)
-                self.calc(solve,"radial "+axis,"d"+axis,3,"velocity")
-            self.calc(solve,"radial speed","radial x",1,"radial y")
-            self.calc(solve,"radial speed","radial speed",4,"length")
-            self.calc(solve,"spring force","excess",3,slot+"spring")
-            self.calc(solve,"rope damping","radial speed",3,slot+"rate")
-            self.calc(solve,"tension","spring force",1,"rope damping",factor=1024,divide=True)
-            taut,slack,fold = (f"rope solve/{phase} {n}" for phase in ("taut","slack","fold"))
-            g.compare(solve,"excess",0,taut,1)
-            g.assign(taut,slot+"taut ticks",unloadticks)
-            g.compare(solve,"excess",1,slack,2)
-            g.compare(slack,slot+"taut ticks",0,fold,1)
-            g.trigger(fold,1817,{80:g.item(slot+"taut ticks"),77:-1})
-            self.calc(solve,"magnitude","tension",absolute=True)
-            self.calc(solve,"excess","tension",1,"magnitude",.5)
-            inward,unload = f"rope solve/inward {n}",f"rope solve/unload {n}"
-            g.compare(solve,"radial speed",0,inward,2)
-            g.compare(inward,slot+"taut ticks",0,unload,1)
-            self.calc(unload,"excess","tension",3,slot+"taut ticks",factor=1/unloadticks)
-            coupled = f"rope solve/recoil share {n}"
-            g.compare(unload,"rope recoil ticks",0,coupled,1)
-            self.calc(coupled,"excess","excess",4,slot+"links")
-            slider = f"rope solve/slider {n}"
-            g.compare(unload,slot+" rail",1,slider)
-            g.compare(slider,"excess",0,slider+" slack",2)
-            g.assign(slider+" slack","excess",0)
-            for axis in axes:
-                self.calc(solve,"fix numerator","d"+axis,3,"excess")
-                self.calc(solve,"fix","fix numerator",4,"length")
-                floating = f"rope solve/bubble {n} {axis}"
-                carry = slot+" constraint remainder "+axis
-                g.compare(solve,"game/float",1,floating)
-                if axis=="x":
-                    dry = f"rope solve/fine lateral {n}"
-                    g.compare(solve,"game/float",0,dry)
-                    self.calc(dry,"lateral correction","fix",absolute=True)
-                    g.compare(dry,"lateral correction",2,floating,2)
-                self.calc(floating,"fix fraction","fix numerator",4,"length",factor=256)
-                self.calc(floating,"fix fraction","fix fraction",1,carry)
-                self.calc(floating,"fix","fix fraction",factor=256,divide=True)
-                self.calc(floating,"fix whole","fix",factor=256)
-                self.calc(floating,carry,"fix fraction",2,"fix whole")
-                for reset in ("game/initialize","game/pop bubble",f"cut/release {n}",f"contact/take grab{n}"):
-                    g.assign(reset,carry,0)
-                self.calc(solve,axis,axis,2,"fix")
-        g.compare(node,"rope settling",1,"rope opening/advance")
-        g.trigger("rope opening/advance",1817,{80:g.item("rope settling tick"),77:1})
-        g.spawn("rope opening/advance","rope opening/step")
-        g.compare("rope opening/advance","rope settling released",1,"rope opening/detach")
-        g.assign("rope opening/detach","rope settling",0)
-        for n in range(slots["grab"]):
-            g.assign(f"cut/release {n}","rope settling released",1)
-            g.assign(f"contact/take grab{n}","rope settling",0)
-        for n in range(slots["bubble"]):
-            g.assign(f"contact/take bubble{n}","rope settling",0)
-        g.compare(node,"sling/state",0,"sling/advance",2)
+        chain.build(self)
         ropes.followcandy(self,f"game/draw{segments}")
         for axis in axes:
             self.drawaxis(f"game/draw{segments}",axis,1)
             self.calc(node,"pos"+axis,axis,factor=precision,divide=True)
         g.spawn(node,"game/contacts")
+        chain.bubble(self)
         for axis in axes:
             self.calc("game/contacts","outside "+axis,axis,absolute=True)
             self.calc("game/contacts","outside "+axis,"outside "+axis,2,"kill "+axis)
@@ -416,7 +315,17 @@ class roundbuilder:
         g.spawn("game/clock","game/clock",.0333)
         g.compare("game/clock","animation/winning",1,"game/outcome motion")
         g.compare("game/clock","scene",8,"game/while playing")
-        g.compare("game/while playing","game/active",1,"game/step")
+        g.spawn("boot/start","game/physics clock",.15)
+        g.spawn("game/physics clock","game/physics clock",1/60)
+        g.compare("game/physics clock","scene",8,"game/physics playing")
+        g.assign("game/initialize","game/frame",0)
+        g.compare("game/physics playing","game/active",1,"game/frame start")
+        self.calc("game/frame start","game/panning","viewport/intro running")
+        g.compare("game/frame start","game/panning",1,"viewport/intro tick")
+        g.compare("game/frame start","game/panning",0,"game/step")
+        g.trigger("game/frame start",1817,{80:g.item("game/frame"),77:1})
+        g.compare("game/while playing","game/active",1,"game/visual contacts")
+        g.compare("game/step","game/one",1,"game/before physics")
         g.compare("game/step","hats/transit",0,node)
 
     def distance(self,node,slot):
@@ -430,21 +339,30 @@ class roundbuilder:
     def contacts(self):
         g = self.g
         g.assign("game/contacts","bubble taken this step",0)
+        g.assign("game/contacts","star taken this step",0)
         for kind in ("star","bubble","grab"):
             for n in range(slots[kind]):
                 slot = kind+str(n)
                 event,hit = f"contact/{slot}",f"contact/take {slot}"
                 state = slot+("state" if kind=="grab" else "active")
-                g.compare("game/contacts",state,2 if kind=="grab" else 1,event)
+                if kind!="grab":
+                    g.compare("game/contacts",state,1,event)
                 if kind=="grab":
-                    distance = self.distance(event,slot)
-                    self.calc(event,"reach",distance,2,slot+"capture")
+                    eq = chain.equations(g,event)
+                    for axis in axes:
+                        eq.value("grab gap","chain candy "+axis,slot+axis+"fixed",2,other=1)
+                        eq.value("grab square "+axis,"grab gap","grab gap",3)
+                    eq.value("grab distance","grab square x","grab square y")
+                    eq.value("reach","grab distance",slot+"capture",2,other=1,target=1)
                     g.compare(event,"reach",1,hit,2)
+                    g.trigger(hit,1817,{80:g.item("chain active count"),77:1})
                     g.assign(hit,state,1)
                     g.toggle(hit,f"game/rope{n}",True)
                 elif kind=="star":
                     roundcontacts.relative(self,event,slot,precision)
-                    roundcontacts.rectangle(self,event,"star",hit)
+                    roundcontacts.rectangle(self,event,"star",event+" near")
+                    g.compare(event+" near","star taken this step",0,hit)
+                    g.assign(hit,"star taken this step",1)
                     g.assign(hit,state,0)
                     g.toggle(hit,"game/"+slot,False)
                     g.trigger(hit,1817,{80:g.item("stars"),77:1})
@@ -477,8 +395,7 @@ class roundbuilder:
             change = "game/"+pose+" mouth"
             g.compare(change,"game/mouth",1-opened,change+" now")
             g.assign(change+" now","game/mouth",opened)
-        roundcontacts.relative(self,mouth,"target",precision)
-        roundcontacts.rectangle(self,mouth,"mouth","game/fed")
+        roundcontacts.feed(self,mouth)
         for n in range(12):
             roundcontacts.spikes(self,f"spike{n}",precision)
 
@@ -491,28 +408,43 @@ class roundbuilder:
         g.text(f"inf_inp:1 leftMouse 0 {release}",700,1495)
         g.compare("input/click","scene",8,"game/press gate")
         g.compare("game/press gate","game/active",1,"game/allow pointer")
-        g.compare("game/allow pointer","viewport/input",1,"game/press")
+        g.compare("game/allow pointer","viewport/input",1,"game/queue press")
+        g.assign("game/queue press","game/press pending",1)
+        g.assign("game/initialize","game/press pending",0)
+        g.compare("game/release","game/press pending",1,"game/queue short tap")
+        g.assign("game/queue short tap","game/press pending",2)
+        g.compare("game/before physics","game/press pending",1,"game/press")
+        g.compare("game/before physics","game/press pending",2,"game/short tap")
+        g.compare("game/short tap","game/one",1,"game/press")
+        g.compare("game/short tap","game/one",1,"game/release")
+        g.assign("game/press","game/press pending",0)
         g.compare("game/release","game/drag",1,"game/store release")
         for axis in axes:
             self.calc("game/store release","release "+axis,"mouse "+axis)
+            self.calc("game/store release","release residual "+axis,"cursor/residual "+axis)
         g.assign("game/store release","game/drag",2)
-        g.compare("game/contacts","game/drag",1,"game/sample live")
-        g.compare("game/contacts","game/drag",2,"game/sample release")
+        g.compare("game/before physics","game/drag",1,"game/sample live")
+        g.compare("game/before physics","game/drag",2,"game/sample release")
         for node in ("game/sample live","game/sample release","game/press"):
             for axis in axes:
                 source = "release " if node=="game/sample release" else "mouse "
-                self.calc(node,"pointer"+axis,source+axis,2,"game/mouse origin "+axis)
+                residual = "release residual " if node=="game/sample release" else "cursor/residual "
+                self.calc(node,"sample residual "+axis,residual+axis)
+                self.calc(node,"sample screen "+axis,source+axis,2,"game/mouse origin "+axis)
+                self.calc(node,"pointer"+axis,"sample screen "+axis)
             self.calc(node,"pointery","pointery",2,"viewport/offset")
         g.assign("game/sample release","game/drag",0)
         for node in ("game/sample live","game/sample release"):
-            g.spawn(node,"game/sample")
+            g.compare(node,"game/one",1,"game/sample")
         for axis in axes:
-            self.calc("game/press","previous"+axis,"pointer"+axis)
+            self.calc("game/press","previous screen "+axis,"sample screen "+axis)
+            self.calc("game/press","previous residual "+axis,"sample residual "+axis)
+            self.calc("game/sample","previous"+axis,"previous screen "+axis)
+        self.calc("game/sample","previousy","previousy",2,"viewport/offset")
         g.assign("game/press","slice armed",0)
         g.assign("game/press","pointer consumed",0)
         g.assign("game/press","game/drag",1)
         g.assign("game/press","trail armed",1)
-        g.compare("game/press","game/layout",25,"expansion/press",1)
         g.compare("game/press","game/float",1,"game/test pop")
         for axis in axes:
             self.calc("game/test pop","pointer fixed "+axis,"pointer"+axis,factor=precision)
@@ -520,32 +452,35 @@ class roundbuilder:
         roundcontacts.rectangle(self,"game/test pop","pop","game/pop bubble")
         g.toggle("game/pop bubble","game/floating bubble",False)
         g.assign("game/pop bubble","pointer consumed",1)
+        g.assign("game/pop bubble","game/drag",0)
         g.assign("game/pop bubble","game/float",0)
+        g.compare("game/press","pointer consumed",0,"game/press objects")
+        g.compare("game/press objects","game/layout",25,"expansion/press",1)
         self.calc("game/pop bubble","game/acceleration","game/gravity")
-        g.assign("game/sample","cut mode",0)
-        g.assign("game/tap","cut mode",1)
-        g.assign("game/sample","cut accepted",0)
-        self.calc("game/tap","cut best","cut reach")
+        g.assign("cut/sample drag","cut slot",-1)
+        g.assign("cut/sample drag","cut best order",2*slots["grab"]+1)
+        self.calc("game/tap","cut best","cut reach",factor=precision*precision)
         g.assign("game/tap","cut slot",-1)
         self.calc("game/sample","slice phase","slice armed")
-        g.compare("game/sample","slice phase",0,"cut/check drag")
-        g.compare("game/sample","slice phase",1,"cut/sample drag")
+        g.compare("game/sample","game/one",1,"cut/check drag")
         for axis in axes:
             self.calc("cut/check drag","slice delta "+axis,"pointer"+axis,2,"previous"+axis)
             self.calc("cut/check drag","slice squared "+axis,"slice delta "+axis,3,"slice delta "+axis)
         self.calc("cut/check drag","slice squared","slice squared x",1,"slice squared y")
-        g.compare("cut/check drag","cursor/source",0,"cut/check mouse distance")
-        g.compare("cut/check mouse distance","cursor/pixel drag",-1,"cut/use pixel distance",1)
-        self.calc("cut/use pixel distance","slice squared","cursor/pixel drag")
-        g.compare("cut/check drag","slice squared",24,"cut/sample drag",1)
+        g.compare("cut/check drag","slice phase",0,"cut/first movement")
+        g.compare("cut/check drag","slice phase",1,"cut/continued movement")
+        g.compare("cut/first movement","slice squared",24,"cut/sample drag",1)
+        g.compare("cut/continued movement","slice squared",0,"cut/sample drag",1)
         g.assign("cut/sample drag","slice armed",1)
         for n in range(slots["grab"]):
             ropes.cutting(self,n)
         for n in range(slots["grab"]):
-            g.compare("game/tap","cut slot",n,f"cut/release {n}")
+            for node in ("game/tap","cut/sample drag"):
+                g.compare(node,"cut slot",n,f"cut/release {n}")
         trails.buildtrail(self)
         for axis in axes:
-            self.calc("cut/sample drag","previous"+axis,"pointer"+axis)
+            self.calc("cut/sample drag","previous screen "+axis,"sample screen "+axis)
+            self.calc("cut/sample drag","previous residual "+axis,"sample residual "+axis)
         g.compare("game/press","cut option",1,"game/tap enabled")
         g.compare("game/tap enabled","pointer consumed",0,"game/tap")
 

@@ -224,105 +224,134 @@ def bow(builder, slot, solve):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def cutting(builder, slot):
-    g = builder.g
+def cutting(builder,slot):
+    from . import chain,ropepieces
+    g,calc = builder.g,builder.calc
     name = f"grab{slot}"
-    event,hit = f"cut/test {slot}",f"cut/release {slot}"
-    check = f"game/sample hook {slot}"
-    g.compare("cut/sample drag","cut accepted",0,check)
-    g.compare(check,name+"state",1,event)
-    g.compare("game/tap",name+"state",1,event)
-    g.assign(hit,name+"state",0)
-    g.assign(hit,"cut accepted",1)
-    from . import ropepieces
-    ropepieces.release(builder,slot,hit)
-    g.assign(event,"cut found",0)
-    for axis in ("x","y"):
-        builder.calc(event,"rope span"+axis,"pos"+axis,2,name+axis)
-        builder.calc(event,"strand start"+axis,name+axis)
-    for sample in range(1,5):
-        drag,tap,found = (f"cut/{kind} {slot}.{sample}" for kind in ("swipe","tap","hit"))
-        intersections(builder,drag,tap,found,slot)
-        t = sample/4
-        for axis in ("x","y"):
-            builder.calc(event,"project","rope span"+axis,factor=t)
-            builder.calc(event,"strand end"+axis,name+axis,1,"project")
-        if sample!=4:
-            builder.calc(event,"dip",name+"drop",factor=4*t*(1-t))
-            builder.calc(event,"strand endy","strand endy",2,"dip")
-        g.assign(event,"cut sample",sample)
-        g.assign(event,"cut sample offset",64*(sample-1))
-        g.compare(event,"cut mode",0,drag)
-        g.compare(event,"cut mode",1,tap)
-        for axis in ("x","y"):
-            builder.calc(event,"strand start"+axis,"strand end"+axis)
-    g.compare(event,"cut found",1,hit)
+    release = f"cut/release {slot}"
+    check = f"cut/check {slot}"
+    swipe,tap = (f"cut/{kind} {slot}" for kind in ("swipe","tap"))
+    g.compare("cut/sample drag",name+"state",1,check)
+    calc(check,"cut priority",name+" order",2,"cut best order")
+    g.compare(check,"cut priority",0,swipe,2)
+    g.compare("game/tap",name+"state",1,tap)
+    g.assign(release,name+"state",0)
+    make = f"contact/take grab{slot}"
+    calc(make,name+" order","cut next order")
+    g.trigger(make,1817,{80:g.item("cut next order"),77:1})
+    ropepieces.release(builder,slot,release)
+    for node in (swipe,tap):
+        g.assign(node,"cut found",0)
+        g.assign(node,"cut link start",0)
+        for axis in "xy":
+            calc(node,"strand start"+axis,name+axis+"fixed")
+            calc(node,"cut pointer"+axis,"pointer"+axis,factor=16)
+            calc(node,"cut pointer"+axis,"cut pointer"+axis,1,"sample residual "+axis)
+            if node==swipe:
+                units = chain.equations(g,node)
+                units.value("strand start"+axis,chain.link(slot,0)+axis,"cut source unit",3,factor=8,target=1)
+                calc(node,"cut previous"+axis,"previous"+axis,factor=16)
+                calc(node,"cut previous"+axis,"cut previous"+axis,1,"previous residual "+axis)
+                for edge in ("cut pointer","cut previous"):
+                    units.value(edge+axis,edge+axis,"cut source unit",3,source=1,target=1)
+                    calc(node,edge+axis,edge+axis,factor=8)
+                calc(node,"stroke"+axis,"cut pointer"+axis,2,"cut previous"+axis)
+    for j in range(1,chain.capacities()[slot]+2):
+        tail = j>chain.capacities()[slot]
+        chosen = f"cut/found {slot}.{j}"
+        for node in (swipe,tap):
+            start = len(g.pending[node])
+            for axis in "xy":
+                if node==swipe:
+                    pos = "chain candy "+axis if tail else chain.link(slot,j)+axis
+                    chain.equations(g,node).value("strand end"+axis,pos,"cut source unit",3,factor=8,target=1)
+                elif tail:
+                    calc(node,"strand end"+axis,axis)
+                else:
+                    g.trigger(node,3619,{80:g.item(chain.link(slot,j)+axis),476:2,
+                              51:g.item("strand end"+axis),478:1,479:1,482:3,485:1})
+                calc(node,"rope"+axis,"strand end"+axis,2,"strand start"+axis)
+            if tail:
+                calc(node,"cut link length",name+"radius",2,"cut link start")
+            else:
+                calc(node,"cut link length",f"cut link size {slot}")
+            if node==swipe:
+                swipetest(builder,node,chosen)
+            else:
+                taptest(builder,node,chosen)
+            for axis in "xy":
+                calc(node,"strand start"+axis,"strand end"+axis)
+            calc(node,"cut link start","cut link start",1,"cut link length")
+            if not tail:
+                groups = f"{g.group(node)}.{g.group(chain.member(slot,j))}"
+                for _,fields in g.pending[node][start:]:
+                    fields[57] = groups
+        g.assign(chosen,"cut found",1)
+        g.assign(chosen,"cut slot",slot)
+        calc(chosen,"cut best","cut distance")
+        calc(chosen,"cut best order",name+" order")
+        at = f"cut at {slot}"
+        calc(chosen,at,"cut fraction",3,"cut link length",factor=256,divide=True)
+        calc(chosen,at,at,1,"cut link start")
+        calc(chosen,at,at,4,name+"radius",factor=256)
 
 
-def intersections(builder,drag,tap,found,slot):
-    calc,g = builder.calc,builder.g
-    for axis in ("x","y"):
-        calc(drag,"stroke"+axis,"pointer"+axis,2,"previous"+axis)
-        calc(drag,"rope"+axis,"strand end"+axis,2,"strand start"+axis)
-        calc(drag,"toanchor"+axis,"strand start"+axis,2,"previous"+axis)
-        calc(drag,"tocandy"+axis,"strand end"+axis,2,"previous"+axis)
-        calc(drag,"tostart"+axis,"previous"+axis,2,"strand start"+axis)
-        calc(drag,"toend"+axis,"pointer"+axis,2,"strand start"+axis)
+def swipetest(builder,node,chosen):
+    g,calc = builder.g,builder.calc
+    for axis in "xy":
+        calc(node,"toanchor"+axis,"strand start"+axis,2,"cut previous"+axis)
+        calc(node,"tocandy"+axis,"strand end"+axis,2,"cut pointer"+axis)
+        calc(node,"cut span"+axis,"toanchor"+axis,1,"tocandy"+axis)
 
     def cross(out,a,b):
-        calc(drag,"cross left",a+"x",3,b+"y")
-        calc(drag,"cross right",a+"y",3,b+"x")
-        calc(drag,out,"cross left",2,"cross right")
+        calc(node,"cross left",a+"x",3,b+"y")
+        calc(node,"cross right",a+"y",3,b+"x")
+        calc(node,out,"cross left",2,"cross right")
 
-    def sign(out):
-        calc(drag,"abs",out,absolute=True)
-        calc(drag,"denom","abs",1,"game/one")
-        calc(drag,out,out,4,"denom")
-
-    for out,edge,first,second in (("hit stroke","stroke","toanchor","tocandy"),("hit rope","rope","tostart","toend")):
-        cross("side a",edge,first)
-        sign("side a")
-        cross("side b",edge,second)
-        sign("side b")
-        calc(drag,"same","side a",1,"side b",.5,True,2)
-        calc(drag,out,"game/one",2,"same")
     cross("crossing","stroke","rope")
-    sign("crossing")
-    calc(drag,"moving","crossing",absolute=True)
-    calc(drag,"hit","hit rope",3,"hit stroke")
-    calc(drag,"hit","hit",3,"moving")
-    g.compare(drag,"hit",1,found)
-    for axis in ("x","y"):
-        calc(tap,"ra"+axis,"strand end"+axis,2,"strand start"+axis)
-        calc(tap,"pa"+axis,"pointer"+axis,2,"strand start"+axis)
-        calc(tap,"dot"+axis,"pa"+axis,3,"ra"+axis)
-        calc(tap,"len"+axis,"ra"+axis,3,"ra"+axis)
-    calc(tap,"dot","dotx",1,"doty")
-    calc(tap,"len","lenx",1,"leny")
-    zero = tap+" point"
-    g.compare(tap,"len",0,zero)
-    g.assign(zero,"len",1)
-    start,end = tap+" start",tap+" end"
-    g.compare(tap,"dot",0,start,2)
-    g.assign(start,"dot",0)
-    calc(tap,"overflow","dot",2,"len")
-    g.compare(tap,"overflow",0,end,1)
-    calc(end,"dot","len")
-    for axis in ("x","y"):
-        calc(tap,"nearest","ra"+axis,3,"dot")
-        calc(tap,"nearest","nearest",4,"len")
-        calc(tap,"gap","pa"+axis,2,"nearest")
-        calc(tap,"gap"+axis,"gap",3,"gap")
-    calc(tap,"cut distance","gapx",1,"gapy")
-    calc(tap,"nearer","cut distance",2,"cut best")
-    best = tap+" closest"
-    g.compare(tap,"nearer",0,best,2)
-    calc(best,"cut best","cut distance")
-    g.assign(best,"cut slot",slot)
-    calc(best,f"cut section {slot}","cut sample")
-    first = found+" first"
-    g.compare(found,"cut found",0,first)
-    calc(first,f"cut section {slot}","cut sample")
-    g.assign(found,"cut found",1)
-    from . import ropepieces
-    ropepieces.capture(builder,slot,best,first)
+    calc(node,"cross magnitude","crossing",absolute=True)
+    calc(node,"cut miss","cut found")
+    for edge in ("stroke","rope"):
+        cross("side",edge,"cut span")
+        calc(node,"side","side",absolute=True)
+        calc(node,"side","side",2,"cross magnitude")
+        calc(node,"side absolute","side",absolute=True)
+        calc(node,"excess side","side",1,"side absolute")
+        calc(node,"cut miss","cut miss",1,"excess side")
+    cross("cut numerator","toanchor","stroke")
+    denominator(builder,node,"crossing","cross magnitude")
+    calc(node,"cut fraction","cut numerator",4,"cut divisor",factor=256)
+    g.compare(node,"cut miss",0,chosen)
+
+
+def taptest(builder,node,chosen):
+    g,calc = builder.g,builder.calc
+    for axis in "xy":
+        calc(node,"pa"+axis,"cut pointer"+axis,2,"strand start"+axis)
+        calc(node,"dot"+axis,"pa"+axis,3,"rope"+axis)
+        calc(node,"len"+axis,"rope"+axis,3,"rope"+axis)
+    calc(node,"dot","dotx",1,"doty")
+    calc(node,"len","lenx",1,"leny")
+    calc(node,"absolute","dot",absolute=True)
+    calc(node,"dot","dot",1,"absolute",factor=.5)
+    calc(node,"gap","len",2,"dot")
+    calc(node,"absolute","gap",absolute=True)
+    calc(node,"gap","gap",1,"absolute",factor=.5)
+    calc(node,"dot","len",2,"gap")
+    denominator(builder,node,"len","len")
+    calc(node,"cut fraction","dot",4,"cut divisor",factor=256)
+    for axis in "xy":
+        calc(node,"nearest","rope"+axis,3,"cut fraction",factor=256,divide=True)
+        calc(node,"gap","pa"+axis,2,"nearest")
+        calc(node,"gap"+axis,"gap",3,"gap")
+    calc(node,"cut distance","gapx",1,"gapy")
+    calc(node,"nearer","cut distance",2,"cut best")
+    g.compare(node,"nearer",0,chosen,2)
+
+
+def denominator(builder,node,value,magnitude):
+    calc = builder.calc
+    calc(node,"cut zero","game/one",2,magnitude)
+    calc(node,"cut absolute","cut zero",absolute=True)
+    calc(node,"cut zero","cut zero",1,"cut absolute",factor=.5)
+    calc(node,"cut divisor",value,1,"cut zero")
