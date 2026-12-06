@@ -69,7 +69,12 @@ def parkroundsprites(demo):
     for row in g.objects:
         if 108 in row:
             sprites[row[108]].append(row)
-    names = {group:name.split("/",2)[-1].rsplit("/",1)[0] for name,group in g.groups.items() if group in sprites}
+    names = {}
+    for name,group in g.groups.items():
+        if group in sprites:
+            sprite = name.split("/",2)[-1].rsplit("/",1)[0]
+            family,_,index = sprite.partition("#")
+            names[group] = family,int(index) if index.isdecimal() else -1
     for linked,rows,dx,dy in art.arrange(sprites,sprites=names):
         g.trigger("boot/start",901,{51:linked,28:-dx,29:-dy,10:0})
         for row in rows:
