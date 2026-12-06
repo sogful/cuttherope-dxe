@@ -152,11 +152,14 @@ def build(demo):
             block += 1
             for pos in range(step,extent,4*step):
                 span = min(2*step,extent-pos)
-                along = edge+pos+span/2
-                length = cross+4
-                center = crossedge+cross/2
-                x,y,w,h = (along,center,span,length) if axis=="x" else (center,along,length,span)
-                g.object(1816,x,y+shift,{57:f"{g.group(shelf)}.{g.group(grid)}",80:block,128:w/30,129:h/30,155:1})
+                for stripe in range(0,span,48):
+                    band = min(48,span-stripe)
+                    along = edge+pos+stripe+band/2
+                    for offset in range(-2,cross+2,64):
+                        length = min(64,cross+2-offset)
+                        center = crossedge+offset+length/2
+                        x,y,w,h = (along,center,band,length) if axis=="x" else (center,along,length,band)
+                        g.object(1816,x,y+shift,{57:f"{g.group(shelf)}.{g.group(grid)}",80:block,128:w/30,129:h/30,155:1})
             switch = f"cursor/read jetpack {axis} {step}"
             parity = g.item("cursor/binary "+axis)
             dest = g.item("cursor/jetpack "+axis)

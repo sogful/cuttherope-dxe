@@ -39,11 +39,12 @@ def build(g,mouse,cx,cy):
         shift=-2700-500*column
         g.move("boot/start",shelf,0,-shift)
         for position in range(start,end+1):
-            length=crossend-crossstart
-            center=(crossstart+crossend)/2
-            x,y=(position,center) if horizontal else (center,position)
-            w,h=(.035,length+.0625) if horizontal else (length+.0625,.035)
-            g.object(1816,x,y+originy-pointeroriginy+shift,{57:f"{g.group(shelf)}.{g.group(surface)}",80:stripe+position%4,128:w/30,129:h/30,155:1})
+            for edge in range(crossstart,crossend,64):
+                length=min(64,crossend-edge)
+                center=edge+length/2
+                x,y=(position,center) if horizontal else (center,position)
+                w,h=(.035,length+.0625) if horizontal else (length+.0625,.035)
+                g.object(1816,x,y+originy-pointeroriginy+shift,{57:f"{g.group(shelf)}.{g.group(surface)}",80:stripe+position%4,128:w/30,129:h/30,155:1})
         calc=roundbuilder.calc
         calc(builder,node,"cursor/stripe quotient","mouse "+axis,factor=4,divide=True,rounding=2)
         calc(builder,node,"cursor/stripe multiple","cursor/stripe quotient",factor=4)
