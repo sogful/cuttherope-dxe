@@ -39,6 +39,8 @@ def export(output, name, objects, colors, font=None, description=None, song=None
         for offset in range(0,len(objects),4096):
             batch = objects[offset:offset+4096]
             stream.write((";".join(map(serialize,batch))+";").encode())
+        if callable(description):
+            description = description(stream.tell())
     payload = base64.urlsafe_b64encode(compressed.getbuffer()).decode()
     doc = xml.Element("plist",version="1.0",gjver="2.0")
     dictionary = xml.SubElement(doc,"dict")

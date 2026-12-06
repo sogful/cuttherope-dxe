@@ -52,7 +52,7 @@ def send(command):
             fields = {key.text: value.text for key, value in zip(dictionary[::2], dictionary[1::2])}
             name = fields["k2"]
             if name not in {"One rope test", "Two rope test", "Swipe test", "Checkpoint test",
-                            "Cardboard menus", "Cardboard font 6", "Cardboard DX font", "Cut the Rope DX"}:
+                            "Cardboard menus", "Cardboard font 6", "Cardboard DX font", "Cut the Rope DX", "Cut the Rope DX Test"}:
                 raise ValueError("Unknown fixture name")
             encoded = fields["k4"].encode("ascii")
             gzip.decompress(base64.urlsafe_b64decode(encoded + b"==="))

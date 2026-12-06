@@ -43,7 +43,8 @@ class probe : public CCObject
     static bool menu(GJGameLevel *level)
     {
         return level && (level->m_levelName == "Cardboard menus" || level->m_levelName == "Cardboard font 6" ||
-                         level->m_levelName == "Cardboard DX font" || level->m_levelName == "Cut the Rope DX");
+                         level->m_levelName == "Cardboard DX font" || level->m_levelName == "Cut the Rope DX" ||
+                         level->m_levelName == "Cut the Rope DX Test");
     }
     static bool fixture(GJGameLevel *l)
     {

@@ -11,24 +11,25 @@ from .prototype import defaultdata, demo
 from .spritevariants import optimizer
 
 
-def description():
+def description(bytecount):
     project = Path(__file__).resolve().parents[3]/"src/CutTheRopeDX.Desktop/CutTheRopeDX.Desktop.csproj"
     version = ElementTree.parse(project).findtext(".//VersionPrefix")
-    return f"v{version} (port v2.1)"
+    return f"v{version} (port v2.1) - {bytecount/1_000_000:.1f}mb uncompressed"
 
 
-def build(output,report,data=defaultdata,width=1280,*,name="Cut the Rope DX",font6=True,english=False):
+def build(output,report,data=defaultdata,width=1280,*,name="Cut the Rope DX Test",font6=True,english=False):
     game = demo(data,english,font6)
     game.halfrate = True
     game.variantfilter = optimizer(width,report.with_suffix(".cache.json"))
     graph = game.build()
     game.variantfilter.save()
     pending = output.with_suffix(".work.gdlvl")
-    export(pending,name,graph.objects,graph.colors,5 if font6 else None,description=description(),song=597704)
+    export(pending,name,graph.objects,graph.colors,5 if font6 else None,description=description,song=597704)
     document = ElementTree.fromstring(gzip.decompress(base64.urlsafe_b64decode(pending.read_bytes()))).find("dict")
     entries = {k.text:v.text for k,v in zip(document[::2],document[1::2])}
-    assert entries["k45"]=="597704" and base64.urlsafe_b64decode(entries["k3"]).decode()==description()
     raw = gzip.decompress(base64.urlsafe_b64decode(entries["k4"]))
+    assert entries["k2"]==name and entries["k45"]=="597704"
+    assert base64.urlsafe_b64decode(entries["k3"]).decode()==description(len(raw))
     assert raw.count(b";")==len(graph.objects)+1
     assert graph.groupcount<=9999
     with pending.open("rb+") as file:
