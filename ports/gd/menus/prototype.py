@@ -142,6 +142,8 @@ class demo:
                 self.stationcache[frame["geometry"]] = {group:join(rows) for group,rows in layers.items()}
             layers = self.stationcache[frame["geometry"]]
             paints = [sorted(layers[str(layer)],key=lambda row:(row[12],row[13],row[14])) for layer in frame["layers"]]
+            from .expansion import backgroundbrushes
+            paints = backgroundbrushes(key,frame,paints)
             if key=="menu_bgr#1":
                 from .packpaint import fabric
                 paints = [fabric(self.data/frame["source"],[row for layer in paints for row in layer])]
