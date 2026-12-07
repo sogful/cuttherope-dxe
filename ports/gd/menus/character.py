@@ -13,6 +13,7 @@ def build(builder):
         "open":(primary,range(19,28),None),
         "close":(primary,range(28,32),"cheerful"),
         "cheerful":("char_animations2",range(20,47),idle),
+        "wave":("char_animations2",range(47,77),idle),
         "sad":("char_animations3",range(13),None),
         "bite":(primary,range(28,32),"chew"),
         "chew":(primary,range(32,41),"chew"),
@@ -25,6 +26,9 @@ def build(builder):
         return quad(builder,*key,("game/target",),roundlayers.target)
 
     images = frameblend.layers(g,"animation/target",keys,draw)
+    eyes = "animation/blinking eyes"
+    quad(builder,primary,41,("game/target",eyes),roundlayers.target+.5)
+    g.toggle("boot/start",eyes,False)
     groups = frozenset().union(*images.values())
     cursor = "animation/target frame"
     sample = "animation/target sample"
@@ -37,6 +41,7 @@ def build(builder):
     for name,(atlas,frames,following) in sequences.items():
         start = "animation/pose "+name
         begin = start+" begin" if reduced else start
+        g.toggle(begin,eyes,False)
         if reduced:
             g.spawn(start,begin)
         g.assign(begin,cursor,offset)
@@ -67,6 +72,11 @@ def build(builder):
         if name==idle:
             cadence = "animation/idle cadence"
             g.compare(advance,sample,offset+1,cadence)
+            g.trigger(cadence,1817,{80:g.item("blink cycles"),77:-1})
+            g.compare(cadence,"blink cycles",0,"animation/blink")
+            g.assign("animation/blink","blink cycles",3)
+            g.toggle("animation/blink",eyes,True)
+            g.trigger(advance,1811,{80:g.item(sample),77:offset+3,88:0,51:g.group(eyes),56:0})
             g.trigger(cadence,1817,{80:g.item("idle cycles"),77:-1})
             g.compare(cadence,"idle cycles",0,"animation/vary idle")
         offset += len(frames)+1
@@ -80,6 +90,15 @@ def build(builder):
         g.assign(node,"idle cycles",cycles)
         timers.append(node)
     choose("game/initialize",timers)
+    g.assign("game/initialize","blink cycles",3)
+    for event in ("levels/open loading","results/advance","pause/advance"):
+        g.assign(event,"wave pending",1)
+    for event in ("rainbow/restart","results/open loading","game/fed commit","game/lost commit","game/popped commit"):
+        g.assign(event,"wave pending",0)
+    g.compare("game/frame start","game/frame",78,"animation/check greeting")
+    g.compare("animation/check greeting","wave pending",1,"animation/greet")
+    g.assign("animation/greet","wave pending",0)
+    g.compare("animation/greet","game/mouth",0,"animation/pose wave")
     choose("animation/vary idle",timers)
     choose("animation/vary idle",("animation/pose idle one","animation/pose idle two"))
     for event,name in (("game/initialize",idle),("game/open mouth now","open"),

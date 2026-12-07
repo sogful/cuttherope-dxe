@@ -138,19 +138,18 @@ def hooks(builder,slots,readmap):
         grabs = [entry for entry,_,_ in parts if entry.tag=="grab"]
         init,clear = f"level data/load {level}",f"level data/clear {level}"
         for n,entry in enumerate(grabs):
-            if float(entry.get("moveLength",-1))>0:
-                continue
             radius = float(entry.get("radius",-1))
-            base = 4 if radius>=0 else 2*(n%2)
             slot = f"game/grab{n}"
-            group = f"hook art/{n} base {base}"
-            if group not in drawn:
-                drawn.add(group)
-                quad(builder,"obj_hook",base,(slot,group),roundlayers.hookback)
-                quad(builder,"obj_hook",base+1,(slot,group),roundlayers.firstrope+2*n+1)
-                g.toggle("boot/start",group,False)
-            g.toggle(init,group,True)
-            g.toggle(clear,group,False)
+            if float(entry.get("moveLength",-1))<=0:
+                base = 4 if radius>=0 else 2*(n%2)
+                group = f"hook art/{n} base {base}"
+                if group not in drawn:
+                    drawn.add(group)
+                    quad(builder,"obj_hook",base,(slot,group),roundlayers.hookback)
+                    quad(builder,"obj_hook",base+1,(slot,group),roundlayers.firstrope+2*n+1)
+                    g.toggle("boot/start",group,False)
+                g.toggle(init,group,True)
+                g.toggle(clear,group,False)
             if radius<0:
                 continue
             ring = f"hook art/{n} radius {radius*scale:.3f}"
@@ -208,7 +207,10 @@ def build(builder,slots,segments,readmap):
     fragments.build(builder,mass)
     for frame in range(3):
         quad(builder,"candies/obj_candy_01_new",frame,(mass,"game/candy"),roundlayers.candy+frame,scale=unit*.71)
-    quad(builder,"obj_bubble",0,(mass,"game/floating bubble"),roundlayers.attachedbubble)
+    def attached(frame,group):
+        return quad(builder,"obj_bubble",frame,(mass,"game/floating bubble",group),roundlayers.attachedbubble)
+    g.compare("animation/in game","game/float",1,"animation/attached bubble tick")
+    cycle(builder,"attached bubble",range(4,17),attached,"animation/attached bubble tick")
     for n in range(slots["bubble"]):
         group = (f"game/bubble{n}",)
         quad(builder,"obj_bubble",n%3+1,group,roundlayers.bubbleback)
