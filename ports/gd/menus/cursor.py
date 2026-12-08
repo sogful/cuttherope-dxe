@@ -11,11 +11,9 @@ def build(demo):
     demo.park["cursor"] = 0
     hint = demo.catalog["tutorial_signs#9"]
     factor = hint["height"]*(camera_height/480)/3/demo.catalog["cursor#image"]["height"]
-    normal = demo.catalog["cursor#image"]
-    arrowwidth = round(normal["width"]*factor)
-    arrowheight = round(normal["height"]*factor)
     margin = 10
-    dx,dy = -arrowwidth-2+margin,arrowheight+2-margin
+    tipdistance = 30 / 4
+    dx,dy = -tipdistance,tipdistance
     touch = "cursor/touch artwork"
     cursorshelf = 900
     for source,ox,oy in ((mouse,0,0),(ship,dx,dy),(touch,0,0)):
@@ -125,7 +123,8 @@ def build(demo):
         ("x",leftwall,rightwall-leftwall,floor,ceiling-floor,dx),
         ("y",floor,ceiling-floor,leftwall,rightwall-leftwall,dy+round(pointeroriginy-originy)),
     ):
-        startvalue = edge+tipoffset
+        shiftfraction = tipoffset % 1
+        startvalue = edge+int(tipoffset-shiftfraction)
         shelf = "cursor/jetpack shelf "+axis
         shift = 3700 if axis=="x" else 4200
         g.move("boot/start",shelf,0,-shift)
@@ -139,7 +138,7 @@ def build(demo):
                 span = min(2*step,extent-pos)
                 for stripe in range(0,span,48):
                     band = min(48,span-stripe)
-                    along = edge+pos+stripe+band/2
+                    along = edge+pos+stripe+band/2-shiftfraction
                     for offset in range(-2,cross+2,64):
                         length = min(64,cross+2-offset)
                         center = crossedge+offset+length/2
