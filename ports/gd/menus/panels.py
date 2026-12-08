@@ -15,12 +15,23 @@ def artwork(name):
 
 
 def draw(g,name,left,top,groups,order,z=11):
-    membership = ".".join(map(str,groups))
-    for i,(kind,x,y,sx,sy,angle,color) in enumerate(artwork(name)):
+    if name=="inputs":
+        from .panelart import transform
+        rows = artwork("disclosure")+transform(artwork("warning"),148.5,193,.75)
+    else:
+        rows = artwork(name)
+    for i,(kind,x,y,sx,sy,angle,color,*part) in enumerate(rows):
         fields = {6:angle,21:255,41:1,43:hsv(*bytes.fromhex(color)),24:z,25:order+i,64:1,67:1,96:1,
                   121:1,128:sx,129:sy,134:1}
-        if groups:
-            fields[57] = membership
+        membership = groups
+        if part:
+            membership = (*groups,g.group("art/custom prompt "+part[0]))
+            if color=="fffffe":
+                fields[21] = g.tint(color)
+                fields.pop(41)
+                fields.pop(43)
+        if membership:
+            fields[57] = ".".join(map(str,membership))
         g.object(kind,left+x,top-y,fields)
 
 
