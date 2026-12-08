@@ -18,7 +18,7 @@ def firstpoint(index):
 def entries(index):
     from .roommarkers import markers
     rows = {}
-    counts = {"star": 0, "bubble": 0}
+    counts = {"star": 0, "bubble": 0, "target": 0}
     for entry,x,y,_ in markers(index):
         kind = entry.tag
         if kind not in counts:
@@ -26,7 +26,8 @@ def entries(index):
         n = counts[kind]
         counts[kind] += 1
         if not entry.get("path"):
-            rows[entry] = (kind+str(n),firstpoint(index)+len(rows),x,y)
+            slot = kind if kind=="target" else kind+str(n)
+            rows[entry] = (slot,firstpoint(index)+len(rows),x,y)
     return rows
 
 
@@ -52,7 +53,9 @@ def probe(g,index,entry,x,y,linked):
     if data:
         left,top,_,_ = g.roommarkers[index]
         bx,by = g.markerbanks[(index-1)//25]
-        g.object(1816,bx+(x-left),by+(y-top),{20:45,80:data[1],94:1,108:linked,128:.001,129:.001,155:1})
+        bank = g.group(f"markers/probes {(index-1)//25+1}")
+        g.object(1816,bx+(x-left),by+(y-top),{20:45,57:bank,80:data[1],94:1,
+                                              108:linked,128:.001,129:.001,155:1})
 
 
 def sensors(g,index,left,top,width,height):
@@ -71,6 +74,7 @@ def sensors(g,index,left,top,width,height):
         g.markerareas.add(sizeids()[index])
     if (index-1)%25:
         return
+    g.toggle("boot/start",f"markers/probes {box+1}",False)
     boxrooms = [g.roommarkers[n] for n in range(25*box+1,25*box+26)]
     width = max(room[2] for room in boxrooms)
     height = max(room[3] for room in boxrooms)
@@ -94,6 +98,11 @@ def sensors(g,index,left,top,width,height):
 def load(builder,index,init,clear,width,height,scale):
     g = builder.g
     cell = "marker cell"
+    bank = f"markers/probes {(index-1)//25+1}"
+    wake = f"markers/wake {(index-1)//25+1}"
+    if wake not in g.pending:
+        g.toggle(wake,bank,True)
+    g.compare("game/prepare","level",index,wake)
     for slot,point,x,y in entries(index).values():
         g.assign(init,"marker present",0)
         present = f"markers/room {index} {slot} inside"
@@ -108,7 +117,14 @@ def load(builder,index,init,clear,width,height,scale):
             offset = "marker offset "+slot+axis
             builder.calc(init,offset,cell,3,"marker present",factor=step*scale*(1,-1)[col])
             builder.calc(init,slot+axis,slot+axis,1,offset)
+            if slot=="target":
+                from .chain import equations
+                from .gameplay import precision
+                for bound in ("low","high"):
+                    equations(g,init).value("mouth "+bound+" "+axis,offset,
+                                            source=1,factor=precision,mode=1)
             builder.calc(init,"feature delta",offset)
             displace(g,init,"game/"+slot,axis)
             builder.calc(clear,"feature delta",offset,factor=-1)
             displace(g,clear,"game/"+slot,axis)
+    g.toggle(init,bank,False)
