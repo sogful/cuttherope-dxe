@@ -266,7 +266,11 @@ def build(builder):
                     hold("chain speed","chain point gravity",mode=1)
                 hold(prefix+"last"+axis,prefix+axis)
                 hold(prefix+axis,"chain speed",mode=1)
-            constraint(equations(g,sweep,member(n,j)),world(n,j-1),prefix,"chain rest",
+            edge=f"chain/pair {n}.{(j-1)//2}"
+            if j%2:
+                g.trigger(sweep,1811,{57:f"{g.group(sweep)}.{g.group(member(n,j))}",80:g.item("game/one"),77:1,51:g.group(edge),56:1})
+            enabled=() if j%2 else (member(n,j),)
+            constraint(equations(g,edge,*enabled),world(n,j-1),prefix,"chain rest",
                        parentfixed=j==1,correction=f"chain correction {n}.{j}")
             for axis in "xy":
                 equations(g,tail,endpoint(n,j)).value("chain head "+axis,prefix+axis)
@@ -286,13 +290,14 @@ def build(builder):
                 eq.value("chain d"+axis,point+axis,world(n,0)+axis,2)
                 eq.value("chain sq"+axis,"chain d"+axis,"chain d"+axis,3)
             eq.value("chain sq","chain sqx","chain sqy")
+            if title=="first":
+                eq.value("rope strain squared","chain sq",target=1)
+                continue
             eq.value("chain norm",f"grab{n}radius",source=1)
             for _ in range(5):
                 eq.value("chain quotient","chain sq","chain norm",4)
                 eq.value("chain norm","chain norm","chain quotient",factor=.5)
-            if title=="first":
-                eq.value("chain norm","chain rest",mode=2)
-            eq.value("length" if title=="span" else "excess","chain norm","chain unit",3,target=1)
+            eq.value("length","chain norm","chain unit",3,target=1)
         from . import ropes
         ropes.bow(builder,n,draw)
         for j in range(1,capacity+1):
