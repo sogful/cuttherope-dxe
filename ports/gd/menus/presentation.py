@@ -250,7 +250,8 @@ def backdrop(builder,box=1):
     seambottom = seamtop+seam["height"]*unit
     tileheight = tile["height"]*unit
     first = len(g.objects)
-    builder.sprite(base,284.5,206,569,320,("viewport/world",active),-16)
+    backdropgroup=f"viewport/backdrop {box}"
+    builder.sprite(base,284.5,206,569,320,(backdropgroup,active),-16)
     origin = 206+tileheight/2+demo.park["rainbow"]
     bridge = g.group(f"object/rainbow/box {box} seam backing")
     baseobjects = g.objects[first:]
@@ -267,7 +268,7 @@ def backdrop(builder,box=1):
         if above and below:
             g.objects.append({**row,3:row[3]-tileheight/2,57:f"{groups}.{g.group(extra)}",108:bridge})
     y = 206+tileheight-seamtop-seam["height"]*unit/2
-    builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,"viewport/world",active),-8)
+    builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,backdropgroup,active),-8)
     g.toggle("boot/start",extra,False)
     for index in range(box*25-24,box*25+1):
         if int(mapdoc(index).find("./layer/map").get("height"))<=480:

@@ -10,6 +10,8 @@ def build(builder):
         height = int(mapdoc(i).find("./layer/map").get("height"))
         if height>480:
             load=f"level data/load {i}"
+            for box in range(1,5):
+                g.toggle(load,f"viewport/scroll box {box}",box==(i-1)//25+1)
             sign=1 if float(mapdoc(i).find(".//candy").get("y"))>height/2 else -1
             g.assign(load,"viewport/direction",sign)
             g.assign(load,"viewport/start offset",-sign*160)
@@ -68,13 +70,27 @@ def build(builder):
     builder.calc(track,"viewport/follow offset","viewport/follow offset",1,"viewport/delta")
     builder.calc(track,"viewport/offset","viewport/follow offset",factor=256,divide=True)
     g.spawn(track,draw)
-    builder.position(draw,group,"y","viewport/offset",1)
-    world = g.group(group)
-    for node,commands in list(g.pending.items()):
-        if not node.startswith(f"draw y/{group} bit "):
-            continue
-        for kind,fields in commands.copy():
-            if kind==901 and fields[51]==world:
-                for n in range(7):
-                    g.move(node,f"game/rope{n}",0,fields[29])
-                    g.move(node,f"rope/pieces {n}",0,fields[29])
+    builder.calc(draw,"viewport/change","viewport/offset",2,"viewport/last offset")
+    builder.calc(draw,"viewport/last offset","viewport/offset")
+    builder.calc(draw,"viewport/remaining","viewport/change",absolute=True)
+    moving="viewport/scroll"
+    g.compare(draw,"viewport/remaining",0,moving,1)
+    small="viewport/short scroll"
+    large="viewport/long scroll"
+    g.compare(moving,"viewport/remaining",17,small,2)
+    g.compare(moving,"viewport/remaining",16,large,1)
+    groups=[group,*(f"game/rope{n}" for n in range(7)),*(f"rope/pieces {n}" for n in range(7))]
+    for sign,test in ((1,1),(-1,2)):
+        for size in sorted(set(range(1,17))|{32,64,128,256,512},reverse=True):
+            amount=sign*size
+            shift=f"viewport/shift {amount}"
+            if size<=16:
+                g.compare(small,"viewport/change",amount,shift)
+            if size&(size-1)==0:
+                g.compare(large,"viewport/change",amount-sign,shift,test)
+            g.trigger(shift,1817,{80:g.item("viewport/change"),77:-amount})
+            for target in groups:
+                g.move(shift,target,0,amount)
+            for box in range(1,5):
+                g.trigger(shift,901,{57:f"{g.group(shift)}.{g.group(f'viewport/scroll box {box}')}",
+                                     51:g.group(f"viewport/backdrop {box}"),28:0,29:amount,10:0})
