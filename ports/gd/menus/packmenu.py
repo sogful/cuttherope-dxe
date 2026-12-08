@@ -40,7 +40,7 @@ def lockart(tile):
     masks = [(alpha>14,(0,0,0),27),(alpha>47,(0,0,0),48),(alpha>97,(0,0,0),87),
              (alpha>166,(15,19,22),255)]
     solid = alpha>166
-    levels = (40,64,88,106,114,121,127,144,173,217)
+    levels = (40,74,101,120,144,174,216)
     for i,low in enumerate(levels):
         mask = solid&(light>=low)
         sample = rgb[mask&(light<(levels[i+1] if i+1<len(levels) else 256))]
@@ -48,7 +48,7 @@ def lockart(tile):
             masks.append((mask,tuple(map(int,np.median(sample,axis=0))),255))
     art = []
     for rank,(mask,color,opacity) in enumerate(masks):
-        art.extend((*row,0,0,*color,opacity,5,rank,0) for row in geometry(mask,1.8))
+        art.extend((*row,0,0,*color,opacity,5,rank,0) for row in geometry(mask,3))
     return art
 
 
@@ -116,6 +116,8 @@ def draw(d):
         card = f"pack/card {n}"
         start = len(g.objects)
         full,partial = g.group(card+" whole"),g.group(card+" partial")
+        cover = g.group(card+" cover")
+        transforms = [(cover,None)]
         unlocked,locked = f"pack/open {n}",f"pack/locked {n}"
         hx,hy = anchor(ui[0])
         hw,hh = (ui[0]["frame"][axis]*2/9 for axis in ("w","h"))
@@ -123,31 +125,36 @@ def draw(d):
         for column in range(math.ceil(hw/3)):
             span = hw/math.ceil(hw/3)
             g.rect(hx+offset-hw/2+(column+.5)*span,hy+d.park[scene],span+.03,hh,g.tint(color),
-                   (d.viewgroup(scene),g.group(strip),g.group(unlocked)),1)
+                   (d.viewgroup(scene),g.group(strip),g.group(unlocked),cover),1)
         key = f"menu_pack_selection#{n-1}"
         frame = d.catalog[key]
         tx,ty = anchor(cards[n-1])
-        d.sprite(scene,key,tx+offset,ty,frame["width"]*2/9,frame["height"]*2/9,(g.group(strip),full),z=5)
+        d.sprite(scene,key,tx+offset,ty,frame["width"]*2/9,frame["height"]*2/9,(g.group(strip),full,cover),z=5)
         d.sprite(scene,key,tx+offset,ty,frame["width"]*2/9,frame["height"]*2/9,(g.group(strip),partial),z=5,
-                 geometry=stripart(images/"menu_pack_selection.png",n-1))
+                 geometry=stripart(images/"menu_pack_selection.png",n-1,12 if n in (1,3) else 18))
         for code in d.locales:
+            caption = card+" caption "+code
+            gate = g.group("captions/enabled "+code) if len(d.locales)>1 else None
+            transforms.append((g.group(caption),gate))
             strings = json.loads((images.parent/"locales"/(code+".json")).read_bytes())
-            d.label(scene,f"{n}. "+strings[pack["packName"]],x,239,11,w-8,codes=(code,),literal=True,extra=(strip,))
+            d.label(scene,f"{n}. "+strings[pack["packName"]],x,239,11,w-8,codes=(code,),literal=True,extra=(strip,caption))
             if n>1:
                 hint = strings.get("UNLOCK_HINT")
                 if not hint:
                     fallback = "zh" if code=="zh_tw" else "en"
                     hint = json.loads((images.parent/"locales"/(fallback+".json")).read_bytes())["UNLOCK_HINT"]
                 hint = hint.replace("*","").replace("%d",str(pack["unlockStars"]))
-                d.label(scene,hint,x,144,7,133,codes=(code,),literal=True,extra=(strip,locked))
+                d.label(scene,hint,x,144,7,133,codes=(code,),literal=True,extra=(strip,locked,caption))
         if n>1:
-            icon(d,2,x,189,(strip,locked,card+" whole"))
+            hardware = card+" lock art"
+            transforms.append((g.group(hardware),g.group(locked)))
+            icon(d,2,x,189,(strip,locked,card+" whole",hardware))
             lw,lh,_ = trimart(2)
             d.sprite(scene,"menu_pack_ui#2",x,189,lw*2/9,lh*2/9,(g.group(strip),g.group(locked),partial),z=6,
                      geometry=stripart(images/"menu_pack_ui.png",2))
             d.sprite(scene,"menu_results#13",x+8,181,13.3,13.3,
-                     (g.group(strip),g.group(locked)),z=7)
-            d.label(scene,str(pack["unlockStars"]),x-6,181,9,21,False,(strip,locked))
+                     (g.group(strip),g.group(locked),g.group(hardware)),z=7)
+            d.label(scene,str(pack["unlockStars"]),x-6,181,9,21,False,(strip,locked,hardware))
         for row in g.objects[start:]:
             row[57] = f"{row[57]}.{g.group(card)}"
         packclip.clipstrip(g,start,(len(packs)-1)*pitch,full)
@@ -163,7 +170,11 @@ def draw(d):
         for i,(sx,sy,delay,dt) in enumerate(((.95,1.05,0,.15),(1.05,.95,.15,.2),(1,1,.35,.25))):
             step = f"{squash} {i}"
             g.spawn(squash,step,delay)
-            g.trigger(step,2067,{51:g.group(card),71:pivot,150:sx/oldx,151:sy/oldy,10:dt,30:3})
+            for target,gate in transforms:
+                fields = {51:target,71:pivot,150:sx/oldx,151:sy/oldy,10:dt,30:3}
+                if gate is not None:
+                    fields[57] = f"{g.group(step)}.{gate}"
+                g.trigger(step,2067,fields)
             oldx,oldy = sx,sy
         g.toggle("boot/start",card,n<=2)
         packclip.cardwindow(g,card,x)

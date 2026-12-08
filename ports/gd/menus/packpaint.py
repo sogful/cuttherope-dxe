@@ -70,7 +70,7 @@ def polygonslices(shape,top,bottom,width):
 
 
 @cache
-def stripart(sheet,index):
+def stripart(sheet,index,width=18):
     import json
     from shapely import Polygon
     from .trace import objects
@@ -83,8 +83,8 @@ def stripart(sheet,index):
     pixels[:,:,:3] *= pixels[:,:,3:4]/255
     pixels = cv2.GaussianBlur(pixels,(0,0),1.05)
     rows = []
-    for left in range(0,w,12):
-        right = min(w,left+12)
+    for left in range(0,w,width):
+        right = min(w,left+width)
         mid = (left+right-1)//2
         colors = pixels[:,max(left,mid-1):min(right,mid+2)].mean(1)
         cuts = [0]
