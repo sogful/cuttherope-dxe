@@ -8,17 +8,38 @@ import math
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from skimage.morphology import skeletonize
 
-from .panelart import geometry, textatlas, transform
+from .panelart import textatlas, transform
+from .splashfit import refine, perceived, prune
 
 
 #//////////////////////////////////////////////////////////////////////#
 
+def skeleton(mask):
+    image=mask.copy()
+    while True:
+        removed=0
+        for first in (True,False):
+            ring=[np.roll(image,(dy,dx),axis=(0,1)) for dy,dx in
+                  ((1,0),(1,-1),(0,-1),(-1,-1),(-1,0),(-1,1),(0,1),(1,1))]
+            neighbors=np.sum(ring,axis=0)
+            changes=np.sum([~ring[i]&ring[(i+1)%8] for i in range(8)],axis=0)
+            north,east,south,west=ring[::2]
+            if first:
+                keep=(north&east&south)|(east&south&west)
+            else:
+                keep=(north&east&west)|(north&south&west)
+            trim=image&(neighbors>=2)&(neighbors<=6)&(changes==1)&~keep
+            removed+=np.count_nonzero(trim)
+            image[trim]=False
+        if not removed:
+            return image
+
+
 def strokes(mask, tolerance, tone):
     pixels = np.pad(mask.astype("uint8"), 2)
     distances = cv2.distanceTransform(pixels, cv2.DIST_L2, 5)
-    points = set(map(tuple, np.argwhere(skeletonize(pixels > 0))))
+    points = set(map(tuple, np.argwhere(skeleton(pixels > 0))))
     neighbors = {}
     for y,x in points:
         connected = set()
@@ -76,6 +97,7 @@ def allerstrokes(font,text,tolerance,tone):
     for i,ch in enumerate(text):
         if ch==" ":
             continue
+        begin=len(output)
         l,t,r,b=font.getbbox(ch)
         pen=font.getlength(text[:i+1])-font.getlength(ch)
         mask=Image.new("L",(r-l,b-t))
@@ -127,7 +149,26 @@ def allerstrokes(font,text,tolerance,tone):
                 rect(.02,0,.84,1)
         else:
             output.extend(transform(strokes(np.asarray(mask)>120,tolerance,tone),x,y,1))
+        raw=tuple((kind,round(px-x,5),round(py-y,5),w,h,angle,int(c==tone))
+                  for kind,px,py,w,h,angle,c in output[begin:])
+        fitted=fitletter(raw,mask.tobytes(),mask.size)
+        output[begin:]=[[k,x+cx,y+cy,sw,sh,a,tone if val else "000000"]
+                        for k,cx,cy,sw,sh,a,val in fitted]
     return output,right-left,bottom-top
+
+
+@cache
+def fitletter(rows,key,size):
+    mask=np.frombuffer(key,np.uint8).reshape(size[1],size[0])/255
+    original=refine(rows,mask)
+    options=[original]
+    if len(original)>=3:
+        binary=(mask>.45).astype(np.uint8)
+        for budget in {max(2,len(original)-2),max(2,len(original)-1)}:
+            fitted=glyphfit(binary.tobytes(),size[0],size[1],budget)
+            options.append(fitted)
+    return prune(min(options,key=lambda shapes:perceived(shapes,mask)+.025*len(shapes)),mask)
+
 
 
 @cache
@@ -171,14 +212,42 @@ def glyphfit(key,width,height,budget):
                 _,score,_,(x,y)=cv2.minMaxLoc(cv2.matchTemplate(gain,kernel,cv2.TM_CCORR))
                 if best is None or score>best[0]:
                     best=(score,kind,sw,sh,ang,kernel,x,y,val)
-        if best is None or best[0]<1.4:
+        if best is None or best[0]<1.2:
             break
         _,kind,sw,sh,ang,kernel,x,y,val=best
         kh,kw=kernel.shape
         image[y:y+kh,x:x+kw][kernel>0]=val
         unit=38.4 if kind==495 else 50
         rows.append([kind,(x+kw/2)*width/w,(y+kh/2)*height/h,sw*width/w/unit,sh*height/h/unit,ang,val])
+    return refine(rows,np.frombuffer(key,np.uint8).reshape(height,width))
+
+
+def traced(mask,tolerance):
+    from .materials import polygons
+    from .trace import objects
+    rows=[]
+    for poly in polygons(mask,tolerance,4):
+        for encoded in objects(poly,1,0j,255,2.2):
+            fields=encoded.rstrip(";").split(",")
+            params=dict(zip(fields[::2],map(float,fields[1::2])))
+            rows.append([693,params["2"],-params["3"],params["128"],params["129"],params["6"]])
     return rows
+
+
+def trueoutline(mask,tone):
+    output=[]
+    count,labels,stats,_=cv2.connectedComponentsWithStats(mask.astype("uint8"))
+    for i in range(1,count):
+        x,y,w,h,area=stats[i]
+        if area<4:
+            continue
+        crop=labels[y:y+h,x:x+w]==i
+        direct=[[*r,tone] for r in traced(crop,2.25)]
+        outer=np.pad(~crop,3,mode="edge")
+        reverse=[[495,w/2,h/2,(w-.7)/38.4,(h-.7)/38.4,0,tone],
+                 *transform([[*r,"000000"] for r in traced(outer,2.65)],-3,-3,1)]
+        output.extend(transform(min((direct,reverse),key=len),x,y,1))
+    return output
 
 
 def boldline(mask,budget,tone):
@@ -189,57 +258,10 @@ def boldline(mask,budget,tone):
         if area<4:
             continue
         arr=(labels[y:y+h,x:x+w]==i).astype("uint8")
-        for kind,px,py,sw,sh,angle,val in glyphfit(arr.tobytes(),w,h,budget):
+        shapes=glyphfit(arr.tobytes(),w,h,budget)
+        for kind,px,py,sw,sh,angle,val in shapes:
             result.append([kind,x+px,y+py,sw,sh,angle,tone if val else "000000"])
     return result
-
-
-def inputicon(source):
-    rgba=source.convert("RGBA").resize((330,330),Image.Resampling.LANCZOS)
-    rgb=np.asarray(rgba)[:,:,:3].astype(float)
-    rows=[]
-    def rect(x,y,w,h,tone):
-        rows.append([495,x+w/2,y+h/2,w/38.4,h/38.4,0,tone])
-    def oval(x,y,w,h,tone):
-        rows.append([497,x+w/2,y+h/2,w/50,h/50,0,tone])
-    def rounded(x,y,w,h,r,tone):
-        rect(x+r,y,w-2*r,h,tone)
-        rect(x,y+r,w,h-2*r,tone)
-        for dx in (0,w-2*r):
-            for dy in (0,h-2*r):
-                oval(x+dx,y+dy,2*r,2*r,tone)
-    for inset,rad,tone in ((0,62,"ffffff"),(16,47,"000000"),(32,34,"122f75"),(45,21,"2054a6")):
-        rounded(inset,inset,330-inset*2,330-inset*2,rad,tone)
-    for i in range(11):
-        tone=bytes([35-i*2,80-i*4,160-i*7]).hex()
-        rect(46,65+i*18,238,18.2,tone)
-    mask=(rgb.min(2)>145)&(np.asarray(rgba)[:,:,3]>127)
-    for x,y,w,h in ((44,50,260,33),(58,166,110,109),(182,167,98,115),(129,119,45,76),(257,119,52,84)):
-        region=mask[y:y+h,x:x+w]
-        if y==50:
-            rounded(x+1,y+1,w-2,h-1,10,"08090d")
-            for kind,px,py,sw,sh,ang,c in boldline(region,12,"ffffff"):
-                rows.append([kind,x+px,y+py,sw,sh,ang,c])
-            continue
-        if y==166:
-            rounded(x,y,w,h,5,"ffffff")
-            rounded(x+4,y+4,w-8,h-8,2,"000000")
-            region=region.copy()
-            region[:21]=False
-            region[80:]=False
-            region[:,:20]=False
-            region[:,w-18:]=False
-        elif y==167:
-            full=region.copy()
-            contours,_=cv2.findContours(full.astype("uint8"),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
-            full=full.astype("uint8")
-            cv2.drawContours(full,contours,-1,1,-1)
-            rows.extend(transform([[*r,"000000"] for r in geometry(full,.8)],x,y,1))
-        rows.extend(transform([[*r,"ffffff"] for r in geometry(region,.9)],x,y,1))
-    for x in (63,206):
-        oval(x,82,71,71,"000000")
-        oval(x+4,86,63,63,"ffffff")
-    return rows
 
 
 def generate(resources,aller,icon,destination):
@@ -247,48 +269,43 @@ def generate(resources,aller,icon,destination):
     rows=[]
     def line(text,x,y,width,height,tone="ffffff",face="aller",group=None):
         if face=="aller":
-            l,t,r,b=font.getbbox(text)
-            mask=Image.new("L",(r-l,b-t))
-            ImageDraw.Draw(mask).text((-l,-t),text,font=font,fill=255)
-            arr=np.asarray(mask)>120
+            shapes,sw,sh=allerstrokes(font,text,3.5,tone)
         else:
             atlas=np.asarray(textatlas(resources,face,text))
             arr=(atlas[:,:,3]>120)&(atlas[:,:,:3].mean(axis=2)>90)
-        yy,xx=np.where(arr)
-        arr=arr[yy.min():yy.max()+1,xx.min():xx.max()+1]
-        if face=="aller":
-            shapes,sw,sh=allerstrokes(font,text,2.8,tone)
-        else:
-            shapes=boldline(arr,14 if face=="goldFont" else 19,tone)
+            yy,xx=np.where(arr)
+            arr=arr[yy.min():yy.max()+1,xx.min():xx.max()+1]
+            sh,sw=arr.shape
+            if face=="bigFont" and not group:
+                shapes=trueoutline(arr,tone)
+            else:
+                shapes=boldline(arr,8,tone)
             if face=="goldFont":
                 bright=atlas[yy.min():yy.max()+1,xx.min():xx.max()+1,1]>202
-                shapes.extend(r for r in boldline(arr&bright,3,"ffe881") if r[-1]!="000000")
-        sx=width/(sw if face=="aller" else arr.shape[1])
-        sy=height/(sh if face=="aller" else arr.shape[0])
+                shapes.extend(r for r in boldline(arr&bright,2,"ffe881") if r[-1]!="000000")
+        factor=min(width/sw,height/sh)
+        if group in ("prefix","un"):
+            x+=width-sw*factor
         for kind,px,py,w,h,angle,color in shapes:
-            if kind==495:
-                rad=math.radians(angle)
-                ax,ay=math.cos(rad)*sx,math.sin(rad)*sy
-                angle=math.degrees(math.atan2(ay,ax))
-                scale=math.hypot(ax,ay)
-                w,h=w*scale,h*sx*sy/scale
-            else:
-                w,h=w*sx,h*sy
-            row=[kind,x+px*sx,y+py*sy,w,h,angle,color]
+            # the opaque rectangle spans 40 native units, including its edge pixels
+            geometryscale=factor*(38.4/40 if kind==495 else 1)
+            row=[kind,x+px*factor,y+py*factor,w*geometryscale,h*geometryscale,angle,color]
             rows.append(row+([group] if group else []))
+        return sw*factor
 
+    from .splashicon import inputicon
     with Image.open(icon) as source:
         rows.extend(transform(inputicon(source),148.5,107,75/330))
-    print("input icon",len(rows))
+    if len(rows)>800:
+        raise ValueError("Infinite Inputs icon exceeds 800 objects")
     line("This level is meant to be played with",228.5,111.8,136,7.1)
     line("Infinite Inputs",228.5,120,182,15.8,face="bigFont")
     line("by iandyhd3, Alphalaneous",228.5,136.6,129,7.2,"ffcb3e","goldFont")
     line("You might have to downgrade the game to use the mod:",228.5,155.2,151,5.3)
-    line("https://beatacvr.github.io/downgrade/",228.5,161,96,4.8,"8ddaff")
-    rows.append([495,276.5,166,96/38.4,.38/38.4,0,"8ddaff"])
+    linkwidth=line("https://beatacvr.github.io/downgrade/",228.5,161,96,4.8,"8ddaff")
+    rows.append([495,228.5+linkwidth/2,166,linkwidth/40,.38/40,0,"8ddaff"])
     line("You can try using vanilla controls anyway,",228.5,167.2,111,5.2)
     line("however it might not be a pleasant experience.",228.5,173,126,5.2)
-    print("first note",len(rows))
     line("Artificial Intelligence",228.5,202,181,12.8,face="bigFont")
     for i,(text,w) in enumerate((
         ("was heavily used for a level like this to be possible.",144),
@@ -301,8 +318,12 @@ def generate(resources,aller,icon,destination):
     for text,x,w,group in (("click to",478,40,"prefix"),("un",507,11,"un"),("pause",520,36,"suffix")):
         line(text,x,298+(45 if group=="un" else 0),w,8,"fffffe","bigFont",group)
     packed=[[round(float(v),5) if isinstance(v,(float,np.floating)) else v for v in row] for row in rows]
+    warning=Path(__file__).with_name("warning-panel.json.gz")
+    total=len(packed)+len(json.loads(gzip.decompress(warning.read_bytes())))
+    if total>3000:
+        raise ValueError(f"splash artwork exceeds the object cap ({total})")
     destination.write_bytes(gzip.compress(json.dumps(packed,separators=(",",":")).encode(),mtime=0))
-    print("total excluding warning icon",len(packed))
+    print("splash artwork",total)
 
 
 if __name__=="__main__":
