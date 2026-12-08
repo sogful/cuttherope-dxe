@@ -1,7 +1,10 @@
+import json
 import math
+from pathlib import Path
 from collections import defaultdict
 from dataclasses import dataclass
 
+from . import editoroutline
 from .shelf import bounds, parkintro
 
 
@@ -18,7 +21,6 @@ sections = {
     "captions": (41, ("captions", "caption positions", "caption shelf", "caption scene", "locale")),
     "audio": (42, ("audio", "music", "shelf")),
 }
-underground = {"effects", "results", "transitions", "captions", "audio"}
 titles = {
     "boot": "startup", "about": "credits", "game": "round simulation", "draw x": "horizontal movement",
     "draw y": "vertical movement", "cut": "cut detection", "rope": "rope movement", "rope solve": "rope constraints",
@@ -111,15 +113,12 @@ def panelbox(title, nodes, narrow):
 
 
 def categorybox(title, panels):
-    if title=="controls":
-        layout = pack(panels,0,14)
-    else:
-        area = sum(p.width*p.height for p in panels)
-        target = min(2080,max(340,math.sqrt(area)*.92))
+    area = sum(p.width*p.height for p in panels)
+    target = max(340,math.sqrt(area))
+    layout = pack(panels,target,12,vertical=True)
+    while dimensions(layout)[0]>max(3600,1.5*math.sqrt(area)) and target<sum(p.height+12 for p in panels):
+        target *= 1.5
         layout = pack(panels,target,12,vertical=True)
-        while dimensions(layout)[0]>33700 and target<sum(p.height+12 for p in panels):
-            target *= 1.5
-            layout = pack(panels,target,12,vertical=True)
     width,height = dimensions(layout)
     return tile(width+22,height+55,(title,layout))
 
@@ -127,61 +126,77 @@ def categorybox(title, panels):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def blocked(objects, low, high):
-    spans = set()
-    for row in objects:
-        x0,y0,x1,y1 = bounds((row,))
-        if y1>=low and y0<=high:
-            spans.add((math.floor(x0)-30,math.ceil(x1)+30))
-    merged = []
-    for left,right in sorted(spans):
-        if merged and left<=merged[-1][1]:
-            merged[-1][1] = max(right,merged[-1][1])
-        else:
-            merged.append([left,right])
-    return merged
+scripts = {
+    "controls":"GameScene.Input.cs", "system":"GameScene.Initialize.cs", "ropes":"Bungee.cs",
+    "physics":"GameScene.GameLogic.cs", "rooms":"GameScene.LoadObjects.cs", "menus":"MenuController.cs",
+    "results":"GameScene.PostEatSleep.cs", "effects":"GameScene.Draw.cs",
+    "transitions":"GameScene.Show.cs", "captions":"GameScene.LoadMetadata.cs", "audio":"CTRSoundMgr.cs",
+}
+corekeys = {"boot","cursor","touch","input","camera","intro","splash","save"}
+ropekeys = {"chain","strand","hook","sling","rope","cut"}
 
 
-def freeleft(x, length, spans):
-    for left,right in spans:
-        if x+length<left:
-            break
-        if x<=right:
-            x = math.ceil((right+16)/30)*30
-    return x
+def scriptname(title,panel):
+    name = panel.lower()
+    for prefix,filename in (
+        ("star","Star.cs"), ("bubble","Bubble.cs"), ("pump","Pump.cs"), ("spike","Spikes.cs"),
+        ("hat","Sock.cs"), ("sock","Sock.cs"), ("rope","Bungee.cs"), ("hook","Grab.cs"),
+        ("cut","GameScene.Input.cs"), ("cursor","GameScene.Input.cs"), ("level data","GameScene.LoadObjects.cs"),
+        ("camera","GameScene.Show.cs"), ("startup","GameScene.Initialize.cs"),
+    ):
+        if name==prefix or name.startswith(prefix+" "):
+            return filename.lower()
+    return scripts[title].lower()
 
 
-def plan(g, section):
+def plan(g,section,start,artbottom,artright):
     lookup = {key:title for title,(_,keys) in sections.items() for key in keys}
+    sounds = set(json.loads(Path(__file__).with_name("sounds.json").read_bytes()))
     buckets = defaultdict(lambda: defaultdict(list))
     for name,events in g.pending.items():
-        if events:
-            key = section(name)
-            buckets[lookup.get(key,"system")][panelname(key,name)].append(nodebox(g,name,events))
-    categories = [categorybox(title,[panelbox(label,nodes,title=="controls") for label,nodes in buckets[title].items()])
-                  for title in sections if title in buckets]
+        if not events:
+            continue
+        key = section(name)
+        title = lookup.get(key,"system")
+        if key in corekeys or key.startswith("cursor"):
+            title = "controls"
+        elif key.split(" ")[0] in ropekeys:
+            title = "ropes"
+        elif key=="shelf":
+            title = "captions"
+        panel = panelname(key,name)
+        if key=="music" and not name.startswith(("music/play intro","music/play menu","music/play round")):
+            title,panel = "system","music playback"
+        elif key=="music":
+            if "menu" in name:
+                panel = "menu_music"
+            elif "intro" in name:
+                panel = "custom splash"
+            else:
+                panel = "game_music"
+        if title=="audio" and name.startswith("audio/"):
+            clip = name.partition("/")[2].split()[0]
+            if clip in sounds:
+                panel = clip
+            else:
+                title,panel = "system","sound playback"
+        buckets[title][panel].append(nodebox(g,name,events))
+    cards = {}
+    for title,panels in buckets.items():
+        folders = []
+        for label,nodes in panels.items():
+            caption = label if title=="audio" else scriptname(title,label)+" / "+label
+            folders.append(panelbox(caption,nodes,False))
+        cards[title] = categorybox(title,folders)
+    controls = cards.pop("controls",None)
+    audio = cards.pop("audio",None)
     positions = []
-    lanes = {}
-    widthlimit = 36200
-    cards = sorted((c for c in categories if c.contents[0]!="controls"),
-                   key=lambda c:c.width,reverse=True)
-    pitch = max(2360,math.ceil(max((c.height for c in cards),default=0))+64)
-    for card in cards:
-        lower = card.contents[0] in underground
-        for i in range(len(cards)+2):
-            below = lower != bool(i%2)
-            top = -125-(i//2)*pitch if below else pitch-50+(i//2)*pitch
-            if top not in lanes:
-                lanes[top] = blocked(g.objects,top-pitch+32,top+12)
-            spans = lanes[top]
-            left = freeleft(360,card.width,spans)
-            if left+card.width<=widthlimit:
-                positions.append((left,top,card))
-                lanes[top] = sorted([*spans,[left-14,left+card.width+14]])
-                break
-        else:
-            raise ValueError(f"editor graph category is too wide: {card.contents[0]}")
-    return positions,next((c for c in categories if c.contents[0]=="controls"),None)
+    if audio:
+        positions.append((artright-audio.width,artbottom-60,audio))
+    if cards:
+        for x,y,card in pack(cards.values(),max(4200,math.sqrt(sum(c.width*c.height for c in cards.values()))),36,vertical=True):
+            positions.append((start+x,2100-y,card))
+    return positions,controls
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -192,7 +207,10 @@ def draw(g, section):
     artleft,_,artright,_ = bounds(g.objects)
     tag = g.group("editor/directions")
     g.toggle("boot/start","editor/directions",False)
-    positions,controls = plan(g,section)
+    from . import roommarkers
+    _,sheetbottom,sheetright,_ = bounds([row for row in g.objects if 108 in row])
+    roomright = roommarkers.draw(g,math.ceil(artright/30)*30+60,2100,tag)
+    positions,controls = plan(g,section,roomright+90,sheetbottom,sheetright)
     indexright = min(-24,artleft-18)
     indexwidth = max(180,controls.width if controls else 0)
     indexleft = indexright-indexwidth
@@ -215,20 +233,11 @@ def draw(g, section):
         g.text(value,x,y,size,white,(tag,))
         decorate()
 
-    def line(x,y,length,vertical=False,color=white,thick=1.4):
-        pieces = max(1,math.ceil(length/576))
-        step = length/pieces
-        for i in range(pieces):
-            offset = (i+.5)*step
-            w,h = (thick,step) if vertical else (step,thick)
-            g.rect(x+(0 if vertical else offset),y+(offset if vertical else 0),w,h,color,(tag,),z=3)
-            decorate()
+    def line(x,y,length,vertical=False,color=white):
+        editoroutline.line(g,x,y,length,vertical,layer,tag,color)
 
     def frame(x,y,w,h):
-        for yy in (y,y-h):
-            line(x,yy,w)
-        for xx in (x,x+w):
-            line(xx,y-h,h,True)
+        editoroutline.frame(g,x,y,w,h,layer,tag)
 
     frame(indexleft,indextop,indexwidth,indexheight)
     label("trigger index",indexleft+indexwidth/2,indextop-16,.78)
@@ -242,7 +251,7 @@ def draw(g, section):
         title,panels = category.contents
         layer = sections[title][0]
         frame(left,top,category.width,category.height)
-        label(title,left+category.width/2,top-17,.92)
+        label("gamemain / "+title,left+category.width/2,top-17,.92)
         for px,py,panel in panels:
             name,nodes = panel.contents
             x,y = left+11+px,top-40-py

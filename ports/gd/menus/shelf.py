@@ -340,8 +340,10 @@ def parkintro(g):
         last = str(row.get(57,"")).rsplit(".",1)[-1]
         if last in shelves:
             entries[last].append(row)
-    galleryend = getattr(g,"galleryend",1900)
-    for key,rows,dx,dy in gallery(galleryend+200).arrange(entries):
+    intro = gallery(0)
+    placements = list(intro.arrange(entries))
+    for key,rows,dx,dy in placements:
+        dx -= intro.left + 60
         for row in rows:
             row[2] += dx
             row[3] += dy
