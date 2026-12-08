@@ -78,9 +78,10 @@ def buildmusic(demo):
     g.trigger(pause,3617,{80:position,472:1})
     stop(pause)
     g.assign(pause,context,4)
-    for node in ("pause/open rainbow","pause/advance"):
-        g.assign(node,context,roundtrack)
-        g.compare(node,"music",1,"music/resume round")
+    g.spawn("pause/open rainbow","music/unpause")
+    g.compare("music/show round",context,4,"music/unpause")
+    g.assign("music/unpause",context,roundtrack)
+    g.compare("music/unpause","music",1,"music/resume round")
     g.trigger("music/resume round",1934,{36:1,392:1573070,406:1,408:0,410:94870,411:4070,432:5,399:1})
     g.assign("music/resume round","music next channel 3",1)
     for slot in range(381):

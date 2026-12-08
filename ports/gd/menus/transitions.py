@@ -59,17 +59,13 @@ def choreograph(demo):
     switch(restart,.15)
     alpha(restart,"art/fade ffffff",1,.15)
     g.assign(restart,"room reveal",2)
-    g.assign("pause/advance","menu transition",1)
-    g.assign("pause/advance","room reveal",3)
     g.spawn("game/ready","transition/room settled",.08)
-    for mode,event in ((1,"loading/reveal round"),(2,"transition/reveal reload"),(3,"transition/reveal skip")):
+    for mode,event in ((1,"loading/reveal round"),(2,"transition/reveal reload")):
         g.compare("transition/room settled","room reveal",mode,event)
         g.assign(event,"room reveal",0)
-    g.assign("transition/reveal skip","menu transition",0)
     alpha("transition/reveal reload","art/fade ffffff",0,.15)
     g.assign(after("transition/reveal reload",.15,"clear"),"menu transition",0)
     g.assign(restart,"game/active",0)
-    g.spawn("pause/advance","transition/reload round")
     for level in range(1,101):
         caption = f"captions/hide tutorial {level}"
         if caption in g.groups:
@@ -189,6 +185,7 @@ def choreograph(demo):
         elif source=="loading":
             g.assign(node,"room reveal",1)
             ready = "loading/reveal round"
+            defer(node,ready,lambda kind,p:kind==1049 and p.get(51)==demo.viewgroup("rainbow") and p.get(56)==1)
             hidden = after(ready,flaptime+.005,"hide flaps")
             done = after(ready,flaptime+.035,"park flaps")
             g.spawn(done,"music/show round")
@@ -212,10 +209,11 @@ def choreograph(demo):
             g.assign(done,"menu transition",0)
         elif source=="pause" and target in ("levels","home"):
             reseal(node,source,target)
-        elif source=="results" and target=="loading":
+        elif source in ("pause","results") and target=="loading":
             g.assign(node,"menu transition",1)
-            done = after(node,.08,"park result")
-            deferpark(node,done,("results",),("captions/hide results",))
+            if source=="results":
+                done = after(node,.08,"park result")
+                deferpark(node,done,("results",),("captions/hide results",))
             alpha(node,"art/loading",1)
             alpha(node,"art/binding",0)
             g.toggle(node,"art/loading cutter",False)

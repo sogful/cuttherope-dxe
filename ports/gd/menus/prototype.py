@@ -144,6 +144,9 @@ class demo:
             paints = [sorted(layers[str(layer)],key=lambda row:(row[12],row[13],row[14])) for layer in frame["layers"]]
             from .expansion import backgroundbrushes
             paints = backgroundbrushes(key,frame,paints)
+            if key in ("char_supports#3","candies/obj_candy_01_new#0"):
+                from .softart import replace
+                paints = replace(source,paints,key=="char_supports#3")
             if key=="menu_bgr#1":
                 from .packpaint import fabric
                 paints = [fabric(self.data/frame["source"],[row for layer in paints for row in layer])]
@@ -504,7 +507,7 @@ class demo:
         self.g.compare("pause/skip","room",24,self.route("pause","levels"),1)
         self.g.compare("pause/skip","room",25,"pause/advance",2)
         self.g.trigger("pause/advance",1817,{80:self.g.item("level"),77:1})
-        self.route("pause","rainbow","pause/advance")
+        self.route("pause","loading","pause/advance")
         self.audio("pause")
 
     def drawresults(self):
