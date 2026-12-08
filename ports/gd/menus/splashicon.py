@@ -3,12 +3,13 @@ import numpy as np
 from PIL import Image
 
 from .materials import geometry
+from .panelart import textatlas, transform
 
 
 #//////////////////////////////////////////////////////////////////////#
 
 
-def inputicon(source):
+def inputicon(source, resources, lettertrace):
     rgba = np.asarray(source.convert("RGBA").resize((330, 330), Image.Resampling.LANCZOS))
     rgb = rgba[:, :, :3].astype(np.int16)
     rows = []
@@ -62,7 +63,6 @@ def inputicon(source):
         mask[y:y+h,x:x+w] = light[y:y+h,x:x+w]
         return mask
 
-    title = region(46,50,257,33)
     key = region(82,188,64,60)
     cursor = region(181,168,99,113)
     cursorfill = np.zeros(light.shape,np.uint8)
@@ -76,24 +76,31 @@ def inputicon(source):
     arrows[166:172,128:133] = False
     arrows[168:190,162:167] = False
     arrowoutline = cv2.dilate(arrows.astype("uint8"),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(11,11)))
-    for x,w in ((47,101),(151,150)):
+    for x,w in ((46,117),(168,136)):
         rect(x+7,52,w-14,31,"000000")
         rect(x,58,w,19,"000000")
         for offset in (0,w-14):
             for y in (52,69):
                 oval(x+offset,y,14,14,"000000")
 
+    for word,x,y,width in (("KEYB.",50,56,109),("MOUSE",172,55,128)):
+        atlas = np.asarray(textatlas(resources,"bigFont",word))
+        mask = (atlas[:,:,3]>120) & (atlas[:,:,:3].mean(axis=2)>90)
+        yy,xx = np.where(mask)
+        glyphs = mask[yy.min():yy.max()+1,xx.min():xx.max()+1]
+        rows.extend(transform([[*shape,"ffffff"] for shape in lettertrace(glyphs,3.)],x,y,width/glyphs.shape[1]))
+
     pointer = trace(cursorfill,"000000",1.3) + trace(cursor,"ffffff",1.4)
     for tolerance in (1.,1.25,1.5,1.75,2.,2.5,3.):
-        art = trace(title,"ffffff",tolerance) + trace(key,"ffffff",tolerance)
+        art = trace(key,"ffffff",tolerance)
         art.extend(pointer)
         art += trace(arrowoutline,"000000",tolerance) + trace(arrows,"ffffff",tolerance)
-        if len(rows)+len(art)+4<=550:
+        if len(rows)+len(art)+4<=605:
             break
     rows.extend(art)
     for x in (63,206):
         oval(x,82,71,71,"000000")
         oval(x+4,86,63,63,"ffffff")
-    if len(rows)>550:
-        raise ValueError("input icon exceeds the splash object budget")
+    if len(rows)>605:
+        raise ValueError(f"input icon exceeds the splash object budget ({len(rows)})")
     return rows

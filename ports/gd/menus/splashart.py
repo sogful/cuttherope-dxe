@@ -267,7 +267,7 @@ def boldline(mask,budget,tone):
 def generate(resources,aller,icon,destination):
     font=ImageFont.truetype(str(aller),48)
     rows=[]
-    def line(text,x,y,width,height,tone="ffffff",face="aller",group=None):
+    def line(text,x,y,width,height,tone="ffffff",face="aller",group=None,scale=None):
         if face=="aller":
             shapes,sw,sh=allerstrokes(font,text,3.5,tone)
         else:
@@ -283,8 +283,8 @@ def generate(resources,aller,icon,destination):
             if face=="goldFont":
                 bright=atlas[yy.min():yy.max()+1,xx.min():xx.max()+1,1]>202
                 shapes.extend(r for r in boldline(arr&bright,2,"ffe881") if r[-1]!="000000")
-        factor=min(width/sw,height/sh)
-        if group in ("prefix","un"):
+        factor=scale if scale is not None else min(width/sw,height/sh)
+        if group:
             x+=width-sw*factor
         for kind,px,py,w,h,angle,color in shapes:
             # the opaque rectangle spans 40 native units, including its edge pixels
@@ -295,7 +295,7 @@ def generate(resources,aller,icon,destination):
 
     from .splashicon import inputicon
     with Image.open(icon) as source:
-        rows.extend(transform(inputicon(source),148.5,107,75/330))
+        rows.extend(transform(inputicon(source,resources,traced),148.5,107,75/330))
     if len(rows)>800:
         raise ValueError("Infinite Inputs icon exceeds 800 objects")
     line("This level is meant to be played with",228.5,111.8,136,7.1)
@@ -312,11 +312,11 @@ def generate(resources,aller,icon,destination):
         ("Due to the sheer amount of resources needed compared",164),
         ("to a usual game port, I highly discourage attempting",150),
         ("something like this.",56))):
-        line(text,228.5,220+i*6.6,w,5.2)
-    line("AI being used in the creation of levels en masse would",228.5,250,151,4.7)
-    line("harm the artistic integrity of this game.",228.5,256.3,105,4.7)
-    for text,x,w,group in (("click to",478,40,"prefix"),("un",507,11,"un"),("pause",520,36,"suffix")):
-        line(text,x,298+(45 if group=="un" else 0),w,8,"fffffe","bigFont",group)
+        line(text,228.5,216+i*6.6,w,5.2)
+    line("AI being used in the creation of levels en masse would",228.5,246,151,4.7)
+    line("harm the artistic integrity of this game.",228.5,252.3,105,4.7)
+    for text,right,group in (("click to",534,"prefix"),("un",535,"un"),("pause",565,"suffix")):
+        line(text,right,310.5+(45 if group=="un" else 0),0,0,"fffffe","bigFont",group,scale=.078)
     packed=[[round(float(v),5) if isinstance(v,(float,np.floating)) else v for v in row] for row in rows]
     warning=Path(__file__).with_name("warning-panel.json.gz")
     total=len(packed)+len(json.loads(gzip.decompress(warning.read_bytes())))
