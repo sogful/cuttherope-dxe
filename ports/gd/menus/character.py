@@ -91,9 +91,8 @@ def build(builder):
         timers.append(node)
     choose("game/initialize",timers)
     g.assign("game/initialize","blink cycles",3)
-    for event in ("levels/open loading","results/advance","pause/advance"):
-        g.assign(event,"wave pending",1)
-    for event in ("rainbow/restart","results/open loading","game/fed commit","game/lost commit","game/popped commit"):
+    g.assign("levels/open loading","wave pending",1)
+    for event in ("results/advance","pause/advance","rainbow/restart","results/open loading","game/fed commit","game/lost commit","game/popped commit"):
         g.assign(event,"wave pending",0)
     g.compare("game/frame start","game/frame",78,"animation/check greeting")
     g.compare("animation/check greeting","wave pending",1,"animation/greet")

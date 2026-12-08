@@ -109,7 +109,7 @@ def hudstar(builder,n,x,y):
     g.compare("animation/hud advance",item,-1,item+" playing",1)
     g.compare(item+" playing",item,5,item+" step",2)
     g.trigger(item+" step",1817,{80:g.item(item),77:1})
-    samples = frameblend.sampled(builder,(1,3,5,7,9,11))
+    samples = ((0,1),(2,5),(3,7),(5,11))
     if getattr(builder.demo,"halfrate",False):
         images = frameblend.layers(g,item,[frame for _,frame in samples],
                                    lambda frame:quad(builder,"hud_ui",frame,(),roundlayers.hud,x,y,restore=False))
@@ -119,6 +119,7 @@ def hudstar(builder,n,x,y):
             g.compare(item+" step",item,i,change)
             frameblend.switch(g,change,images[previous],images[current])
         return
+    previous = None
     for i,frame in samples:
         group = f"{item} image {i}"
         quad(builder,"hud_ui",frame,(group,),roundlayers.hud,x,y,restore=False)
@@ -126,8 +127,9 @@ def hudstar(builder,n,x,y):
         if i:
             change = f"{item} step {i}"
             g.compare(item+" step",item,i,change)
-            g.toggle(change,f"{item} image {i-1}",False)
+            g.toggle(change,previous,False)
             g.toggle(change,group,True)
+        previous = group
 
 
 def hooks(builder,slots,readmap):
