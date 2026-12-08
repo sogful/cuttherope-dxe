@@ -9,13 +9,14 @@ def frame(g,cx,cy,width,height):
     margin = 1600
     matte = "camera/matte"
     groups = (g.group(matte),)
-    shelf = 31800
-    g.rect(cx+shelf,cy,.1,.1,g.tint("000000",0),groups)
+    shelf = 3600
+    shelfy = cy-2700
+    g.rect(cx+shelf,shelfy,.1,.1,g.tint("000000",0),groups)
     g.object(3662,0,480,{51:groups[0],155:1})
     for sign in (-1,1):
-        g.rect(cx+shelf+sign*(width+margin)/2,cy,margin,height+2*margin,black,groups,11,32000,unit=40)
-        g.rect(cx+shelf,cy+sign*(height+margin)/2,width,margin,black,groups,11,32000,unit=40)
-    g.move("boot/start",matte,-shelf,0)
+        g.rect(cx+shelf+sign*(width+margin)/2,shelfy,margin,height+2*margin,black,groups,11,32000,unit=40)
+        g.rect(cx+shelf,shelfy+sign*(height+margin)/2,width,margin,black,groups,11,32000,unit=40)
+    g.move("boot/start",matte,-shelf,cy-shelfy)
     fit(g,cx,cy,width,anchor)
 
 
