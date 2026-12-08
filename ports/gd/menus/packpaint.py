@@ -6,40 +6,64 @@ from .materials import geometry
 from functools import cache
 
 
-def interiors(mask):
-    inside = cv2.erode(mask.astype("uint8"),np.ones((3,3),"uint8"))
-    for y in range(0,len(inside)-2,3):
-        span = inside[y:y+3].all(axis=0)
-        bounds = np.flatnonzero(np.diff(np.r_[False,span,False]))
-        for x,end in zip(bounds[::2],bounds[1::2]):
-            if end-x>=3:
-                yield 495,(x+end)/2,y+1.5,(end-x)/38.4,3.4/38.4,0
-
-
 def mascot(tile):
+    from shapely import union_all
+    from .materials import polygons
+    from .trace import objects
+
     pixels = np.asarray(tile)
-    rgb = pixels[:,:,:3]
-    alpha = pixels[:,:,3]
-    inside = alpha>90
-    dark = (rgb.max(2)<93)&inside
-    white = (rgb.min(2)>123)&inside
-    contours,_ = cv2.findContours(white.astype("uint8"),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
-    whites = np.zeros_like(alpha)
-    cv2.drawContours(whites,[c for c in contours if cv2.contourArea(c)>16],-1,1,-1)
-    eyes = dark&(whites>0)
-    green = (rgb[:,:,1].astype(int)-rgb[:,:,2]>54)&(rgb[:,:,1]>86)&inside
-    masks = [(inside,(35,44,31)),(green,(101,151,41)),
-             (green&(rgb[:,:,1]>173),(154,206,0)),(whites>0,(255,255,255))]
+    colors = ((35,44,31),(101,151,41),(154,206,0),(255,255,255),(0,0,0))
+    rgb = pixels[:,:,:3].astype(np.int32)
+    visible = pixels[:,:,3]>90
+    palette = np.argmin([np.square(rgb-color).sum(axis=2) for color in colors],axis=0)
+    remaining = union_all(list(polygons(visible,.6,4)))
     art = []
-    for rank,(mask,color) in enumerate(masks):
-        for row in (*interiors(mask),*geometry(mask,.55)):
-            art.append((*row,0,0,*color,255,5,rank,0))
-    count,label,stats,centers = cv2.connectedComponentsWithStats(eyes.astype("uint8"))
-    for i in range(1,count):
-        x,y,w,h,area = stats[i]
-        if area>45:
-            art.append((497,*centers[i],w/50,h/50,0,0,0,0,0,0,255,5,len(masks),0))
+    for i in (4,3,2,1,0):
+        mask = visible & (palette==i)
+        shape = remaining.intersection(union_all(list(polygons(mask,.55,4)))) if i else remaining
+        remaining = remaining.difference(shape)
+        for top in range(0,tile.height,6):
+            for part in polygonslices(shape,top,top+6,tile.width):
+                left,low,right,high = part.bounds
+                if abs(part.area-(right-left)*(high-low))<.001:
+                    rows = [(495,(left+right)/2,(low+high)/2,(right-left)/38.4,(high-low)/38.4,0)]
+                else:
+                    rows = []
+                    for record in objects(part,1,0j,0,.003):
+                        fields = record.rstrip(";").split(",")
+                        data = dict(zip(map(int,fields[::2]),map(float,fields[1::2])))
+                        rows.append((693,data[2],-data[3],data[128],data[129],data[6]))
+                art.extend((*row,0,0,*colors[i],255,5,i,0) for row in rows)
     return art
+
+
+def polygonslices(shape,top,bottom,width):
+    from shapely import box, get_parts
+
+    for part in get_parts(shape.intersection(box(-1,top,width+1,bottom))):
+        if part.geom_type!="Polygon" or part.area<.01:
+            continue
+        left,low,right,high = part.bounds
+        if high-low<bottom-top-.001:
+            yield part
+            continue
+        upper = part.intersection(box(left-.01,top-.01,right+.01,top+.001))
+        lower = part.intersection(box(left-.01,bottom-.001,right+.01,bottom+.01))
+        if upper.is_empty or lower.is_empty:
+            yield part
+            continue
+        coreleft = max(upper.bounds[0],lower.bounds[0])
+        coreright = min(upper.bounds[2],lower.bounds[2])
+        if coreleft>=coreright:
+            yield part
+            continue
+        core = box(coreleft,top,coreright,bottom)
+        if not part.covers(core):
+            yield part
+            continue
+        yield core
+        yield from (piece for piece in get_parts(part.difference(core))
+                    if piece.geom_type=="Polygon" and piece.area>=.01)
 
 
 #//////////////////////////////////////////////////////////////////////#
