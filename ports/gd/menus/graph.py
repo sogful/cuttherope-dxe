@@ -102,7 +102,7 @@ class graph:
 
     def group(self,name):
         if name not in self.groups:
-            match = re.fullmatch(r"(?:rope opening/room |movement/(?:turn )?|tutorial/(?:show|hide) |sling/(?:release|step) )(\d+)(?:[. ].*)?",name)
+            match = re.fullmatch(r"(?:markers/room |rope opening/room |movement/(?:turn )?|tutorial/(?:show|hide) |sling/(?:release|step) )(\d+)(?:[. ].*)?",name)
             if match:
                 room = int(match[1])
                 gate = self.group(f"level data/enabled {room}")

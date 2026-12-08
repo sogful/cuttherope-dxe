@@ -161,7 +161,6 @@ class roundbuilder:
                 g.assign(init,slot+"radius",max(precision,round((length+35)*scale*precision)))
                 links = chain.dimensions(entry)[0]+1
                 g.assign(init,slot+"links",links)
-                g.assign(init,slot+"strain threshold",round(7/6*scale*precision))
                 g.assign(init,slot+"capture",max(1,round(((max(attach,0)+14)*scale*precision)**2)))
                 g.toggle(init,f"game/rope{n}",attach<0)
                 g.toggle(clear,f"game/rope{n}",False)
@@ -177,6 +176,8 @@ class roundbuilder:
                 g.toggle(init,f"game/{kind}{n}",False)
                 if kind=="grab":
                     g.toggle(init,f"game/rope{n}",False)
+        from . import livedata
+        livedata.load(self,index,init,clear,width,height,scale)
         g.spawn(init,"game/ready",.025)
 
     def tutorial(self):
@@ -242,9 +243,6 @@ class roundbuilder:
         g.compare(prefix,prefix,len(points),reset)
         g.assign(reset,prefix,0)
 
-    def drawaxis(self,dest,axis,weight):
-        self.position(self.tick,dest,axis,axis,weight/precision)
-
     def position(self,node,dest,axis,source,weight):
         last = dest+axis
         divisor = round(1/weight)
@@ -257,6 +255,8 @@ class roundbuilder:
         self.calc(node,"draw bits","draw change",absolute=True)
         row = f"draw {axis}/{dest}"
         self.g.compare(node,"draw bits",0,row,1)
+        if row in self.g.pending:
+            return
         for bit in range(10):
             self.calc(row,"half","draw bits",factor=.5,rounding=2)
             self.calc(row,"even","half",factor=2)
@@ -276,8 +276,9 @@ class roundbuilder:
         chain.build(self)
         ropes.followcandy(self,f"game/draw{segments}")
         for axis in axes:
-            self.drawaxis(f"game/draw{segments}",axis,1)
-            self.calc(node,"pos"+axis,axis,factor=precision,divide=True)
+            for draw in ("game/ready",node):
+                self.position(draw,f"game/draw{segments}",axis,axis,1/precision)
+                self.calc(draw,"pos"+axis,axis,factor=precision,divide=True)
         g.spawn(node,"game/contacts")
         chain.bubble(self)
         for axis in axes:
@@ -408,6 +409,13 @@ class roundbuilder:
         g.compare("game/press gate","game/active",1,"game/allow pointer")
         g.compare("game/allow pointer","viewport/input",1,"game/queue press")
         g.assign("game/queue press","game/press pending",1)
+        g.compare("game/queue press","cursor/source",0,"cursor/read physical pointer")
+        for axis in axes:
+            self.calc("game/queue press","press world "+axis,"mouse "+axis,2,"game/mouse origin "+axis)
+            if axis=="y":
+                self.calc("game/queue press","press world y","press world y",2,"viewport/offset")
+            self.calc("game/queue press","press fixed "+axis,"press world "+axis,factor=precision)
+            self.calc("game/queue press","press fixed "+axis,"press fixed "+axis,1,"cursor/residual "+axis)
         g.assign("game/initialize","game/press pending",0)
         g.compare("game/release","game/press pending",1,"game/queue short tap")
         g.assign("game/queue short tap","game/press pending",2)
