@@ -230,7 +230,7 @@ def customscreen(g,cx,cy,width,height,curtain):
     g.object(1816,cx,y,{57:touch,80:4600,128:width/30,129:height/30,155:1})
     quiet = g.group("cursor/touch leave cell")
     mobile = g.group("intro/custom touch down")
-    g.text(f"inf_inp:3 4600 {quiet} {quiet} {mobile} {quiet} 1 1",-2100,-750,.1)
+    g.text(f"inf_inp:3 4600 {quiet} {quiet} {mobile} {quiet} 1 1",-2100,350,.1)
     g.compare("intro/custom touch down","cursor/mobile",1,dispatch)
     g.spawn("input/click",dispatch)
     g.toggle("boot/start","intro/custom touch area",False)

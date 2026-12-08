@@ -87,12 +87,16 @@ def placecaption(text,x,y,occupied,width,height):
                 return cx,cy,scale
 
 
-def draw(g,left,top,tag):
+def draw(g,left,floor,tag):
     from . import livedata
     occupied = {row[108] for row in g.objects if 108 in row}
     links = (n for n in range(1,10000) if n not in occupied)
     white = g.tint("ffffff")
-    g.roommarkers = {i:(x,y,w,h) for i,x,y,w,h in rooms(left,top)}
+    layout = list(rooms(left,0))
+    bottom = min(y-h for _,_,y,_,h in layout)
+    bankheight = max(h for _,_,_,_,h in layout)
+    top = floor+bankheight+90-bottom
+    g.roommarkers = {i:(x,top+y,w,h) for i,x,y,w,h in layout}
     banktop = min(y-h for _,y,_,h in g.roommarkers.values())-90
     bankwidth = max(w for _,_,w,_ in g.roommarkers.values())
     g.markerbanks = [(left+box*(bankwidth+60),banktop) for box in range(4)]

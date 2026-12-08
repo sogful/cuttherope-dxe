@@ -36,7 +36,7 @@ def build(g,mouse,cx,cy):
         start,end,crossstart,crossend=(xmin,xmax,ymin,ymax) if horizontal else (ymin,ymax,xmin,xmax)
         stripe=7900+4*column
         shelf="cursor/precision shelf "+axis
-        shift=-2700-500*column
+        shift=2700+500*column
         g.move("boot/start",shelf,0,-shift)
         for position in range(start,end+1):
             for edge in range(crossstart,crossend,64):

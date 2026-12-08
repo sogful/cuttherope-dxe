@@ -74,7 +74,6 @@ def sensors(g,index,left,top,width,height):
         g.markerareas.add(sizeids()[index])
     if (index-1)%25:
         return
-    g.toggle("boot/start",f"markers/probes {box+1}",False)
     boxrooms = [g.roommarkers[n] for n in range(25*box+1,25*box+26)]
     width = max(room[2] for room in boxrooms)
     height = max(room[3] for room in boxrooms)
@@ -101,6 +100,7 @@ def load(builder,index,init,clear,width,height,scale):
     bank = f"markers/probes {(index-1)//25+1}"
     wake = f"markers/wake {(index-1)//25+1}"
     if wake not in g.pending:
+        g.toggle("boot/start",bank,False)
         g.toggle(wake,bank,True)
     g.compare("game/prepare","level",index,wake)
     for slot,point,x,y in entries(index).values():

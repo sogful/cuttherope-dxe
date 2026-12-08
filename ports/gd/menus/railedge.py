@@ -18,7 +18,7 @@ def build(g):
     for axis in "xy":
         horizontal=axis=="x"
         shelf="rail/strip shelf "+axis
-        shift=-4700 if horizontal else -5200
+        shift=4700 if horizontal else 5200
         g.move("boot/start",shelf,0,-shift)
         start,end=(leftedge,rightedge) if horizontal else (bottom,top)
         for coordinate in range(start,end):

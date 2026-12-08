@@ -151,7 +151,7 @@ def scriptname(title,panel):
     return scripts[title].lower()
 
 
-def plan(g,section,start,artbottom,artright):
+def plan(g,section):
     lookup = {key:title for title,(_,keys) in sections.items() for key in keys}
     sounds = set(json.loads(Path(__file__).with_name("sounds.json").read_bytes()))
     buckets = defaultdict(lambda: defaultdict(list))
@@ -205,13 +205,7 @@ def plan(g,section,start,artbottom,artright):
         cards[title] = categorybox(title,folders)
     controls = cards.pop("controls",None)
     audio = cards.pop("audio",None)
-    positions = []
-    if audio:
-        positions.append((artright-audio.width,artbottom-60,audio))
-    if cards:
-        for x,y,card in pack(cards.values(),max(4200,math.sqrt(sum(c.width*c.height for c in cards.values()))),36,vertical=True):
-            positions.append((start+x,2100-y,card))
-    return positions,controls
+    return cards,controls,audio
 
 
 #//////////////////////////////////////////////////////////////////////#
@@ -223,9 +217,19 @@ def draw(g, section):
     tag = g.group("editor/directions")
     g.toggle("boot/start","editor/directions",False)
     from . import roommarkers
-    _,sheetbottom,sheetright,_ = bounds([row for row in g.objects if 108 in row])
-    roomright = roommarkers.draw(g,math.ceil(artright/30)*30+60,2100,tag)
-    positions,controls = plan(g,section,roomright+90,sheetbottom,sheetright)
+    cards,controls,audio = plan(g,section)
+    positions = []
+    floor = 60
+    left = math.ceil(artright/30)*30+60
+    if audio:
+        positions.append((left,floor+audio.height,audio))
+        left += audio.width+45
+    right = roommarkers.draw(g,left,floor,tag)
+    if cards:
+        height = max(4200,math.sqrt(sum(c.width*c.height for c in cards.values())))
+        layout = pack(cards.values(),height,36,vertical=True)
+        top = floor+dimensions(layout)[1]
+        positions.extend((right+90+x,top-y,card) for x,y,card in layout)
     indexright = min(-24,artleft-18)
     indexwidth = 300
     indexleft = indexright-indexwidth

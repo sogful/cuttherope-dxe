@@ -44,7 +44,7 @@ def mobile(g,art,left,bottom,width,height,yoffset):
             g.object(1816,x,y,{57:f"{surface}.{group}",274:group,80:block,
                                128:width/columns/30,129:height/rows/30,155:1})
             g.text(f"inf_inp:3 {block} {group} {quiet} {group} {up} 1 1",
-                   -2100+col*8,-550-row*8,.1)
+                   -2100+col*8,550-row*8,.1)
             g.assign(zone,"mouse x",round(x))
             g.assign(zone,"mouse y",round(y+yoffset))
             g.trigger(zone,901,{51:g.group(art),71:group,100:1,10:0})
@@ -55,4 +55,4 @@ def mobile(g,art,left,bottom,width,height,yoffset):
                                     (left+width/2,bottom+height+150,width,300))):
         block = 4000+columns*rows+i
         g.object(1816,x,y,{57:surface,80:block,128:w/30,129:h/30,155:1})
-        g.text(f"inf_inp:3 {block} {quiet} {quiet} {quiet} {up} 1 1",-2100+i*8,-710,.1)
+        g.text(f"inf_inp:3 {block} {quiet} {quiet} {quiet} {up} 1 1",-2100+i*8,390,.1)
