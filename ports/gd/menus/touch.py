@@ -2,7 +2,6 @@ def mobile(g,art,left,bottom,width,height,yoffset):
     area = "cursor/touch surface"
     down = "cursor/touch press"
     release = "cursor/touch release"
-    visit = "cursor/touch cell"
     ready = "cursor/enable touch"
     g.toggle("boot/start",area,False)
     g.toggle(ready,area,True)
@@ -13,7 +12,6 @@ def mobile(g,art,left,bottom,width,height,yoffset):
         g.assign(down,"cursor/residual "+axis,0)
     g.assign(down,"cursor/touch held",1)
     g.spawn(down,"input/click")
-    g.compare(visit,"cursor/touch held",0,down)
     guard = "cursor/control edge"
     guarded = "cursor/check control touch"
     g.assign(guard,"cursor/control recent",1)
@@ -50,8 +48,7 @@ def mobile(g,art,left,bottom,width,height,yoffset):
             g.assign(zone,"mouse x",round(x))
             g.assign(zone,"mouse y",round(y+yoffset))
             g.trigger(zone,901,{51:g.group(art),71:group,100:1,10:0})
-            controlarea = row<5 and (col<8 or col>=columns-8)
-            g.spawn(zone,"cursor/visit control area" if controlarea else visit)
+            g.spawn(zone,"cursor/visit control area")
     for i,(x,y,w,h) in enumerate(((left-300,bottom+height/2,600,height+600),
                                     (left+width+300,bottom+height/2,600,height+600),
                                     (left+width/2,bottom-150,width,300),
