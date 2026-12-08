@@ -14,41 +14,22 @@ def build(demo):
     normal = demo.catalog["cursor#image"]
     arrowwidth = round(normal["width"]*factor)
     arrowheight = round(normal["height"]*factor)
-    dx,dy = -arrowwidth-2,arrowheight+2
-    tip = "cursor/ship tip"
-    raw = "cursor/uncorrected tip"
+    margin = 10
+    dx,dy = -arrowwidth-2+margin,arrowheight+2-margin
     touch = "cursor/touch artwork"
     cursorshelf = 900
     for source,ox,oy in ((mouse,0,0),(ship,dx,dy),(touch,0,0)):
         group = g.group(source)
         g.object(2016,*anchor,{57:group,274:group,155:1})
-        art = (group,g.group(tip)) if source==ship else (group,)
-        if source==ship:
-            for name in (raw,tip):
-                marker = g.group(name)
-                g.object(2016,anchor[0]+dx,anchor[1]+dy,{57:f"{group}.{marker}",274:marker,155:1})
         for key,state,hotx,hoty in (("cursor#image",idle,10,2),("cursor_active#image",held,4,1)):
             frame = demo.catalog[key]
             width,height = frame["width"]*factor,frame["height"]*factor
-            directions = ((0,0),(1,0),(0,1),(1,1)) if source==ship else ((0,0),)
-            for flipx,flipy in directions:
-                facing = (g.group(f"cursor/face x {flipx}"),g.group(f"cursor/face y {flipy}")) if source==ship else ()
-                first = len(g.objects)
-                demo.sprite("cursor",key,anchor[0]+ox+width/2-hotx*factor,anchor[1]+oy-height/2+hoty*factor,width,height,
-                            extra=(*art,*facing,g.group(state),g.group(display)),z=11,order=28000)
-                for row in g.objects[first:]:
-                    if flipx:
-                        row[2] = 2*(anchor[0]+ox)-row[2]
-                        row[4] = 1-int(row.get(4,0))
-                    if flipy:
-                        row[3] = 2*(anchor[1]+oy)-row[3]
-                        row[5] = 1-int(row.get(5,0))
-                    if flipx!=flipy and 6 in row:
-                        row[6] = -row[6]
-                    row[2] -= cursorshelf
+            first = len(g.objects)
+            demo.sprite("cursor",key,anchor[0]+ox+width/2-hotx*factor,anchor[1]+oy-height/2+hoty*factor,width,height,
+                        extra=(group,g.group(state),g.group(display)),z=11,order=28000)
+            for row in g.objects[first:]:
+                row[2] -= cursorshelf
     g.move("boot/start",display,cursorshelf,0)
-    for axis in ("x","y"):
-        g.toggle("boot/start",f"cursor/face {axis} 1",False)
     g.toggle("boot/start",display,False)
     g.toggle("intro/show home",display,True)
     for event,usekeys in (("boot/start",False),("cursor/default jetpack",True),
@@ -112,10 +93,10 @@ def build(demo):
     for kind in (13,286,101):
         g.object(kind,stationx,cy,{57:g.group(arena),111:1,155:1,460:1})
     left,bottom = round(originx),round(originy+camera_bottom)
-    leftwall = left-dx-9
-    floor = bottom+arrowheight+4
-    rightwall = left+camera_width-arrowwidth-4
-    ceiling = bottom+camera_height-dy+8
+    minihalf = 9
+    padding = margin+minihalf
+    leftwall,rightwall = left-padding,left+camera_width+padding
+    floor,ceiling = bottom-padding,bottom+camera_height+padding
     solid = {57:g.group(arena),64:1,67:1,96:1,135:1,155:1}
     for x in range(leftwall-60,rightwall+61,30):
         for y in (floor-30,ceiling+30):
@@ -126,7 +107,7 @@ def build(demo):
 
     block = 40
     grid = "cursor/jetpack surface"
-    g.object(1816,anchor[0]+dx,anchor[1]+dy,{57:f"{g.group(ship)}.{g.group(grid)}",80:block,94:1,128:.01,129:.01,155:1})
+    g.object(1816,*anchor,{57:f"{g.group(ship)}.{g.group(grid)}",80:block,94:1,128:.01,129:.01,155:1})
     poll = "cursor/poll jetpack"
     arm = "cursor/schedule jetpack sample"
     tick = "cursor/advance jetpack sample"
@@ -140,12 +121,13 @@ def build(demo):
         g.compare(event,"cursor/poll queued",0,arm)
     g.trigger(sample,901,{51:g.group(ship),100:1,138:1,10:0})
     g.assign("boot/start","cursor/one",1)
-    for axis,edge,extent,startvalue in (("x",left,camera_width,round(pointeroriginx)),
-                                       ("y",bottom,camera_height,round(pointeroriginy+camera_bottom))):
-        cross = camera_height if axis=="x" else camera_width
-        crossedge = bottom if axis=="x" else left
+    for axis,edge,extent,crossedge,cross,tipoffset in (
+        ("x",leftwall,rightwall-leftwall,floor,ceiling-floor,dx),
+        ("y",floor,ceiling-floor,leftwall,rightwall-leftwall,dy+round(pointeroriginy-originy)),
+    ):
+        startvalue = edge+tipoffset
         shelf = "cursor/jetpack shelf "+axis
-        shift = -3700 if axis=="x" else -4200
+        shift = 3700 if axis=="x" else 4200
         g.move("boot/start",shelf,0,-shift)
         g.assign(sample,"cursor/jetpack "+axis,startvalue)
         g.assign(sample,"cursor/binary "+axis,0)
@@ -179,34 +161,6 @@ def build(demo):
             g.compare(event,"cursor/grid enabled",int(not active),change)
         g.toggle(change,grid,active)
         g.assign(change,"cursor/grid enabled",int(active))
-    g.trigger(sample,901,{51:g.group(tip),71:g.group(raw),100:1,10:0})
-    for axis,sign,edge,amount,size in (("x",1,round(pointeroriginx)+camera_width,arrowwidth+13-dx,arrowwidth),
-                                       ("y",-1,round(pointeroriginy+camera_bottom),arrowheight+13+dy,arrowheight)):
-        name = "cursor/jetpack "+axis
-        correction = "cursor/edge "+axis
-        delta = g.item(correction)
-        g.trigger(sample,3619,{80:g.item(name),476:1,51:delta,478:1,482:3,479:sign})
-        g.trigger(sample,1817,{80:delta,77:2*amount-sign*edge})
-        g.compare(sample,correction,amount,correction+" limit",1)
-        g.assign(correction+" limit",correction,amount)
-        for bit in reversed(range(amount.bit_length())):
-            step = 1<<bit
-            shift = correction+" "+str(step)
-            g.compare(sample,correction,step-1,shift,1)
-            g.trigger(shift,1817,{80:delta,77:-step})
-            g.trigger(shift,1817,{80:g.item(name),77:sign*step})
-            g.move(shift,tip,step if axis=="x" else 0,-step if axis=="y" else 0)
-        threshold = edge-sign*(size+2)
-        for flipped,test in ((1,1 if sign==1 else 2),(0,2 if sign==1 else 1)):
-            face = f"cursor/face {axis}"
-            check = f"{face} check {flipped}"
-            change = f"{face} set {flipped}"
-            g.compare(sample,name,threshold,check,test)
-            g.compare(check,face,1-flipped,change)
-            g.assign(change,face,flipped)
-            g.toggle(change,f"{face} {1-flipped}",False)
-            g.toggle(change,f"{face} {flipped}",True)
-
     compatible = "cursor/read screen coordinates"
     align = "cursor/align mouse artwork"
     g.trigger(align,901,{51:g.group(mouse),71:marker,100:1,10:0})
