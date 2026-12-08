@@ -68,7 +68,7 @@ class demo:
         self.locales = list(self.languages)
         assert self.locales[0]=="en"
         self.park = {scene:3500+i*640 for i,scene in enumerate(screens)}
-        self.park.update(backdrop=11600,covers=12600,ribbons=13600,navigation=14600,shadow=2700,logo=15600)
+        self.park.update(levels=0,backdrop=11600,covers=12600,ribbons=13600,navigation=14600,shadow=2700,logo=15600)
         self.park["binding"] = self.park["loading dim"] = self.park["covers"]
         self.langpark = {code:18000+i*690 for i,code in enumerate(self.locales)}
         self.hitboxes = {scene:[] for scene in screens}
@@ -279,7 +279,8 @@ class demo:
         retain = target=="quit" or (source,target)==("rainbow","pause")
         resume = source=="quit" or (source,target)==("pause","rainbow")
         if not retain:
-            self.g.move(node,"art/"+source,0,self.park[source])
+            if self.park[source]:
+                self.g.move(node,"art/"+source,0,self.park[source])
             self.g.toggle(node,"art/"+source,False)
         if source=="pause" and target!="rainbow":
             self.g.move(node,"art/rainbow",0,self.park["rainbow"])
@@ -287,7 +288,8 @@ class demo:
         self.g.assign(node,"scene",states[target])
         if not resume:
             self.g.toggle(node,"art/"+target,True)
-            self.g.move(node,"art/"+target,0,-self.park[target])
+            if self.park[target]:
+                self.g.move(node,"art/"+target,0,-self.park[target])
         if target in ("box","levels","results","pause"):
             self.g.spawn(node,f"{target}/refresh number",.04)
         if source=="about" or target=="about":

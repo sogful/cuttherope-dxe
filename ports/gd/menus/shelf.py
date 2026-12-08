@@ -214,7 +214,7 @@ def parktranslations(demo):
         if groups not in memberships:
             ids = tuple(map(int,groups.split(".")))
             scene = scenes.get(ids[0])
-            if scene is None or strip in ids:
+            if scene is None or not demo.park[scene] or strip in ids:
                 memberships[groups] = None
                 continue
             code = next((languages[i] for i in ids if i in languages),None)
