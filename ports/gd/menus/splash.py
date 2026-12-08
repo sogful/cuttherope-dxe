@@ -219,7 +219,53 @@ def customscreen(g,cx,cy,width,height,curtain):
         g.move(node,"art/intro curtain",0,dy,.25)
     g.spawn(enter,"intro/reveal custom screen",.25)
     g.trigger("intro/reveal custom screen",1007,{51:curtain,35:0,10:.2})
-    g.spawn("intro/reveal custom screen","intro/close custom screen",2.7)
+    clock = g.item("custom splash clock")
+    state = "custom splash state"
+    dispatch = "intro/custom splash click"
+    pause = "intro/pause custom screen"
+    resume = "intro/resume custom screen"
+    reveal = "intro/reveal custom screen"
+    close = "intro/close custom screen"
+    touch = g.group("intro/custom touch area")
+    g.object(1816,cx,y,{57:touch,80:4600,128:width/30,129:height/30,155:1})
+    quiet = g.group("cursor/touch leave cell")
+    mobile = g.group("intro/custom touch down")
+    g.text(f"inf_inp:3 4600 {quiet} {quiet} {mobile} {quiet} 1 1",-2100,-750,.1)
+    g.compare("intro/custom touch down","cursor/mobile",1,dispatch)
+    g.spawn("input/click",dispatch)
+    g.toggle("boot/start","intro/custom touch area",False)
+    g.toggle("boot/start",dispatch,False)
+    g.assign("boot/start",state,0)
+    g.toggle(reveal,"intro/custom touch area",True)
+    g.toggle(reveal,dispatch,True)
+    g.assign(reveal,state,1)
+    g.edge(reveal,close,3614,{80:clock,467:0,470:1,473:4,474:1,469:1},"timer")
+    check = "intro/check splash click"
+    snapshot = "custom splash click state"
+    g.trigger(dispatch,3619,{80:g.item(state),476:1,51:g.item(snapshot),478:1,479:1,482:3})
+    g.spawn(dispatch,check,.01)
+    g.toggle(reveal,check,True)
+    for current,node in ((1,pause),(2,resume)):
+        g.compare(check,snapshot,current,node)
+    channel = g.tint("fffffe")
+    for node,paused in ((pause,True),(resume,False)):
+        sign = 1 if paused else -1
+        g.toggle(node,dispatch,False)
+        g.spawn(node,"intro/arm splash input",.06)
+        g.assign(node,state,2 if paused else 1)
+        g.trigger(node,3617,{80:clock,472:1 if paused else 0})
+        g.trigger(node,899,{23:channel,7:110 if paused else 255,8:255,9:75 if paused else 254,35:1,10:0})
+        g.move(node,"art/custom prompt prefix",-sign*13,0,.12)
+        g.move(node,"art/custom prompt un",0,sign*45,.12)
+        g.trigger(node,2919,{176:1,10:0})
+        g.spawn(node,"intro/clear grayscale",.01)
+    g.trigger("intro/clear grayscale",2919,{176:0,10:.5})
+    g.compare("intro/arm splash input",state,0,"intro/enable splash input",1)
+    g.toggle("intro/enable splash input",dispatch,True)
+    g.toggle(close,check,False)
+    g.toggle(close,dispatch,False)
+    g.assign(close,state,0)
+    g.toggle(close,"intro/custom touch area",False)
     g.trigger("intro/close custom screen",1007,{51:curtain,35:1,10:.2})
     g.spawn("intro/close custom screen",leave,.2)
     g.spawn(leave,"intro/show home",.25)
