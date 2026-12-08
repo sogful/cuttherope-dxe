@@ -86,9 +86,21 @@ def drawcredits(demo):
     demo.sprite(scene,"menu_buttons#0",284.5,unlocky,111,26,(mark,),z=5)
     from .buttontint import recolor
     linked = recolor(demo,"menu_buttons#0")
-    demo.g.spawn("about/unlock all",f"button/hold {linked}")
-    demo.g.spawn("about/release",f"button/restore {linked}")
-    demo.label(scene,"Unlock All",284.5,unlocky+1,13,100,False,(group,))
+    g = demo.g
+    g.spawn("about/press unlock",f"button/hold {linked}")
+    g.spawn("about/release unlock",f"button/restore {linked}")
+    for enabled,caption in enumerate(("Unlock All","Revert")):
+        mark = "about/caption "+caption.lower()
+        show = "about/show "+caption.lower()
+        g.compare("about/refresh unlock","save/all boxes",enabled,show)
+        demo.label(scene,caption,284.5,unlocky+1,13,100,False,(group,mark))
+        g.toggle(show,"about/caption unlock all",not enabled)
+        g.toggle(show,"about/caption revert",bool(enabled))
+        change = "about/set unlock "+str(enabled)
+        g.compare("about/choose unlock","credits prior unlock",1-enabled,change)
+        g.assign(change,"save/all boxes",enabled)
+        g.spawn(change,"about/refresh unlock",.01)
+        g.spawn(change,"save/request",.03)
     band = 16
     swaps = creditglyphs(demo,lines,group,band)
     creditroll(demo.g).build(group,94-y,band,swaps,unlocky)
@@ -177,6 +189,7 @@ class creditroll(roundbuilder):
         swap = "about/update letters"
         for node,(source,target) in g.routes.items():
             if target=="about":
+                g.spawn(node,"about/refresh unlock")
                 g.assign(node,mode,1)
                 g.assign(node,"credits limit",limit)
                 g.spawn(node,"about/tick",1/30)
@@ -187,14 +200,19 @@ class creditroll(roundbuilder):
         self.calc(grab,"credits pickup",scroll,2,"mouse y")
         g.assign(grab,mode,2)
         check = "about/check unlock"
-        unlock = "about/unlock all"
+        unlock = "about/press unlock"
         self.calc(grab,"credits click y","mouse y",2,"credits painted")
         g.compare(grab,"mouse y",round(pointeroriginy+camera_bottom+4),check,1)
         g.compare(check,"mouse x",round(pointeroriginx+229),"about/unlock right",1)
         g.compare("about/unlock right","mouse x",round(pointeroriginx+340),"about/unlock lower",2)
         g.compare("about/unlock lower","credits click y",round(pointeroriginy+unlocky-12),"about/unlock upper",1)
         g.compare("about/unlock upper","credits click y",round(pointeroriginy+unlocky+12),unlock,2)
-        g.spawn(unlock,"save/request",.03)
+        g.assign(unlock,"credits unlock held",1)
+        g.compare("about/release","credits unlock held",1,"about/release unlock")
+        g.assign("about/release unlock","credits unlock held",0)
+        self.calc("about/release unlock","credits prior unlock","save/all boxes")
+        g.spawn("about/release unlock","about/choose unlock",.01)
+        g.assign(reset,"credits unlock held",0)
         g.compare("game/release",mode,2,"about/release")
         g.spawn("about/release",sample)
         g.assign("about/release",mode,0)

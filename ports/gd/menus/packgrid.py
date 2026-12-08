@@ -84,7 +84,6 @@ def records(d):
     g.assign("boot/start","pack/first",1)
     g.assign("boot/start","grid/open 1",1)
     g.assign("reset/confirm","save/all boxes",0)
-    g.assign("about/unlock all","save/all boxes",1)
     g.assign("pack/count","total stars",0)
     for box,_ in enumerate(packs,1):
         first = 25*(box-1)+1
@@ -107,7 +106,6 @@ def records(d):
                 cleared = f"save/cleared {index}"
                 copy(g,bank,f"grid/open {n}",cleared)
                 g.assign(load,cleared,1)
-                g.assign("about/unlock all",cleared,1)
             update = f"save/round {index}"
             g.compare("results/mark level","level",index,update)
             copy(g,update,stars,"round/best stars")
@@ -119,5 +117,9 @@ def records(d):
                 g.assign(skip,f"save/cleared {index+1}",1)
     g.spawn("box/refresh number","pack/count")
     g.spawn("levels/refresh number","grid/read")
-    g.spawn("grid/read","grid/paint",.01)
+    g.spawn("grid/read","grid/check unlock",.01)
+    g.compare("grid/check unlock","save/all boxes",1,"grid/open all rooms")
+    for n in range(2,26):
+        g.assign("grid/open all rooms",f"grid/open {n}",1)
+    g.spawn("grid/check unlock","grid/paint",.01)
     g.spawn("pause/skip","save/request",.03)
