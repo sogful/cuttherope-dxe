@@ -44,7 +44,7 @@ def feed(builder,node):
             equations(g,node).value("mouth outside","chain candy "+axis,"mouth "+bound+" "+axis,2,
                                     factor=sign*4096,target=1)
             inside = "mouth/inside "+bound+" "+axis
-            g.compare(node,"mouth outside",-1,inside,1)
+            g.compare(node,"mouth outside",-math.ceil(1.5*(2/9)*16*4096),inside,1)
             node = inside
     g.compare(node,"game/one",1,"game/fed")
 
