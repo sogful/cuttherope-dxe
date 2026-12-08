@@ -8,7 +8,7 @@ from xml.etree import ElementTree
 
 from .graph import export
 from .prototype import defaultdata, demo
-from .spritevariants import optimizer
+from .backgroundhsv import backgroundoptimizer
 
 
 def description(bytecount):
@@ -20,7 +20,7 @@ def description(bytecount):
 def build(output,report,data=defaultdata,width=1280,*,name="Cut the Rope DX Test",font6=True,english=False):
     game = demo(data,english,font6)
     game.halfrate = True
-    game.variantfilter = optimizer(width,report.with_suffix(".cache.json"))
+    game.variantfilter = backgroundoptimizer(width,report.with_suffix(".cache.json"))
     graph = game.build()
     game.variantfilter.save()
     pending = output.with_suffix(".work.gdlvl")

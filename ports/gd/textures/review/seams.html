@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Background seams</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/gd/src/global.css">
+<link rel="stylesheet" href="/gd/src/theme.css">
+<link rel="stylesheet" href="/review.css">
+<link rel="stylesheet" href="/seams.css">
+<script type="module" src="/seams.js"></script>
+</head>
+<body class="gdtheme seamreview">
+<header><a href="/">Texture review</a><h1>Background seams</h1></header>
+<main>
+<section class="gdpane seamtools">
+<label>Box <select class="box"><option value="1">Cardboard</option><option value="2">Fabric</option><option value="3">Foil</option><option value="4">Magic</option></select></label>
+<label>View <select class="view"><option value="0">Upper seam</option><option value="1">Lower seam</option><option value="2">Full background</option></select></label>
+<label>Edit <select class="part"><option value="2">Loop</option><option value="1">Main</option></select></label>
+<fieldset class="controls"><legend>HSV</legend></fieldset>
+<label><input type="checkbox" class="original"> Show original</label>
+<button class="reset" type="button">Reset this part</button>
+<button class="export" type="button">Export settings</button>
+<button class="apply" type="button">Apply to next build</button>
+<output class="status" role="status"></output>
+</section>
+<section class="seampreview"><canvas></canvas></section>
+</main>
+</body>
+</html>

@@ -136,7 +136,10 @@ class handler(BaseHTTPRequestHandler):
         if not self.local():
             return
         path, records, _ = self.collection()
-        if path == "/api/cost-notes":
+        if path == "/api/background-hsv":
+            from seams import settings
+            records = settings
+        elif path == "/api/cost-notes":
             records = self.server.costnotes
         elif path != "/api/issues":
             return self.reply(404, {"error": "Unknown route"})
@@ -204,6 +207,12 @@ class handler(BaseHTTPRequestHandler):
             return
         path, records, service = self.collection()
         path = path.strip("/")
+        if path == "api/background-hsv":
+            from seams import backgroundhsv
+            return self.reply(200, {"settings":backgroundhsv.read()})
+        if path in {f"api/background-preview/{box}" for box in range(1,5)}:
+            from seams import preview
+            return self.reply(200,preview(int(path[-1])))
         if path == "api/cost-notes":
             return self.reply(200, {"issues":self.server.costnotes.issues})
         if path == "api/issues":

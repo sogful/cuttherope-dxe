@@ -110,7 +110,7 @@ export async function createrenderer(base = "/atlas/") {
       const [id,x,y,sx,sy,angle,flipx,flipy,red,green,blue,alpha] = row
       const asset = assetfor(id, alpha)
       if (i && (rows[i-1][12] !== row[12] || rows[i-1][13] !== row[13])) rank++
-      const calibration = id === 495 ? 38.4 / 40 : 1
+      const calibration = id === 495 && !frame.gameunits ? 38.4 / 40 : 1
       const width = asset.naturalwidth * sx * calibration * (flipx ? -1 : 1)
       const height = asset.naturalheight * sy * calibration * (flipy ? -1 : 1)
       const radians = angle * Math.PI / 180
@@ -129,6 +129,12 @@ export async function createrenderer(base = "/atlas/") {
     const context = viewport(canvas, frame, options)
     const transform = context.getTransform()
     if (transform.a > 0) {
+      if (options.clip) {
+        context.save()
+        context.beginPath()
+        context.rect(0,0,frame.width,frame.height)
+        context.clip()
+      }
       const left = -transform.e / transform.a
       const top = -transform.f / transform.d
       const right = left + canvas.width / transform.a
@@ -139,6 +145,7 @@ export async function createrenderer(base = "/atlas/") {
       if (visible.length && (!options.size || options.native || !batchdraw(context,visible))) {
         window.nativepreview.renderpreview(context,visible,1,1,pages,dimensions)
       }
+      if (options.clip) context.restore()
     }
     context.resetTransform()
   }
