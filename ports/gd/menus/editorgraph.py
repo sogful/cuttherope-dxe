@@ -71,6 +71,8 @@ def textwidth(text, size):
 def panelname(key, node):
     words = node.partition("/")[2].split()
     action = words[0] if words else ""
+    if key=="markers" and action=="room":
+        return "room "+words[1]+" marker positions"
     if key=="level data" and len(words)==2:
         return "room "+words[1]
     if key=="rope opening" and action=="room":
@@ -94,6 +96,8 @@ def panelname(key, node):
 
 def nodebox(g, name, events):
     label = f"{g.group(name)}  {name.partition('/')[2] or name}".lower().replace("_"," ")
+    if name.startswith("markers/room "):
+        label = name.split(" ",2)[2]
     depth = min(12, math.ceil(math.sqrt(len(events))))
     across = math.ceil(len(events)/depth)
     width = max(textwidth(label,nodesize), 22+(across-1)*unit+(depth-1)*1.1)
@@ -162,6 +166,8 @@ def plan(g,section,start,artbottom,artright):
             title = "controls"
         elif key.split(" ")[0] in ropekeys:
             title = "ropes"
+        elif key=="markers":
+            title = "rooms"
         elif key=="shelf":
             title = "captions"
         panel = panelname(key,name)
