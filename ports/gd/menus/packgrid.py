@@ -105,7 +105,6 @@ def records(d):
             if n>1:
                 cleared = f"save/cleared {index}"
                 copy(g,bank,f"grid/open {n}",cleared)
-                g.assign(load,cleared,1)
             update = f"save/round {index}"
             g.compare("results/mark level","level",index,update)
             copy(g,update,stars,"round/best stars")
