@@ -212,12 +212,12 @@ def draw(g, section):
     roomright = roommarkers.draw(g,math.ceil(artright/30)*30+60,2100,tag)
     positions,controls = plan(g,section,roomright+90,sheetbottom,sheetright)
     indexright = min(-24,artleft-18)
-    indexwidth = max(180,controls.width if controls else 0)
+    indexwidth = 300
     indexleft = indexright-indexwidth
     indexheight = 50+len(positions)*38+(38 if controls else 0)
     indextop = 180+indexheight
     if controls:
-        positions.insert(0,(indexleft,indextop+controls.height+24,controls))
+        positions.insert(0,(indexright-controls.width,indextop+controls.height+24,controls))
 
     white = g.tint("ffffff")
     divider = g.tint("ffffff",.5)

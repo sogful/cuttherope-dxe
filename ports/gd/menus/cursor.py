@@ -18,6 +18,7 @@ def build(demo):
     tip = "cursor/ship tip"
     raw = "cursor/uncorrected tip"
     touch = "cursor/touch artwork"
+    cursorshelf = 900
     for source,ox,oy in ((mouse,0,0),(ship,dx,dy),(touch,0,0)):
         group = g.group(source)
         g.object(2016,*anchor,{57:group,274:group,155:1})
@@ -44,6 +45,8 @@ def build(demo):
                         row[5] = 1-int(row.get(5,0))
                     if flipx!=flipy and 6 in row:
                         row[6] = -row[6]
+                    row[2] -= cursorshelf
+    g.move("boot/start",display,cursorshelf,0)
     for axis in ("x","y"):
         g.toggle("boot/start",f"cursor/face {axis} 1",False)
     g.toggle("boot/start",display,False)
