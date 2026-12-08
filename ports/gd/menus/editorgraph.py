@@ -239,6 +239,11 @@ def draw(g, section):
     def frame(x,y,w,h):
         editoroutline.frame(g,x,y,w,h,layer,tag)
 
+    roomleft,roomtop,_,_ = g.roommarkers[1]
+    layer = roommarkers.markerlayer
+    label("rooms / markers",roomleft+118,roomtop+69,.72)
+    label("43 objects    44 properties",roomleft+118,roomtop+46,.42)
+    layer = 0
     frame(indexleft,indextop,indexwidth,indexheight)
     label("trigger index",indexleft+indexwidth/2,indextop-16,.78)
     for i,(left,top,category) in enumerate(positions):
