@@ -130,15 +130,8 @@ def electrode(path):
         rgba=np.array(image.convert("RGBA"),dtype=np.float32)
     r,g,b,alpha=np.moveaxis(rgba,2,0)
     bulb=np.minimum(np.arange(r.shape[1]),np.arange(r.shape[1])[::-1])[None,:]<85
-    opaque=alpha>163
-    chroma=g-r
-    metal=bulb&opaque&(chroma<38)
-    masks=((metal,(52,52,61),36),(metal&(g>78),(106,112,131),40),
-           (metal&(g>128),(149,155,176),42),(metal&(g>187),(194,208,230),30))
     out=[]
-    for rank,(mask,color,limit) in enumerate(masks):
-        out.extend((*row,0,0,*color,255,5,rank,0) for row in disks(mask,limit))
-    bright=(r>215)&(g>234)&(alpha>138)
+    bright=(r>215)&(g>234)&(alpha>138)&(~bulb|((b-r)>7))
     lum=np.minimum(1,np.maximum(0,(g-r)/126))
     glow=np.where(bulb&(alpha>235),lum,alpha/255)
     glow=np.where((g-r>15)|bright,glow,0)

@@ -1,4 +1,5 @@
 support = 0
+electrode = 1
 target = 25
 tutorialtext = 2
 tutorialsign = 3
@@ -8,6 +9,7 @@ spike = 6
 hookback = 7
 hookradius = 8
 firstrope = 9
+hookfront = 22
 starhalo = 23
 star = 24
 candy = 26

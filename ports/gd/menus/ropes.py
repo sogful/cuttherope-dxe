@@ -193,10 +193,9 @@ def followcandy(builder, dest):
 def bow(builder, slot, solve):
     g = builder.g
     name = f"grab{slot}"
-    builder.calc(solve,"rope strain","excess",2,name+"strain threshold")
-    for red,threshold,mode in ((1,0,1),(0,1,2)):
+    for red,threshold,mode in ((1,112**2,1),(0,112**2+1,2)):
         check = f"rope/check strain {slot}.{red}"
-        g.compare(solve,"rope strain",threshold,check,mode)
+        g.compare(solve,"rope strain squared",threshold,check,mode)
         g.compare(check,name+"strained",1-red,f"rope/material switch {slot}.{red}")
     builder.calc(solve,"rope slack",name+"radius",2,"length",factor=1/16)
     builder.calc(solve,"bow change","rope slack",absolute=True)

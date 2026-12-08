@@ -1,1 +1,9 @@
-{}
+{
+  "backgrounds/bgr_01_p2#image": [
+    0,
+    -0.02,
+    1.05,
+    true,
+    false
+  ]
+}

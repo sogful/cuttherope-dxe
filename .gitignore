@@ -47,8 +47,6 @@ nunit-*.xml
 .vs/*
 obj/*
 
-.claude/*
-
 .DS_Store
 
 # exclude csproj.user files
@@ -70,7 +68,6 @@ content/**/*.wmv
 content/**/*.webp
 
 *.zip
-!ports/gd/textures/review/zeptolab.zip
 *.pyc
 
 src/CutTheRopeDX.Browser/wwwroot/content/
