@@ -26,11 +26,12 @@ def beneathplayer(g):
         band = 1
         if primary in intro:
             target = 3
+        elif primary==flaps:
+            target = -1
+            band = 0
         elif scene==states["rainbow"]:
             target = -5 if source<=-8 else -3
             band = 0
-        elif primary==flaps:
-            target = -3
         elif primary==backdrop:
             target = -5
         elif primary==ribbons:
@@ -49,8 +50,10 @@ def beneathplayer(g):
         orders[target].add(pair)
         batches.setdefault((target,pair),[]).append(row)
     for target,pairs in orders.items():
-        if len(pairs)>60001:
+        if len(pairs)>60000:
             raise ValueError("too many distinct draw orders below the player")
         for order,pair in enumerate(sorted(pairs),-(len(pairs)//2)):
+            if order>=0:
+                order += 1
             for row in batches[target,pair]:
                 row[24],row[25] = target,order
