@@ -84,18 +84,32 @@ def buildmusic(demo):
     g.compare("music/unpause","music",1,"music/resume round")
     g.trigger("music/resume round",1934,{36:1,392:1573070,406:1,408:0,410:94870,411:4070,432:5,399:1})
     g.assign("music/resume round","music next channel 3",1)
+    resume = "music/resume round"
+    g.trigger(resume,3619,{80:g.item("song quarter seconds"),476:1,51:g.item("song seek page"),
+                           478:1,482:4,479:20,485:2})
+    for page in range(20):
+        gate = f"music/seek bank {page}"
+        enable = f"music/select bank {page}"
+        g.toggle(resume,gate,False)
+        g.compare(resume,"song seek page",page,enable)
+        g.toggle(enable,gate,True)
     for slot in range(381):
         start = slot/4
         node = f"music/seek {slot}"
-        g.compare("music/resume round","song quarter seconds",slot,node)
+        bank,column = divmod(slot,20)
+        g.groups[node] = g.group(f"music/seek column {column}")
+        membership = f"{g.group(node)}.{g.group(f'music/seek bank {bank}')}"
+        g.compare(resume,"song quarter seconds",slot,node)
         if start>=94.87:
             timer(node,max(.01,95.07-start),"music/play round")
-            continue
-        track(node,start)
-        gain = min(1,(94.87-start)/4.07)
-        g.trigger(node,1934,{36:1,392:1573070,406:gain,408:slot*250,410:94870,411:4070,432:roundtrack})
-        if start<90.8:
-            timer(node,90.8-start,"music/fade round")
         else:
-            g.trigger(node,3605,{36:1,432:roundtrack,418:1,406:0,10:94.87-start})
-            timer(node,94.87-start,"music/round silence")
+            track(node,start)
+            gain = min(1,(94.87-start)/4.07)
+            g.trigger(node,1934,{36:1,392:1573070,406:gain,408:slot*250,410:94870,411:4070,432:roundtrack})
+            if start<90.8:
+                timer(node,90.8-start,"music/fade round")
+            else:
+                g.trigger(node,3605,{36:1,432:roundtrack,418:1,406:0,10:94.87-start})
+                timer(node,94.87-start,"music/round silence")
+        for _,fields in g.pending[node]:
+            fields[57] = membership
