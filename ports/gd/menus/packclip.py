@@ -121,17 +121,20 @@ def cardwindow(g,card,x):
 def reveal(g,rows,cx,pitch):
     columns = groupcolumns(g,rows)
     g.spawn("pack/draw","pack/clip cards")
+    radius = 100*2/9
+    intervals = {mid:(math.ceil(mid-cx-radius),math.floor(mid-cx+radius)) for mid in columns}
+    split = max(low for low,high in intervals.values())
+    assert all(low<=split<=high for low,high in intervals.values())
     for n in range(1,5):
         shift = (n-1)*pitch
         node = f"pack/reveal {n}"
         g.compare("pack/reveal","pack/available "+str(n),1,node)
-        for mid in columns:
-            key = f"pack/mascot {int(mid)}"
-            low = math.ceil(mid-cx-shift-100*2/9)
-            high = math.floor(mid-cx-shift+100*2/9)
-            inside = f"{node} after {int(mid)}"
-            g.compare(node,"pack/offset",low-1,inside,1)
-            g.trigger(inside,1811,{80:g.item("pack/offset"),77:high+1,88:2,51:g.group(key),56:1})
+        g.compare(node,"pack/offset",split-shift+1,node+" left",2)
+        g.compare(node,"pack/offset",split-shift,node+" right",1)
+        for mid,(first,last) in intervals.items():
+            key = g.group(f"pack/mascot {int(mid)}")
+            for side,bound,mode in ((" left",first-shift-1,1),(" right",last-shift+1,2)):
+                g.trigger(node+side,1811,{80:g.item("pack/offset"),77:bound,88:mode,51:key,56:1})
     for mid,parts in columns.items():
         key = f"pack/mascot {int(mid)}"
         g.toggle("pack/draw",key,False)
