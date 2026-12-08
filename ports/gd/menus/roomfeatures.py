@@ -35,19 +35,24 @@ def draw(builder,atlas,frame,name,extra=(),angle=0,z=None):
         key=f"{atlas}#{frame}"
         asset=demo.catalog[key]
         groups=tuple(g.group(k) for k in (name,*extra,"viewport/world"))
-        return demo.sprite("rainbow",key,*presentation.center,asset["width"]*unit,asset["height"]*unit,groups,
+        x,y=presentation.center
+        if atlas=="obj_electrodes":
+            ox,oy=presentation.frameoffset(builder,atlas,frame)
+            x+=(ox+asset["width"]/2)*unit
+            y-=(oy+asset["height"]/2)*unit
+        return demo.sprite("rainbow",key,x,y,asset["width"]*unit,asset["height"]*unit,groups,
                            z=roundlayers.support if z is None else z,rotation=angle,
                            geometry=fitted(demo.data/asset["source"],atlas))
     return presentation.quad(builder,atlas,frame,(name,*extra),roundlayers.support if z is None else z,
                              angle=angle,restore=False)
 
 
-def pivot(builder,group):
+def pivot(builder,group,offset=0):
     g=builder.g
     name=group+" pivot"
     if name not in g.groups:
         members=[builder.demo.viewgroup("rainbow"),*(g.group(k) for k in (group,name,"viewport/world"))]
-        g.rect(284,206+builder.demo.park["rainbow"],.1,.1,g.tint("000000",0),members)
+        g.rect(284,206+offset+builder.demo.park["rainbow"],.1,.1,g.tint("000000",0),members)
     return g.group(name)
 
 
@@ -97,7 +102,7 @@ def pump(builder,entry,x,y,n,init,clear,width):
         setup.const(slot+" jet origin "+axis,origin)
     tick,press,hit=(f"cushion/{n} "+s for s in ("tick","test","press"))
     g.assign(clear,slot+" delay",0)
-    g.assign(init,slot+" age",12)
+    g.assign(init,slot+" age",38)
     g.assign(init,slot+" delay",0)
     g.assign(init,slot+" tracking",0)
     for i in range(4):
@@ -106,8 +111,8 @@ def pump(builder,entry,x,y,n,init,clear,width):
     if press in g.pending:
         return
     for axis,shift in (("x",7.5),("y",-7.5)):
-        builder.calc(press,"feature "+axis,"pointer"+axis,2,slot+axis,factor=16)
-        builder.calc(press,"feature "+axis,"feature "+axis,1,"sample residual "+axis)
+        builder.calc(press,"feature "+axis,slot+axis,factor=16)
+        builder.calc(press,"feature "+axis,"press fixed "+axis,2,"feature "+axis)
         builder.calc(press,"feature "+axis,"feature "+axis,2,slot+axis+" residual")
         g.trigger(press,1817,{80:g.item("feature "+axis),77:-round(shift*unit*16)})
         builder.calc(press,"feature "+axis,"feature "+axis,absolute=True)
@@ -136,12 +141,14 @@ def pump(builder,entry,x,y,n,init,clear,width):
     g.compare(delay,slot+" delay",0,delay+" tick",1)
     g.trigger(delay+" tick",1817,{80:g.item(slot+" delay"),77:-1})
     fire=hit+" fire"
+    from . import pumpflow
+    pumpflow.build(builder,n,fire,tick)
     g.compare(delay+" tick",slot+" delay",0,fire)
     g.assign(fire,slot+" age",0)
     for i in range(4):
         g.toggle(fire,slot+f" frame {i}",i==1)
     g.compare("game/contacts",slot+" present",1,tick+" available")
-    g.compare(tick+" available",slot+" age",12,tick,2)
+    g.compare(tick+" available",slot+" age",38,tick,2)
     g.trigger(tick,1817,{80:g.item(slot+" age"),77:1})
     for age,old,new in ((4,1,2),(6,2,3),(10,3,0)):
         event=tick+f" {age}"
@@ -205,7 +212,7 @@ def rail(builder,entry,x,y,n,rank,init,clear,width,height):
         g.toggle("boot/start",track,False)
         g.move("boot/start",track,parking,0)
     tile=builder.demo.catalog["obj_hook#8"]["width"]*unit
-    for frame,pos in ((6,-extent/2),(7,extent/2),(8,0)):
+    for frame,pos in ((6,-extent/2-41.5*unit),(7,extent/2+30.5*unit),(8,0)):
         piece=f"{track} {frame}"
         if piece not in g.groups:
             presentation.quad(builder,"obj_hook",frame,(track,piece),roundlayers.support,
@@ -213,7 +220,7 @@ def rail(builder,entry,x,y,n,rank,init,clear,width,height):
             g.toggle("boot/start",piece,False)
         dx,dy=(pos,0) if sign==1 else (0,-pos)
         if frame==8:
-            factor=extent/tile
+            factor=(extent+2*unit)/tile
             for node,amount in ((init,factor),(clear,1/factor)):
                 sx,sy=(amount,1) if sign==1 else (1,amount)
                 g.trigger(node,2067,{51:g.group(piece),71:pivot(builder,track),150:sx,151:sy,10:0})
@@ -222,12 +229,12 @@ def rail(builder,entry,x,y,n,rank,init,clear,width,height):
             g.move(clear,piece,-dx,-dy)
         g.toggle(init,piece,True)
         g.toggle(clear,piece,False)
-    tx,ty=(mid,y) if axis=="x" else (x,mid)
+    tx,ty=(mid+8*unit,y) if axis=="x" else (x,mid-8*unit)
     layout(g,init,clear,track,"rail location",tx,ty)
     for frame,suffix in ((10,"rest"),(9,"held")):
         art=name+" "+suffix
         if art not in g.groups:
-            draw(builder,"obj_hook",frame,art,("game/"+slot,),angle=0 if sign==1 else 90,z=roundlayers.hookback+2)
+            draw(builder,"obj_hook",frame,art,("game/"+slot,),angle=0 if sign==1 else 90,z=roundlayers.hookfront)
             g.toggle("boot/start",art,False)
         g.toggle(init,art,suffix=="rest")
         g.toggle(clear,art,False)
@@ -366,27 +373,31 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
     angle=int(entry.get("angle"))+90
     band=int(entry.get("group"))
     group=f"hats/art {band} {rank}"
-    ink=group+" ink"
     if group not in g.groups:
-        presentation.quad(builder,"obj_hat",band,(group,ink),roundlayers.support,scale=unit*.7,restore=False)
+        import json
+        atlas=json.loads((presentation.images/"obj_hat.json").read_bytes())["frames"]
+        width,height=(atlas[band]["sourceSize"][axis] for axis in ("w","h"))
+        axisy=height//2+85-height/2
         hatsize=unit*.7
-        ref=presentation.atlas("obj_hat")[band]
-        base=builder.demo.catalog[f"obj_hat#{band}"]
-        for frame in (2,3,4):
-            mark=group+f" flash {frame}"
-            offset=presentation.atlas("obj_hat")[frame]
-            art=builder.demo.catalog[f"obj_hat#{frame}"]
-            dx=(offset[0]-ref[0]+(art["width"]-base["width"])/2)*hatsize
-            dy=(161-offset[1]+ref[1]+(base["height"]-art["height"])/2)*hatsize
-            presentation.quad(builder,"obj_hat",frame,(group,ink,mark),roundlayers.pickupeffect,
-                              x=presentation.center[0]+dx,y=presentation.center[1]+dy,scale=hatsize,restore=False)
-            g.toggle("boot/start",mark,False)
+        offset=(85-axisy)*unit
+        pivot(builder,group,offset)
+        for frame in (band,2,3,4):
+            flash=frame!=band
+            size=atlas[frame]["sourceSize"]
+            dx=(size["w"]/2-size["w"]//2)*hatsize
+            top=270-size["h"] if flash else 0
+            dy=offset-(top+size["h"]/2-axisy)*hatsize
+            marks=(group,)
+            if flash:
+                mark=group+f" flash {frame}"
+                marks=(group,mark)
+                g.toggle("boot/start",mark,False)
+            presentation.quad(builder,"obj_hat",frame,marks,roundlayers.pickupeffect if flash else roundlayers.support,
+                              x=presentation.center[0]+dx,y=presentation.center[1]+dy,scale=hatsize)
         g.toggle("boot/start",group,False)
         g.move("boot/start",group,parking,0)
     layout(g,init,clear,group,slot,x,y)
     rotate(builder,init,group,angle)
-    dx,dy=8*math.sin(math.radians(angle)),-8*math.cos(math.radians(angle))
-    g.move(init,ink,dx,dy)
     size=mapdoc(index).find("./layer/map")
     setup=equations(g,init)
     for axis,anchor,origin in (("x",x,1280+3*(float(entry.get("x"))-int(size.get("width"))/2)),
@@ -412,7 +423,6 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
                 g.assign(node,slot+f" line {edge} "+axis,round((20*t-depth*v)*fixed))
         g.assign(node,slot+" normal bound",round(20*sum(map(abs,normal))*fixed))
     pose(builder,index,entry,group,slot,x,y,angle,init,clear,update)
-    g.move(clear,ink,-dx,-dy)
     rotate(builder,clear,group,-angle)
     builder.path(index,slot,group,entry,x,y,scale,init,clear)
     artid=band*2+rank
@@ -531,8 +541,9 @@ def electro(builder,index,entry,x,y,n,init,clear):
     angle=int(entry.get("angle",0))
     group=f"electro/art {n}"
     if group not in g.groups:
-        for frame in range(5):
-            draw(builder,"obj_electrodes",frame,group,(slot+f" frame {frame}",))
+        presentation.quad(builder,"obj_electrodes",0,(group,),roundlayers.electrode)
+        for frame in range(1,5):
+            draw(builder,"obj_electrodes",frame,group,(slot+f" frame {frame}",),z=roundlayers.electrode+1)
         g.toggle("boot/start",group,False)
         g.move("boot/start",group,parking,0)
     layout(g,init,clear,group,slot,x,y)
@@ -547,8 +558,8 @@ def electro(builder,index,entry,x,y,n,init,clear):
     builder.path(index,slot,group,entry,x,y,scale,init,clear)
     g.assign(init,slot+"active",0)
     g.assign(clear,slot+"active",0)
-    for frame in range(5):
-        g.toggle(init,slot+f" frame {frame}",frame==0)
+    for frame in range(1,5):
+        g.toggle(init,slot+f" frame {frame}",False)
     tick=f"electro/tick {n}"
     channel(g,"expansion/motion",slot,init,clear,tick)
     if tick in g.pending:
@@ -562,7 +573,7 @@ def electro(builder,index,entry,x,y,n,init,clear):
         g.compare(tick+" switch","electro was on",1-state,node)
         g.assign(node,slot+"active",state)
         builder.calc(node,slot+" clock",slot+(" on" if state else " off"))
-        for frame in range(5):
+        for frame in range(1,5):
             g.toggle(node,slot+f" frame {frame}",frame==state)
         g.assign(node,slot+" phase",0)
     animate=tick+" animate"
@@ -591,61 +602,12 @@ def displace(g,node,group,axis):
     g.trigger(node,1268,{51:g.group(event),63:0,442:f"{destination}.{g.group(group)}"})
 
 
-def spider(builder,entry,n,init,clear):
-    g=builder.g
-    root=f"grab{n}"
-    name=f"spider/{n}"
-    tick=name+" tick"
-    group=name+" artwork"
-    if group not in g.groups:
-        for i in (0,1):
-            draw(builder,"obj_spider",(0,7)[i],group,("game/"+root,name+f" pose {i}"),z=roundlayers.firstrope+2*n+1)
-        g.toggle("boot/start",group,False)
-    g.toggle(init,group,True)
-    g.toggle(clear,group,False)
-    g.toggle(init,name+" pose 0",True)
-    g.toggle(init,name+" pose 1",False)
-    g.assign(init,name+" age",-44)
-    from .chain import dimensions
-    segments=(dimensions(entry)[0]+1)*4
-    g.assign(init,name+" duration",math.ceil(segments*70/117/stepseconds))
-    g.assign(init,name+" attached",1)
-    g.assign(clear,name+" attached",0)
-    reset=name+" rewind"
-    g.spawn(clear,reset)
-    if tick in g.pending:
-        return
-    g.compare("game/contacts",name+" attached",1,name+" armed")
-    g.compare(name+" armed",root+"state",1,tick)
-    g.trigger(tick,1817,{80:g.item(name+" age"),77:1})
-    g.compare(tick,name+" age",0,name+" wake")
-    g.toggle(name+" wake",name+" pose 0",False)
-    g.toggle(name+" wake",name+" pose 1",True)
-    walk=name+" walk"
-    g.compare(tick,name+" age",-1,walk,1)
-    builder.calc(walk,"spider remaining",name+" duration",2,name+" age")
-    g.compare(walk,"spider remaining",1,"game/lost",2)
-    for axis in "xy":
-        last=name+" last "+axis
-        builder.calc(walk,"spider span","pos"+axis,2,root+axis)
-        builder.calc(walk,"spider span","spider span",3,name+" age")
-        builder.calc(walk,"spider offset","spider span",4,name+" duration")
-        builder.calc(walk,"feature delta","spider offset",2,last)
-        builder.calc(walk,last,"spider offset")
-        displace(g,walk,group,axis)
-        builder.calc(reset,"feature delta",last,factor=-1)
-        displace(g,reset,group,axis)
-        g.assign(reset,last,0)
-    cut=f"cut/release {n}"
-    g.assign(cut,name+" attached",0)
-    g.toggle(cut,group,False)
-
-
 #//////////////////////////////////////////////////////////////////////#
 
 
 def features(builder):
     from . import railedge, startimer
+    from .spider import spider
     from .chain import equations, f32
     from .gameplay import mapdoc, readmap
     g=builder.g
@@ -661,6 +623,10 @@ def features(builder):
     g.compare("hats/count transit","hats/transit",0,"chain/ropes",1)
     g.compare("hats/count transit","hats/transit",0,"hats/emerge")
     g.spawn("game/step","hats/tick")
+    g.toggle("boot/start","expansion/cardboard",False)
+    for index in range(1,26):
+        g.toggle(f"level data/load {index}","expansion/cardboard",True)
+        g.toggle(f"level data/clear {index}","expansion/cardboard",False)
     for box in range(2,5):
         room=f"expansion/box {box}"
         g.toggle("boot/start",room,False)
@@ -673,8 +639,6 @@ def features(builder):
             g.move(clear,room,1536,0)
             g.toggle(init,room,True)
             g.toggle(clear,room,False)
-            g.toggle(init,"expansion/cardboard",False)
-            g.toggle(clear,"expansion/cardboard",True)
             _,parts=readmap(index)
             design=mapdoc(index).find("./layer/gameDesign")
             speed=float(design.get("ropePhysicsSpeed","1"))
@@ -696,7 +660,7 @@ def features(builder):
                     rail(builder,entry,x,y,n,counts["track"],init,clear,int(size.get("width")),int(size.get("height")))
                     counts["track"]+=1
                 if kind=="grab" and entry.get("spider")=="true":
-                    spider(builder,entry,n,init,clear)
+                    spider(builder,entry,n,x,y,init,clear)
                 if kind=="sock":
                     mate,=(i for i,e in enumerate(hats) if i!=n and e.get("group")==entry.get("group"))
                     band=("hat",int(entry.get("group")))
