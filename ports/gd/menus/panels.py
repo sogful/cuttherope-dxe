@@ -21,6 +21,9 @@ def draw(g,name,left,top,groups,order,z=11):
     else:
         rows = artwork(name)
     for i,(kind,x,y,sx,sy,angle,color,*part) in enumerate(rows):
+        if name=="inputs" and not part:
+            x += 5.15
+            y -= 25.06
         fields = {6:angle,21:255,41:1,43:hsv(*bytes.fromhex(color)),24:z,25:order+i,64:1,67:1,96:1,
                   121:1,128:sx,129:sy,134:1}
         membership = groups
