@@ -96,8 +96,6 @@ def panelname(key, node):
 
 def nodebox(g, name, events):
     label = f"{g.group(name)}  {name.partition('/')[2] or name}".lower().replace("_"," ")
-    if name.startswith("markers/room "):
-        label = name.split(" ",2)[2]
     depth = min(12, math.ceil(math.sqrt(len(events))))
     across = math.ceil(len(events)/depth)
     width = max(textwidth(label,nodesize), 22+(across-1)*unit+(depth-1)*1.1)
@@ -157,8 +155,13 @@ def plan(g,section,start,artbottom,artright):
     lookup = {key:title for title,(_,keys) in sections.items() for key in keys}
     sounds = set(json.loads(Path(__file__).with_name("sounds.json").read_bytes()))
     buckets = defaultdict(lambda: defaultdict(list))
+    readers = defaultdict(list)
     for name,events in g.pending.items():
         if not events:
+            continue
+        if name.startswith("markers/room "):
+            _,room,slot,_ = name.split()
+            readers[room,slot].extend(events)
             continue
         key = section(name)
         title = lookup.get(key,"system")
@@ -187,6 +190,12 @@ def plan(g,section,start,artbottom,artright):
             else:
                 title,panel = "system","sound playback"
         buckets[title][panel].append(nodebox(g,name,events))
+    for (room,slot),events in readers.items():
+        depth = math.ceil(len(events)/2)
+        caption = slot+" coordinates"
+        width = max(textwidth(caption,nodesize),22+unit+(depth-1)*1.1)
+        panel = "room "+room+" marker positions"
+        buckets["rooms"][panel].append(tile(width,33+(depth-1)*rowpitch,(None,caption,events,depth)))
     cards = {}
     for title,panels in buckets.items():
         folders = []
@@ -277,8 +286,9 @@ def draw(g, section):
                 label(caption,xx+node.width/2,yy-3,nodesize)
                 for i,(kind,data) in enumerate(events):
                     col,row = divmod(i,depth)
+                    membership = data[57] if group is None else g.group(group)
                     g.object(kind,xx+10+col*unit+row*1.1,yy-22-row*rowpitch,
-                             {20:layer,32:trigger_scale,57:g.group(group),62:1,87:1,**data})
+                             {20:layer,32:trigger_scale,57:membership,62:1,87:1,**data})
 
     layer = 0
     text = "This space intentionally left blank"
