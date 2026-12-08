@@ -1,5 +1,5 @@
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 
 class gallery:
@@ -133,41 +133,60 @@ def parkcaptions(demo):
         for row in rows:
             row[2] += dx
             row[3] += dy
-    def placements():
+    def place():
         yield from demo.gallery.arrange(entries,grid=32)
         yield from languagerows(demo)
 
-    shifts = {}
-    for key,rows,dx,dy in placements():
-        extra = []
-        for axis,value in ((28,dx//32),(29,dy//32)):
-            high,low = divmod(value,32)
-            for offset in (high*1024,low*32):
-                if offset:
-                    pair = axis,offset
-                    if pair not in shifts:
-                        name = f"caption positions/{axis} {offset}"
-                        shifts[pair] = str(g.group(name))
-                        g.trigger("boot/start",901,{51:g.group(name),axis:-offset,10:0})
-                    extra.append(shifts[pair])
-        fallback = None
+    placements = list(place())
+    limits = {}
+    for _,rows,dx,dy in placements:
+        remaining = min(9-str(row[57]).count(".") for row in rows)
+        shift = dx,dy
+        limits[shift] = min(remaining,limits.get(shift,10))
+    moves = shelfmoves(limits)
+    groups = {}
+    for _,rows,dx,dy in placements:
+        ids = []
+        for x,y in moves[dx,dy]:
+            if (x,y) not in groups:
+                name = f"caption positions/{x} {y}"
+                groups[x,y] = str(g.group(name))
+                g.move("boot/start",name,-x,-y)
+            ids.append(groups[x,y])
         for row in rows:
-            groups = str(row[57])
-            if groups.count(".")+1+len(extra)>10:
-                if fallback is None:
-                    pair = (dx,dy,0)
-                    if pair not in shifts:
-                        name = f"caption positions/xy {dx} {dy}"
-                        shifts[pair] = str(g.group(name))
-                        g.move("boot/start",name,-dx,-dy)
-                    fallback = shifts[pair]
-                row[57] = groups+"."+fallback
-            else:
-                row[57] = ".".join([groups,*extra])
+            row[57] = ".".join([str(row[57]),*ids])
             row[2] += dx
             row[3] += dy
     from .prototype import originx
     g.galleryend = demo.gallery.left+originx
+
+
+def shelfmoves(limits):
+    def components(value):
+        high,low = divmod(value,1024)
+        split = tuple(n for n in (high*1024,low) if n)
+        return (split,(value,)) if len(split)>1 else (split,)
+
+    choices = {}
+    frequency = Counter()
+    for (dx,dy),limit in limits.items():
+        options = {tuple((x,0) for x in xs)+tuple((0,y) for y in ys)
+                   for xs in components(dx) for ys in components(dy)}
+        if dx and dy:
+            options.add(((dx,dy),))
+        options = sorted(parts for parts in options if len(parts)<=limit)
+        if not options:
+            raise ValueError(f"no group slot for shelf move {dx}, {dy}")
+        choices[dx,dy] = options
+        frequency.update({part for parts in options for part in parts})
+
+    used = set()
+    result = {}
+    for shift,options in sorted(choices.items(),key=lambda pair:len(pair[1])):
+        parts = min(options,key=lambda parts:(sum(1/frequency[p] for p in parts if p not in used),len(parts)))
+        used.update(parts)
+        result[shift] = parts
+    return result
 
 
 def languagerows(demo):
