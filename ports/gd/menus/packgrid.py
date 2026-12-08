@@ -85,6 +85,7 @@ def records(d):
     g.assign("boot/start","grid/open 1",1)
     g.assign("reset/confirm","save/all boxes",0)
     g.assign("pack/count","total stars",0)
+    gates = [g.group(f"save/box bank {n}") for n in range(1,len(packs)+1)]
     for box,_ in enumerate(packs,1):
         first = 25*(box-1)+1
         bank = f"grid/box {box}"
@@ -96,6 +97,8 @@ def records(d):
             stars = f"save/stars {index}"
             score = f"results/best score {index}"
             load = f"level data/load {index}"
+            for i,gate in enumerate(gates,1):
+                g.trigger(load,1049,{51:gate,56:int(i==box)})
             copy(g,load,"round/best stars",stars)
             copy(g,load,"round/best score",score)
             g.assign(load,"room",n)
@@ -106,14 +109,19 @@ def records(d):
                 cleared = f"save/cleared {index}"
                 copy(g,bank,f"grid/open {n}",cleared)
             update = f"save/round {index}"
+            g.groups[update] = g.group(f"save/room column {n}")
             g.compare("results/mark level","level",index,update)
             copy(g,update,stars,"round/best stars")
             copy(g,update,score,"round/best score")
             if n<25:
                 g.assign(update,f"save/cleared {index+1}",1)
                 skip = f"pause/skip {index}"
+                g.groups[skip] = g.group(f"pause/skip column {n}")
                 g.compare("pause/skip","level",index,skip)
                 g.assign(skip,f"save/cleared {index+1}",1)
+            for event in ((update,skip) if n<25 else (update,)):
+                for _,fields in g.pending[event]:
+                    fields[57] = f"{g.group(event)}.{gates[box-1]}"
     g.spawn("box/refresh number","pack/count")
     g.spawn("levels/refresh number","grid/read")
     g.spawn("grid/read","grid/check unlock",.01)
