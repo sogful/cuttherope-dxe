@@ -96,7 +96,7 @@ def build(demo):
     padding = margin+minihalf
     leftwall,rightwall = left-padding,left+camera_width+minihalf+round(-dx)
     floor,ceiling = bottom-padding,bottom+camera_height+padding
-    solid = {57:g.group(arena),64:1,67:1,96:1,135:1,155:1}
+    solid = {57:g.group(arena),64:1,67:1,96:1,135:1,155:1,511:1}
     for y in (floor-30,ceiling+30):
         g.object(1,(leftwall+rightwall)/2,y,{**solid,128:(rightwall-leftwall+120)/30,129:2})
     for x in (leftwall-30,rightwall+30):
