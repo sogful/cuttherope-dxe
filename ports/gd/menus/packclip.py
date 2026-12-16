@@ -90,7 +90,7 @@ def margins(d):
     for a,b in ((edges[0],leftedge),(rightedge,edges[1])):
         if b>a:
             g.rect((a+b)/2,206+d.park["box"],b-a,134,g.tint(tone,opacity/255),
-                   (d.viewgroup("box"),mask),z=7)
+                   (d.viewgroup("box"),mask),z=7,unit=40)
             g.objects[-1][108] = linked
 
 
