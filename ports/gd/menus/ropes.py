@@ -130,6 +130,8 @@ def strand(builder, slot):
     scene = "rainbow"
     palette = material(g,slot)
     for sample,channel in enumerate(palette,1):
+        if slot>=3 and sample%2==0:
+            continue
         t = sample/steps
         arch = round(steps*4*t*(1-t))
         keys = [
@@ -288,6 +290,8 @@ def cutting(builder,slot):
         for node in (swipe,tap):
             start = len(g.pending[node])
             for axis in "xy":
+                if not tail:
+                    chain.display(chain.equations(g,node).value,axis,chain.world(slot,j)+axis,chain.link(slot,j)+axis)
                 if node==swipe:
                     pos = "chain candy "+axis if tail else chain.link(slot,j)+axis
                     chain.equations(g,node).value("strand end"+axis,pos,"cut source unit",3,factor=8,target=1)

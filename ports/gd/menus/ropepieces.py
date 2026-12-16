@@ -21,7 +21,7 @@ def draw(builder,slot,palette):
         for _,marker,_ in channels:
             g.rect(0,800,.1,.1,invisible,(g.group(f"rope/{side} {marker} {slot}"),))
         weights = set()
-        for sample in range(1,ropes.steps):
+        for sample in range(1,ropes.steps,2 if slot>=3 else 1):
             t = sample/ropes.steps
             arch = round(64*4*t*(1-t))
             groups = [view,pieces,root]

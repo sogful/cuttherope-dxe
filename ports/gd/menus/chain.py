@@ -343,10 +343,6 @@ def build(builder):
             eq.value("length","chain norm","chain unit",3,target=1)
         from . import ropes
         ropes.bow(builder,n,draw)
-        for j in range(1,capacity+1):
-            out=equations(g,draw,member(n,j)).value
-            for axis in "xy":
-                display(out,axis,world(n,j)+axis,link(n,j)+axis)
     for n in range(len(capacities())):
         g.compare(node,f"grab{n}state",1,f"chain/material {n}")
     for axis in "xy":
