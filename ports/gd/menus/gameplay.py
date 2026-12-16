@@ -204,6 +204,10 @@ class roundbuilder:
         prefix = f"movement/{index} {slot}"
         g = self.g
         g.assign(init,prefix,0)
+        moving = [any(p[n] for p in points) for n in range(2)]
+        for axis,offset,used in zip(axes,points[0],moving):
+            if used:
+                g.assign(init,prefix+" offset "+axis,offset)
         if any(points[0]):
             g.move(init,group,*points[0])
             for axis,offset in zip(axes,points[0]):
@@ -223,15 +227,16 @@ class roundbuilder:
                     for axis,amount in zip(axes,(dx,dy)):
                         if amount:
                             g.trigger(moved,1817,{80:g.item(slot+axis),77:amount})
+                            g.trigger(moved,1817,{80:g.item(prefix+" offset "+axis),77:amount})
                 g.compare(prefix,prefix,len(points) if i==0 else i,movements[dx,dy])
         for axis,n,origin in (("x",0,x),("y",1,y)):
-            home = 0 if slot.startswith(("bubble","star")) else origin
-            offsets = [origin+p[n]-home for p in points]
+            if slot.startswith(("bubble","star")) and origin:
+                g.move(clear,group,-origin if n==0 else 0,-origin if n==1 else 0)
+            offsets = [p[n] for p in points]
             if not any(offsets):
                 continue
             remainder = f"{prefix} rewind {axis}"
-            g.assign(clear,remainder,home)
-            self.calc(clear,remainder,slot+axis,2,remainder)
+            self.calc(clear,remainder,prefix+" offset "+axis)
             for sign in (-1,1):
                 limit = max(sign*v for v in offsets)
                 for bit in reversed(range(max(0,limit).bit_length())):

@@ -56,10 +56,14 @@ def pivot(builder,group,offset=0):
     return g.group(name)
 
 
+def rotationgroup(g,group):
+    return g.groups.get(group+" ink",g.group(group))
+
+
 def rotate(builder,event,group,angle):
     if angle%360:
         g=builder.g
-        g.trigger(event,1346,{51:g.group(group),71:pivot(builder,group),68:angle,10:0})
+        g.trigger(event,1346,{51:rotationgroup(g,group),71:pivot(builder,group),68:angle,10:0})
 
 
 def layout(g,init,clear,group,slot,x,y):
@@ -349,19 +353,29 @@ def pose(builder,index,entry,group,slot,x,y,angle,init,clear,update):
     g.compare("features/move","game/layout",index,cycle)
     g.trigger(cycle,1817,{80:g.item(cycle),77:1})
     g.assign(init,cycle+" pose",0)
+    if entry.tag=="sock":
+        for i in range(count):
+            correction = -(angle+turn*i)%360
+            if not correction:
+                continue
+            undo = cycle+f" reset {i}"
+            g.compare(clear,cycle+" pose",i,undo)
+            rotate(builder,undo,group,correction if correction<=180 else correction-360)
     for i in range(1,count+1):
         step=cycle+f" {i}"
         g.compare(cycle,cycle,round(i*ticks/count),step)
         g.assign(step,cycle+" pose",i%count)
-        g.trigger(step,1346,{51:g.group(group),71:center,68:turn,10:0})
+        g.trigger(step,1346,{51:rotationgroup(g,group),71:center,68:turn,10:0})
         update(step,angle+turn*i)
     g.assign(step,cycle,0)
+    if entry.tag=="sock":
+        return
     for bit in reversed(range(count.bit_length())):
         undo=cycle+f" undo {bit}"
         amount=1<<bit
         g.compare(clear,cycle+" pose",amount-1,undo,1)
         g.trigger(undo,1817,{80:g.item(cycle+" pose"),77:-amount})
-        g.trigger(undo,1346,{51:g.group(group),71:center,68:-turn*amount,10:0})
+        g.trigger(undo,1346,{51:rotationgroup(g,group),71:center,68:-turn*amount,10:0})
 
 
 def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
@@ -387,10 +401,10 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
             dx=(size["w"]/2-size["w"]//2)*hatsize
             top=270-size["h"] if flash else 0
             dy=offset-(top+size["h"]/2-axisy)*hatsize
-            marks=(group,)
+            marks=(group,group+" ink")
             if flash:
                 mark=group+f" flash {frame}"
-                marks=(group,mark)
+                marks=(*marks,mark)
                 g.toggle("boot/start",mark,False)
             presentation.quad(builder,"obj_hat",frame,marks,roundlayers.pickupeffect if flash else roundlayers.support,
                               x=presentation.center[0]+dx,y=presentation.center[1]+dy,scale=hatsize)
@@ -423,7 +437,8 @@ def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
                 g.assign(node,slot+f" line {edge} "+axis,round((20*t-depth*v)*fixed))
         g.assign(node,slot+" normal bound",round(20*sum(map(abs,normal))*fixed))
     pose(builder,index,entry,group,slot,x,y,angle,init,clear,update)
-    rotate(builder,clear,group,-angle)
+    if not float(entry.get("rotateSpeed",0)):
+        rotate(builder,clear,group,-angle)
     builder.path(index,slot,group,entry,x,y,scale,init,clear)
     artid=band*2+rank
     test=f"hats/check {n}"
