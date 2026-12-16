@@ -65,7 +65,7 @@ def margins(d):
     mask = g.group("pack/margins")
     linked = g.group("object/box/margins/0")
     for row in tuple(g.objects):
-        if str(row.get(57))!=source or 108 not in row:
+        if str(row.get(57))!=source or 108 not in row or row.get(25,0)<4:
             continue
         if row[1]!=495 or row.get(6,0):
             raise ValueError("expected axis-aligned menu backdrop")
