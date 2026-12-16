@@ -28,6 +28,8 @@ def draw(g,name,left,top,groups,order,z=11):
                   121:1,128:sx,129:sy,134:1}
         membership = groups
         if part:
+            if part[0]=="prefix":
+                x -= 1
             membership = (*groups,g.group("art/custom prompt "+part[0]))
             if color=="fffffe":
                 fields[21] = g.tint(color)

@@ -103,7 +103,7 @@ def draw(d):
     packclip.margins(d)
     mx,my = anchor(ui[0])
     first = len(g.objects)
-    d.sprite(scene,"char_animations#0",mx+3,my-2,40,45,z=3)
+    d.sprite(scene,"char_animations#0",mx+2,my-2,40,45,z=3)
     rows = g.objects[first:]
     del g.objects[first:]
     packclip.reveal(g,rows,center+(340-ui[1]["sourceSize"]["w"]/2)*2/9,pitch)
