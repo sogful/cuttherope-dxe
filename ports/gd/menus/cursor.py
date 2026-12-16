@@ -86,6 +86,7 @@ def build(demo):
     g.trigger(prepare,2899,{162:1,163:1,188:1})
     g.trigger(prepare,3022,{51:station,155:1,13:1,350:1,460:1})
     arrive = "cursor/position jetpack"
+    g.spawn("save/resume",arrive,.08)
     g.spawn(prepare,arrive,.18)
     g.trigger(arrive,1819,{})
     g.trigger(arrive,3022,{51:start,155:1,13:1,350:1,460:1})

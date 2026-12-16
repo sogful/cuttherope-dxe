@@ -372,6 +372,7 @@ def parkintro(g):
             row[3] += dy
         reveal[key][28] -= dx
         reveal[key][29] -= dy
+        g.trigger("save/rewind intro",901,{51:int(key),28:-reveal[key][28],29:-reveal[key][29],10:0})
 
 
 #//////////////////////////////////////////////////////////////////////#

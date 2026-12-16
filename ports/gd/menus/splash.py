@@ -84,7 +84,6 @@ def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False,vari
             dy = 27500+850*(slot//37)
             banks[key] = g.group(name),dx,dy
             g.move(event,name,-dx,-dy)
-            g.move("save/rewind intro",name,dx,dy)
         bank,dx,dy = banks[key]
         if not part:
             counts[event] += 1
