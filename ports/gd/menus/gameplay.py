@@ -86,6 +86,7 @@ class roundbuilder:
         force = float(design.get("globalGravityY","784"))
         width,height = (int(dimensions.get(k)) for k in ("width","height"))
         roundcontacts.bounds(g,init,scale,precision,width,height)
+        chain.budget(g,init,index)
         chain.level(self,init,clear,parts,width,height,scale,speed,force)
         chain.equations(g,init).const("cut source unit",3/(scale*precision))
         g.assign(init,"cut reach",round((60*scale/3)**2))

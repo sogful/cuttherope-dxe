@@ -4,6 +4,22 @@ from fractions import Fraction
 from functools import cache
 
 
+# minimum tested sweeps preserving three stars within 12 ticks of the reference win
+sweeps = (
+    (4, 9, 12, 4, 4, 4, 30, 7, 4, 4, 4, 28, 9, 4, 4, 5, 30, 14, 15, 4, 4, 4, 6, 26, 4),
+    (26, 4, 4, 26, 9, 4, 9, 4, 10, 7, 9, 30, 10, 8, 15, 8, 20, 7, 4, 8, 4, 22, 8, 26, 13),
+    (4, 15, 4, 4, 8, 12, 7, 24, 28, 30, 18, 16, 5, 6, 4, 24, 13, 4, 22, 4, 8, 5, 4, 5, 4),
+    (4, 4, 13, 4, 26, 9, 4, 4, 16, 30, 22, 13, 4, 4, 24, 13, 14, 18, 28, 6, 7, 7, 4, 24, 12),
+)
+
+
+def budget(g,init,index):
+    box,room = divmod(index-1,25)
+    count = sweeps[box][room] if box<len(sweeps) else 30
+    for bit in range(5):
+        g.toggle(init,f"chain/passes {bit}",bool(count & (1<<bit)))
+
+
 def dimensions(entry):
     radius = float(entry.get("radius",-1))
     length = float(entry.get("length")) if radius<0 else radius+14
@@ -279,9 +295,9 @@ def build(builder):
             for axis in "xy":
                 equations(g,tail,endpoint(n,j)).value(world(n,j)+axis,"chain head "+axis)
         g.compare(sweep,"game/one",1,"chain/tails")
-        for iteration in range(30):
-            instance=n*30+iteration+1
-            g.repeat(active,sweep,instance)
+        for iteration in range(1,32):
+            bit = iteration.bit_length()-1
+            g.repeat(active,sweep,n*31+iteration,gate=f"chain/passes {bit}")
         draw=f"chain/material {n}"
         eq=equations(g,draw)
         # the first segment controls the braid, and the endpoint distance controls slack.
