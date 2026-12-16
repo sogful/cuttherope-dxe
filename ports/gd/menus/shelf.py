@@ -289,7 +289,7 @@ def parktranslations(demo):
             restore = "save/restore"
             if code is not None:
                 restore = "captions/restore home "+code
-                graph.compare("save/restore","save/language",demo.locales.index(code),restore)
+                graph.compare("save/restore language","save/language",demo.locales.index(code),restore)
             graph.trigger(restore,901,{51:group,28:-dx,29:-dy,10:0})
         for action,sign in (("show",-1),("hide",1)):
             node = f"captions/{action} {page}"

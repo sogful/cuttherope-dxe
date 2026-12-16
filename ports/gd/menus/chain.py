@@ -13,14 +13,21 @@ sweeps = (
 )
 
 
-crowded = {2:7, 3:12, 7:1, 36:5, 39:8, 62:11, 86:22, 87:13, 99:6}
+crowded = {2:7, 3:12, 7:12, 36:5, 39:8, 62:11, 86:22, 87:13, 99:6}
 
 
 def budget(g,init,index):
     box,room = divmod(index-1,25)
     count = sweeps[box][room] if box<len(sweeps) else 30
     g.assign(init,"chain/full passes",count)
-    g.assign(init,"chain/busy passes",min(count,crowded.get(index,4)))
+    busy = min(count,crowded.get(index,4))
+    if index==23:
+        for detail,passes in enumerate((1,busy)):
+            select = f"chain/detail {detail}"
+            g.compare(init,"boot/full detail",detail,select)
+            g.assign(select,"chain/busy passes",passes)
+    else:
+        g.assign(init,"chain/busy passes",busy)
     g.assign(init,"chain/budget mode",-1)
 
 
@@ -30,7 +37,7 @@ def selectbudget(g,node):
         attached = f"chain/count attached {n}"
         g.compare(node,f"grab{n}state",1,attached)
         g.trigger(attached,1817,{80:g.item("chain/count"),77:1})
-    budgets = sorted({30,*crowded.values(),*(v for box in sweeps for v in box)})
+    budgets = sorted({1,30,*crowded.values(),*(v for box in sweeps for v in box)})
     for mode,key in enumerate(("full","busy")):
         check = f"chain/check {key}"
         change = f"chain/set {key}"

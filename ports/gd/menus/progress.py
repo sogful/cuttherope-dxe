@@ -24,10 +24,13 @@ def buildsave(demo):
             apply = f"settings/{setting} {value} apply"
             g.assign(apply,stored,value)
             g.spawn(f"settings/{setting} {value}","save/request",.03)
+    g.trigger("boot/start",1817,{80:g.item("boot/full detail"),77:1,139:1,103:1})
+    g.compare(restore,"boot/full detail",1,"save/restore language")
+    g.compare(restore,"boot/full detail",0,"captions/restore home en")
     persistent.append("save/language")
     for index,code in enumerate(demo.locales):
         if index:
-            g.compare(restore,"save/language",index,f"language/change {code}")
+            g.compare("save/restore language","save/language",index,f"language/change {code}")
         g.assign(f"language/show {code}","save/language",index)
         g.spawn(f"language/show {code}","save/request")
 

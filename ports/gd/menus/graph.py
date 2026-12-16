@@ -55,6 +55,9 @@ def export(output, name, objects, colors, font=None, description=None, song=None
     if sounds:
         xml.SubElement(dictionary,"k").text = "k105"
         xml.SubElement(dictionary,"s").text = ",".join(map(str,sounds))
+    if any(obj.get(103) for obj in objects):
+        xml.SubElement(dictionary,"k").text = "k72"
+        xml.SubElement(dictionary,"t")
     if any(obj[1]==2063 for obj in objects):
         xml.SubElement(dictionary,"k").text = "k129"
         xml.SubElement(dictionary,"t")

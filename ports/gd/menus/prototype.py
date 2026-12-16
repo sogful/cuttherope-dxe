@@ -665,6 +665,13 @@ class demo:
         buildmusic(self)
         from .cursor import build as buildcursor
         buildcursor(self)
+        optional = {str(self.g.group("locale/"+code)) for code in self.locales if code!="en"}
+        if optional:
+            for row in self.g.objects:
+                if not optional.isdisjoint(str(row.get(57,"")).split(".")):
+                    row[103] = 1
+            for _,fields in self.g.pending["settings/open language"]:
+                fields[103] = 1
         self.g.labels(lambda event:event.split("/")[0])
         gateboot(self.g,starter)
         return self.g
