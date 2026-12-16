@@ -55,7 +55,7 @@ def buildsave(demo):
     g.compare("save/check scene","save/dirty",1,"save/retry write")
     g.spawn("save/retry write","save/check scene",.10)
     g.assign("save/resume","level",1)
-    g.spawn("save/resume","music/menu")
+    g.spawn("save/resume","music/loading")
     g.spawn("save/resume","save/return to title",.02)
     g.assign("save/write","save/dirty",0)
     g.trigger("save/write",3619,{80:g.item("save/slot"),476:1,51:g.item("save/current"),478:1,

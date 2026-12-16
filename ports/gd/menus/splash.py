@@ -84,6 +84,7 @@ def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False,vari
             dy = 27500+850*(slot//37)
             banks[key] = g.group(name),dx,dy
             g.move(event,name,-dx,-dy)
+            g.move("save/rewind intro",name,dx,dy)
         bank,dx,dy = banks[key]
         if not part:
             counts[event] += 1
@@ -112,8 +113,8 @@ def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False,vari
         event = f"intro/review {i+1}"
         group = f"art/intro review {i+1}"
         part = g.group(group)
-        g.spawn("boot/start",event+" clock",start+.025)
-        g.compare(event+" clock","intro playing",1,event)
+        g.spawn("intro/start",event+" clock",start+.025)
+        g.spawn(event+" clock",event)
         g.trigger(event,1007,{51:g.group("art/intro native"),35:0,10:0})
         for row in rows:
             kind,x,y,sx,sy,angle,fx,fy,r,green,b,alpha,_,rank,_ = row
@@ -124,10 +125,12 @@ def sequence(g,data,index,cx,top,width,height,selection=None,halfrate=False,vari
             shelve(g.objects[-1],event)
         if stop is not None:
             hide = event+" return"
-            g.spawn("boot/start",hide+" clock",stop+.025)
-            g.compare(hide+" clock","intro playing",1,hide)
+            g.spawn("intro/start",hide+" clock",stop+.025)
+            g.spawn(hide+" clock",hide)
             g.toggle(hide,group,False)
             g.move(hide,group,0,5000)
+            g.toggle("save/resume",group,True)
+            g.move("save/rewind intro",group,0,-5000)
             if all(abs(stop-nextstart)>.0001 for nextstart,*_ in frames):
                 g.trigger(hide,1007,{51:g.group("art/intro native"),35:1,10:0})
     return end,shelve
@@ -156,13 +159,20 @@ def opening(demo,gallery=None,selection=None):
     card(paper,white,3000)
     card(wipe,white,6200)
     card(black,g.tint("000000"),6500)
-    alpha("boot/start",wipe,0)
-    alpha("boot/start",black,1)
-    g.spawn("boot/start","intro/opening frame",.025)
+    g.spawn("boot/start","intro/start")
+    g.spawn("save/resume","save/rewind intro",.01)
+    g.spawn("save/resume","intro/start",.85)
+    g.move("save/resume","art/intro curtain",0,-12800)
+    alpha("save/resume",black,1)
+    alpha("save/resume",wipe,0)
+    alpha("save/resume",g.group("art/intro native"),1)
+    alpha("intro/start",wipe,0)
+    alpha("intro/start",black,1)
+    g.spawn("intro/start","intro/opening frame",.025)
     g.compare("intro/opening frame","intro playing",1,"intro/fade from black")
     alpha("intro/fade from black",black,0,.35)
-    g.assign("boot/start","scene",0)
-    g.assign("boot/start","intro playing",1)
+    g.assign("intro/start","scene",0)
+    g.assign("intro/start","intro playing",1)
     end,shelve = sequence(g,data,index,cx,top,camera_width,camera_height,selection,
                           getattr(demo,"halfrate",False),getattr(demo,"variantfilter",None))
     start = len(g.objects)
@@ -170,10 +180,10 @@ def opening(demo,gallery=None,selection=None):
     for row in g.objects[start:]:
         shelve(row,"intro/key 0")
 
-    g.spawn("boot/start","intro/last hold",.025+end-.75)
+    g.spawn("intro/start","intro/last hold",.025+end-.75)
     g.compare("intro/last hold","intro playing",1,"intro/clear to white")
     alpha("intro/clear to white",wipe,1,.75)
-    g.spawn("boot/start","intro/finish",.025+end)
+    g.spawn("intro/start","intro/finish",.025+end)
     g.compare("input/click","intro playing",1,"intro/leave")
     g.compare("intro/finish","intro playing",1,"intro/leave")
     g.assign("intro/leave","intro playing",0)
@@ -183,6 +193,8 @@ def opening(demo,gallery=None,selection=None):
     else:
         g.spawn("intro/leave","intro/show home",.2)
     for name in ("art/intro ink","art/intro screen","art/intro white fade"):
+        g.toggle("save/resume",name,True)
+        g.move("save/rewind intro",name,0,-12800)
         g.toggle("intro/show home",name,False)
         g.move("intro/show home",name,0,12800)
     alpha("intro/show home",black,0,.2)

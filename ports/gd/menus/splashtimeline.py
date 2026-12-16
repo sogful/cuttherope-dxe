@@ -108,8 +108,8 @@ def movingparts(g,root,cx,top,height,shelve,variantfilter=None):
         if t not in ticks:
             ticks.add(t)
             tick = f"intro/clock {t}"
-            g.spawn("boot/start",tick,.025+t/42)
-            g.compare(tick,"intro playing",1,node)
+            g.spawn("intro/start",tick,.025+t/42)
+            g.spawn(tick,node)
         return node
 
     for order,(name,rows,px,py,flipped,off,nodes) in enumerate(parts):
@@ -147,7 +147,14 @@ def movingparts(g,root,cx,top,height,shelve,variantfilter=None):
                 g.trigger(node,2067,{51:bodyid,71:pivotid,150:k/sx,151:l/sy,10:seconds})
             if abs(a-b)>.001:
                 g.trigger(node,1007,{51:bodyid,35:b,10:seconds})
-        if off<round(end*42):
+        _,(x0,y0,sx0,sy0,_) = nodes[0]
+        _,(x1,y1,sx1,sy1,_) = nodes[-1]
+        hidden = off<round(end*42)
+        g.move("save/rewind intro",position,(x0-x1)*stage,(y1-y0)*stage-(5000 if hidden else 0))
+        if (sx0,sy0)!=(sx1,sy1):
+            g.trigger("save/rewind intro",2067,{51:bodyid,71:pivotid,150:sx0/sx1,151:sy0/sy1,10:0})
+        if hidden:
+            g.toggle("save/resume",body,True)
             g.toggle(event(off),body,False)
             g.move(event(off),position,0,5000)
     return end
