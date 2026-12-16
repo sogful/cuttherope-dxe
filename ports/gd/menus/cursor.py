@@ -126,6 +126,7 @@ def build(demo):
         g.compare(event,"cursor/poll queued",0,arm)
     g.trigger(sample,901,{51:g.group(ship),100:1,138:1,10:0})
     g.assign("boot/start","cursor/one",1)
+    bounds = {}
     for axis,edge,extent,crossedge,cross,tipoffset in (
         ("x",leftwall,rightwall-leftwall,floor,ceiling-floor,dx),
         ("y",floor,ceiling-floor,leftwall,rightwall-leftwall,dy+round(pointeroriginy-originy)),
@@ -135,7 +136,8 @@ def build(demo):
         shelf = "cursor/jetpack shelf "+axis
         shift = 3700 if axis=="x" else 4200
         g.move("boot/start",shelf,0,-shift)
-        g.assign(sample,"cursor/jetpack "+axis,startvalue)
+        bounds[axis] = startvalue
+        g.assign(sample,"cursor/candidate "+axis,startvalue)
         g.assign(sample,"cursor/binary "+axis,0)
         g.assign("boot/start","cursor/jetpack "+axis,startvalue+extent//2)
         for bit in reversed(range(extent.bit_length())):
@@ -153,12 +155,19 @@ def build(demo):
                         g.object(1816,x,y+shift,{57:f"{g.group(shelf)}.{g.group(grid)}",80:block,128:w/30,129:h/30,155:1})
             switch = f"cursor/read jetpack {axis} {step}"
             parity = g.item("cursor/binary "+axis)
-            dest = g.item("cursor/jetpack "+axis)
+            dest = g.item("cursor/candidate "+axis)
             g.trigger(sample,3609,{80:40,95:block,51:g.group(switch)})
             g.trigger(switch,3619,{80:g.item("cursor/one"),476:1,95:parity,477:1,51:parity,
                                    478:1,481:2,482:3,479:1})
             g.trigger(sample,3619,{80:parity,476:1,51:dest,478:1,480:1,482:3,479:step})
 
+    checky = "cursor/check jetpack y"
+    publish = "cursor/publish jetpack"
+    g.compare(sample,"cursor/candidate x",bounds["x"],checky,1)
+    g.compare(checky,"cursor/candidate y",bounds["y"],publish,1)
+    for axis in "xy":
+        g.trigger(publish,3619,{80:g.item("cursor/candidate "+axis),476:1,51:g.item("cursor/jetpack "+axis),
+                                478:1,479:1,482:3})
     g.toggle("boot/start",grid,False)
     for active,events in ((True,("cursor/check jetpack","cursor/default jetpack")),
                           (False,("cursor/hide jetpack","cursor/touch press"))):
@@ -217,17 +226,33 @@ def build(demo):
         if not index:
             g.compare(press,"cursor/mobile",0,"cursor/desktop press")
             press = "cursor/desktop press"
-        g.assign(press,"cursor/source",index)
-        if index:
-            g.pending[press].extend(g.pending[sample])
-        g.pending[press].extend(g.pending[read])
-        g.spawn(press,"input/click")
         dispatch = release+" active"
-        g.compare(release,"cursor/source",index,dispatch)
+        if index:
+            queued = "cursor/key pending"
+            for event in ("boot/start","save/resume","cursor/desktop press","cursor/touch press"):
+                g.assign(event,queued,0)
+            g.compare(press,"cursor/controls ready",0,"input/click")
+            g.compare(press,"cursor/controls ready",1,"cursor/queue key")
+            g.assign("cursor/queue key",queued,1)
+            g.compare("cursor/queue key","cursor/controls ready",1,"cursor/check jetpack")
+            press = "cursor/send key"
+            g.compare(publish,queued,0,press,1)
+            g.compare(release,"cursor/source",index,"cursor/end key")
+            g.compare("cursor/end key",queued,0,dispatch)
+            g.compare("cursor/end key",queued,1,"cursor/queue key tap")
+            g.assign("cursor/queue key tap",queued,2)
+        else:
+            g.assign(press,"cursor/source",index)
+            g.compare(release,"cursor/source",index,dispatch)
+        g.pending.setdefault(press,[]).extend(g.pending[read])
+        g.spawn(press,"input/click")
+        if index:
+            g.compare(press,queued,2,"cursor/send key tap")
+            g.spawn("cursor/send key tap",dispatch,.01)
+            g.assign(press,queued,0)
         for kind,fields in g.pending[read]:
             g.trigger(dispatch,kind,fields)
         g.spawn(dispatch,"game/release")
-    g.spawn("cursor/key press",request)
     for code in (71,73):
         g.object(3604,0,1350+(code-71)*10,{430:code,525:1,51:g.group(request),155:1})
     for i,key in enumerate(("upArrow","space")):
