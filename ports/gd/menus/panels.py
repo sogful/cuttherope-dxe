@@ -61,6 +61,28 @@ def letters(words,x,ys,code,color):
         tolerance *= 1.25
 
 
+trajectory = (
+    (41.0, 0.0, 0.0, 2.0524, 2.0524),
+    (41.0, -8.0, -1.35, 1.8934, 1.8934),
+    (11.0, -87.0, -57.72, 1.3113, 1.3113),
+    (74.0, -69.0, 220.19, 0.8586, 0.8586),
+    (74.0, -69.0, 520.7, 0.7735, 0.7735),
+    (68.0, -66.0, 426.13, 0.5932, 0.5932),
+    (67.0, -61.0, 536.17, 0.5654, 0.5654),
+    (67.0, -61.0, 490.66, 0.4572, 0.4572),
+    (64.0, -59.0, 404.47, 0.3496, 0.3496),
+    (57.0, -55.0, 484.67, 0.3496, 0.3496),
+    (57.0, -50.0, 397.3, 0.3496, 0.2402),
+    (55.0, -47.0, 255.07, 0.3412, 0.2344),
+    (55.0, -45.0, 222.28, 0.2183, 0.15),
+    (55.0, -43.0, 448.32, 0.2183, 0.15),
+    (51.0, -39.0, 422.54, 0.2183, 0.15),
+    (50.0, -31.0, 345.27, 0.1263, 0.0868),
+    (51.0, -26.0, 298.52, 0.1263, 0.0868),
+    (51.0, -26.0, 298.52, 0.1263, 0.0344),
+)
+
+
 def fling(demo):
     from .prototype import originx,originy,camera_bottom,camera_height,camera_width
 
@@ -86,13 +108,7 @@ def fling(demo):
     g.assign(start,"menu transition",1)
     g.assign(start,"scene",0)
     g.move(start,"quit/travel",0,-park)
-    airborne = "quit/lift paper"
-    recede = "quit/turn away"
-    g.spawn(start,airborne,.015)
-    g.spawn(airborne,recede,.25)
-    g.spawn(recede,blank,.39)
-    g.move(airborne,"quit/travel",-16,48,.25)
-    g.move(recede,"quit/travel",128,163,.39)
+    g.spawn(start,blank,.86)
     g.toggle(blank,"quit/travel",False)
     g.spawn(blank,"quit/finish",.5)
     g.trigger("quit/finish",3600,{71:g.group("camera/frame center"),460:1,461:1,487:1})
@@ -112,14 +128,22 @@ def fling(demo):
         for row in letters(words,cx,ylabels,code,white):
             g.objects.append({**row,24:11,25:190+row.get(25,0),57:group,121:1,134:1})
         transforms.append((group,g.group("captions/enabled "+code) if len(demo.locales)>1 else None))
-    for target,gate in transforms:
-        for event,degrees,sx,sy,dt in ((airborne,-12,.9,.66,.25),(recede,53,.14,.052,.39)):
-            fields = {51:target,71:pivot,10:dt}
+    for i,(previous,current) in enumerate(zip(trajectory,trajectory[1:])):
+        event = f"quit/flight {i}"
+        g.spawn(start,event,.01+.05*i)
+        x,y,angle,sx,sy = current
+        px,py,turn,oldx,oldy = previous
+        dx = round((x-trajectory[0][0])*camera_width/100)-round((px-trajectory[0][0])*camera_width/100)
+        dy = round(py*camera_height/114)-round(y*camera_height/114)
+        if dx or dy:
+            g.move(event,"quit/travel",dx,dy,.05)
+        for target,gate in transforms:
+            fields = {51:target,71:pivot,10:.05}
             if gate is not None:
                 fields[57] = f"{g.group(event)}.{gate}"
-            if target!=body:
-                dx,dy = (-16,48) if event==airborne else (128,163)
+            if target!=body and (dx or dy):
                 movement = {k:v for k,v in fields.items() if k!=71}
                 g.trigger(event,901,{**movement,28:dx,29:dy})
-            g.trigger(event,2067,{**fields,150:sx,151:sy})
-            g.trigger(event,1346,{**fields,68:degrees})
+            if (sx,sy)!=(oldx,oldy):
+                g.trigger(event,2067,{**fields,150:sx/oldx,151:sy/oldy})
+            g.trigger(event,1346,{**fields,68:angle-turn})
