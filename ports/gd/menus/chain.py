@@ -4,7 +4,7 @@ from fractions import Fraction
 from functools import cache
 
 
-# minimum tested sweeps preserving three stars within 12 ticks of the reference win
+# replay-tested passes per room, with 30 as the reference fallback
 sweeps = (
     (4, 9, 12, 4, 4, 4, 30, 7, 4, 4, 4, 28, 9, 4, 4, 5, 30, 14, 15, 4, 4, 4, 6, 26, 4),
     (26, 4, 4, 26, 9, 4, 9, 4, 10, 7, 9, 30, 10, 8, 15, 8, 20, 7, 4, 8, 4, 22, 8, 26, 13),
@@ -13,11 +13,36 @@ sweeps = (
 )
 
 
+crowded = {2:7, 3:12, 7:9, 36:5, 39:8, 62:11, 86:22, 87:13, 99:6}
+
+
 def budget(g,init,index):
     box,room = divmod(index-1,25)
     count = sweeps[box][room] if box<len(sweeps) else 30
-    for bit in range(5):
-        g.toggle(init,f"chain/passes {bit}",bool(count & (1<<bit)))
+    g.assign(init,"chain/full passes",count)
+    g.assign(init,"chain/busy passes",min(count,crowded.get(index,4)))
+    g.assign(init,"chain/budget mode",-1)
+
+
+def selectbudget(g,node):
+    g.assign(node,"chain/count",0)
+    for n in range(len(capacities())):
+        g.compare(node,f"grab{n}state",1,"chain/count attached")
+    g.trigger("chain/count attached",1817,{80:g.item("chain/count"),77:1})
+    budgets = sorted({30,*crowded.values(),*(v for box in sweeps for v in box)})
+    for mode,key in enumerate(("full","busy")):
+        check = f"chain/check {key}"
+        change = f"chain/set {key}"
+        g.compare(node,"chain/count",2 if mode else 3,check,1 if mode else 2)
+        g.compare(check,"chain/budget mode",mode,change,2)
+        if not mode:
+            g.compare(check,"chain/budget mode",mode,change,1)
+        g.assign(change,"chain/budget mode",mode)
+        for count in budgets:
+            g.compare(change,f"chain/{key} passes",count,f"chain/budget {count}")
+    for count in budgets:
+        for bit in range(5):
+            g.toggle(f"chain/budget {count}",f"chain/passes {bit}",bool(count & (1<<bit)))
 
 
 def dimensions(entry):
@@ -216,6 +241,7 @@ def build(builder):
             v("chain external","chain external","chain unit",4)
             v("world candy "+key,"chain external",mode=1)
     node="chain/ropes"
+    selectbudget(g,node)
     g.compare(builder.tick,"game/one",1,node)
     for n,capacity in enumerate(capacities()):
         make=f"contact/take grab{n}"
