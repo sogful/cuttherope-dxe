@@ -13,7 +13,7 @@ sweeps = (
 )
 
 
-crowded = {2:7, 3:12, 7:12, 36:5, 39:8, 62:11, 86:22, 87:13, 99:6}
+crowded = {2:7, 3:12, 7:2, 36:5, 39:8, 62:11, 86:22, 87:13, 99:6}
 
 
 def budget(g,init,index):
@@ -46,8 +46,29 @@ def selectbudget(g,node):
         if not mode:
             g.compare(check,"chain/budget mode",mode,change,1)
         g.assign(change,"chain/budget mode",mode)
+        if mode:
+            g.compare(change,"game/layout",7,"chain/local solve")
+            for comparison in (1,2):
+                g.compare(change,"game/layout",7,"chain/shared solve",comparison)
+        else:
+            g.spawn(change,"chain/shared solve")
         for count in budgets:
             g.compare(change,f"chain/{key} passes",count,f"chain/budget {count}")
+    for local in (False,True):
+        select = "chain/local solve" if local else "chain/shared solve"
+        g.toggle(select,"chain/local ends",local)
+        g.toggle(select,"chain/shared ends",not local)
+        tune = "chain/stiffen" if local else "chain/restore stiffness"
+        g.compare(select,"game/layout",7,tune)
+        for n in range(6):
+            adjust = f"{tune} {n}"
+            g.compare(tune,f"grab{n}state",1,adjust)
+            mass = 10 if local else 50
+            eq = equations(g,adjust)
+            eq.const(f"chain tail mass {n}",mass)
+            eq.const(f"chain tail total {n}",mass+1)
+            for j in range(1,4):
+                g.assign(adjust,f"chain correction {n}.{j}",(95 if j==1 else 68) if local else 50)
     for count in budgets:
         for bit in range(5):
             g.toggle(f"chain/budget {count}",f"chain/passes {bit}",bool(count & (1<<bit)))
@@ -328,7 +349,12 @@ def build(builder):
         for j in range(1,capacity+1):
             for axis in "xy":
                 equations(g,tail,endpoint(n,j)).value(world(n,j)+axis,"chain head "+axis)
-        g.compare(sweep,"game/one",1,"chain/tails")
+        for gate,target in (("chain/shared ends","chain/tails"),("chain/local ends",tail)):
+            groups = [g.group(sweep),g.group(gate)]
+            if target==tail:
+                groups.append(g.group(attach(n)))
+            g.trigger(sweep,1811,{57:".".join(map(str,groups)),80:g.item("game/one"),
+                                  77:1,51:g.group(target),56:1})
         for iteration in range(1,32):
             bit = iteration.bit_length()-1
             g.repeat(active,sweep,n*31+iteration,gate=f"chain/passes {bit}")
