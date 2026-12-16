@@ -12,8 +12,7 @@ def build(demo):
     hint = demo.catalog["tutorial_signs#9"]
     factor = hint["height"]*(camera_height/480)/3/demo.catalog["cursor#image"]["height"]
     margin = 10
-    tipdistance = 30 / 4
-    dx,dy = -tipdistance,tipdistance
+    dx,dy = -70*factor,46*factor
     touch = "cursor/touch artwork"
     cursorshelf = 900
     for source,ox,oy in ((mouse,0,0),(ship,dx,dy),(touch,0,0)):
@@ -93,8 +92,8 @@ def build(demo):
     left,bottom = round(originx),round(originy+camera_bottom)
     minihalf = 9
     padding = margin+minihalf
-    leftwall,rightwall = left-padding,left+camera_width+padding
-    floor,ceiling = bottom-padding,bottom+camera_height+padding
+    leftwall,rightwall = left-padding,left+camera_width+padding+round(-dx)
+    floor,ceiling = bottom-padding-round(dy),bottom+camera_height+padding
     solid = {57:g.group(arena),64:1,67:1,96:1,135:1,155:1}
     for x in range(leftwall-60,rightwall+61,30):
         for y in (floor-30,ceiling+30):
