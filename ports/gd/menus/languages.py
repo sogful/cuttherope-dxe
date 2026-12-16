@@ -27,6 +27,7 @@ sources = {
     "clickcut": "CLICK_TO_CUT",
     "exit": "QUIT_BUTTON",
     "levels": "LEVEL_SELECT",
+    "room": "LEVEL",
     "next": "NEXT",
     "yes": "YES",
     "no": "NO",

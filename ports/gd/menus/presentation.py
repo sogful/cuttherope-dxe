@@ -196,12 +196,36 @@ def clock(g):
     g.compare("animation/decimated","animation/winning",1,"animation/hud advance")
 
 
+def roomnumber(builder):
+    demo,g = builder.demo,builder.g
+    label = "hud/room number"
+    fade = g.group(label)
+    start = len(g.objects)
+    demo.label("rainbow","room",24,66,8,42,True,(label,))
+    for index in range(1,101):
+        box,room = divmod(index-1,25)
+        gate = f"level data/enabled {index}"
+        g.roomslots.setdefault(index,0)
+        demo.label("rainbow",f"{box+1} - {room+1}",24,54,12,36,False,(label,gate))
+    for row in g.objects[start:]:
+        row[24] = roundlayers.hud
+    g.trigger("game/initialize",1007,{51:fade,35:0,10:0})
+    g.assign("game/initialize",label,0)
+    g.compare("animation/in game",label,40,"hud/room tick",2)
+    g.trigger("hud/room tick",1817,{80:g.item(label),77:1})
+    for tick,opacity in ((10,1),(40,0)):
+        node = f"hud/room opacity {opacity}"
+        g.compare("hud/room tick",label,tick,node)
+        g.trigger(node,1007,{51:fade,35:opacity,10:.5})
+
+
 def build(builder,slots,segments,readmap):
     from . import character, fragments, levelart, pickups
 
     g = builder.g
     backdrop(builder)
     clock(g)
+    roomnumber(builder)
     character.build(builder)
     stars(builder)
     pickups.build(builder,slots)
