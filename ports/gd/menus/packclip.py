@@ -1,3 +1,4 @@
+import colorsys
 import math
 
 from shapely import Polygon, box
@@ -66,7 +67,8 @@ def margins(d):
     source = str(d.viewgroup("backdrop"))
     mask = g.group("pack/margins")
     linked = g.group("object/box/margins/0")
-    edges = [leftedge,rightedge]
+    tone,opacity = outershade(d.data/d.catalog["menu_bgr_shadow#0"]["source"])
+    shade = bytes.fromhex(tone)
     for row in tuple(g.objects):
         if str(row.get(57))!=source or 108 not in row or row.get(25,0)<4:
             continue
@@ -81,17 +83,14 @@ def margins(d):
         left,right = row[2]-half,row[2]+half
         for a,b in ((left,min(right,leftedge)),(max(left,rightedge),right)):
             if b>a:
-                edges[0] = min(edges[0],a)
-                edges[1] = max(edges[1],b)
+                hue,sat,value = map(float,row[43].split("a")[:3])
+                rgb = colorsys.hsv_to_rgb(hue/360,sat,value)
+                mixed = [((255-opacity)*base+opacity*ink/255)/255 for base,ink in zip(rgb,shade)]
+                hue,sat,value = colorsys.rgb_to_hsv(*mixed)
                 g.objects.append({**row,2:(a+b)/2,3:(bottom+top)/2+d.park["box"],
+                                  43:f"{hue*360:.4f}a{sat:.5f}a{value:.5f}a0a0",
                                   128:(b-a)/38.4,129:(top-bottom)/38.4,
                                   57:f"{d.viewgroup('box')}.{mask}",108:linked})
-    tone,opacity = outershade(d.data/d.catalog["menu_bgr_shadow#0"]["source"])
-    for a,b in ((edges[0],leftedge),(rightedge,edges[1])):
-        if b>a:
-            g.rect((a+b)/2,206+d.park["box"],b-a,134,g.tint(tone,opacity/255),
-                   (d.viewgroup("box"),mask),z=7,unit=40)
-            g.objects[-1][108] = linked
 
 
 def captions(g,start,travel):
