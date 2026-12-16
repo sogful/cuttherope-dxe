@@ -50,9 +50,9 @@ def buildmusic(demo):
     if "intro/reveal custom screen" in g.groups:
         g.spawn("intro/reveal custom screen","music/intro")
     g.spawn("intro/show home","music/menu")
-    stop("quit/end level")
-    g.assign("quit/end level",context,0)
-    g.compare("quit/end level","music",1,"music/play quit")
+    stop("quit/throw menu")
+    g.assign("quit/throw menu",context,0)
+    g.compare("quit/throw menu","music",1,"music/play quit")
     song("music/play quit",6,1209305,57650,60000)
     stop("music/loading")
     g.assign("music/loading",context,0)

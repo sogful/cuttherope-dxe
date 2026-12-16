@@ -96,6 +96,18 @@ def fling(demo):
     travel = g.group("quit/travel")
     backdrop = g.group("quit/black backdrop")
     g.rect(cx,cy,camera_width*4,camera_height*4,g.tint("000000"),(backdrop,),z=9,order=100)
+    from .panelart import atlasline, textatlas
+    resources = Path(__file__).resolve().parents[1]/"game"/"Resources"
+    message = "okay bye"
+    glyphs = textatlas(resources,"bigFont",message)
+    width = 10*glyphs.width/glyphs.height
+    for kind,x,y,sx,sy,angle,tone in atlasline(resources,"bigFont",message,0,0,10):
+        if tone!="15100b":
+            g.object(kind,cx-width/2+x,cy+5-y,{6:angle,21:g.tint("ffffff"),24:9,25:101,57:backdrop,
+                     64:1,67:1,96:1,121:1,128:sx,129:sy,134:1})
+    g.rect(cx,cy,width+3,13,g.tint("000000",.5),(backdrop,),z=9,order=102)
+    g.toggle(start,"cursor/display",False)
+    g.trigger(start,2899,{162:1,163:1,165:1})
     g.toggle("boot/start","quit/black backdrop",False)
     g.toggle(start,"quit/black backdrop",True)
     for layer in ("home","backdrop","ribbons","shadow","logo"):
@@ -113,7 +125,7 @@ def fling(demo):
     g.compare(blank,"music",0,"quit/silent")
     g.compare(blank,"music",1,"quit/audible")
     g.spawn("quit/silent","quit/finish",.5)
-    g.spawn("quit/audible","quit/finish",1.144)
+    g.spawn("quit/audible","quit/finish",1.49)
     g.trigger("quit/finish",3600,{71:g.group("camera/frame center"),460:1,461:1,487:1})
     transforms = [(body,None)]
     white = g.tint("ffffff")
