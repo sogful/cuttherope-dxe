@@ -232,10 +232,14 @@ def build(demo):
         g.object(3604,0,1350+(code-71)*10,{430:code,525:1,51:g.group(request),155:1})
     for i,key in enumerate(("upArrow","space")):
         g.text(f"inf_inp:1 {key} 1 {g.group(request)}",770,1395-25*i)
-    for code,action in ((69,"cursor/key press"),(70,"cursor/key release"),(71,"game/restart request"),(73,"hud/pause request")):
+    from .prototype import states
+    g.compare("cursor/pause key","scene",states["pause"],"cursor/resume game")
+    g.compare("cursor/pause key","scene",states["rainbow"],"hud/pause request")
+    g.spawn("cursor/resume game",demo.route("pause","rainbow"),.01)
+    for code,action in ((69,"cursor/key press"),(70,"cursor/key release"),(71,"game/restart request"),(73,"cursor/pause key")):
         g.object(3604,0,1410+(code-69)*30,{430:code,525:2,51:g.group(action),155:1})
     for i,key in enumerate(("r","escape","f4","p")):
-        action = "hud/pause request" if key=="p" else "game/restart request"
+        action = "cursor/pause key" if key=="p" else "game/restart request"
         g.text(f"inf_inp:1 {key} 1 {g.group(action)}",735,1395-25*i)
     from . import pointerprecision
     pointerprecision.build(g,physical,round(cx),round(pointeroriginy+camera_bottom+camera_height/2))
