@@ -65,7 +65,7 @@ def build(demo):
     g.assign("cursor/check jetpack","cursor/source",1)
     g.trigger("cursor/check jetpack",2899,{162:-1})
     g.assign(enable,"cursor/keys",1)
-    g.trigger(enable,2899,{162:-1,163:1,165:-1,160:1})
+    g.trigger(enable,2899,{162:-1,163:1,165:-1,160:1,188:1})
     g.compare(enable,"cursor/mod",0,"cursor/default jetpack")
     g.assign("cursor/default jetpack","cursor/source",1)
     g.compare(enable,"cursor/mod",1,"cursor/hide jetpack")
@@ -78,17 +78,19 @@ def build(demo):
     stationx = cx+4000
     g.object(2016,stationx,cy,{57:station,155:1})
     g.object(2016,cx,cy,{57:start,155:1})
-    g.trigger(enable,3022,{51:station,155:1,13:1,350:1,460:1})
+    prepare = "intro/pan to home" if "intro/pan to home" in g.groups else "intro/leave"
+    g.trigger(prepare,2899,{162:1,163:1,188:1})
+    g.trigger(prepare,3022,{51:station,155:1,13:1,350:1,460:1})
     arrive = "cursor/position jetpack"
-    g.spawn(enable,arrive,.10)
+    g.spawn(prepare,arrive,.18)
     g.trigger(arrive,1819,{})
     g.trigger(arrive,3022,{51:start,155:1,13:1,350:1,460:1})
     arena = "cursor/jetpack bounds"
     g.toggle("boot/start",arena,False)
-    g.toggle(enable,arena,True)
-    g.trigger(enable,1007,{51:g.group(arena),35:0,10:0})
+    g.toggle(prepare,arena,True)
+    g.trigger(prepare,1007,{51:g.group(arena),35:0,10:0})
     for kind in (13,286,101):
-        g.object(kind,stationx,cy,{57:g.group(arena),111:1,155:1,460:1})
+        g.object(kind,stationx,cy,{57:g.group(arena),96:1,111:1,135:1,155:1,460:1})
     left,bottom = round(originx),round(originy+camera_bottom)
     minihalf = 9
     padding = margin+minihalf
