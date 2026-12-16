@@ -29,11 +29,11 @@ def beneathplayer(g):
         if primary in intro:
             target = 3
         elif scene==states["box"] and margins in members.split("."):
-            target,band = -3,3
+            target,band = 1,3
         elif scene==states["box"] and strip in members.split(".") and source==7 and 108 not in row:
             target = 3
         elif scene==states["box"] and (strip in members.split(".") or source==3):
-            target,band = -3,1
+            target,band = 1,1
         elif primary==flaps:
             target = -3
             band = 2
