@@ -78,7 +78,7 @@ def build(demo):
     stationx = cx+4000
     g.object(2016,stationx,cy,{57:station,155:1})
     g.object(2016,cx,cy,{57:start,155:1})
-    prepare = "intro/pan to home" if "intro/pan to home" in g.groups else "intro/leave"
+    prepare = "intro/pan to custom screen" if "intro/pan to custom screen" in g.groups else "intro/leave"
     g.trigger(prepare,2899,{162:1,163:1,188:1})
     g.trigger(prepare,3022,{51:station,155:1,13:1,350:1,460:1})
     arrive = "cursor/position jetpack"
@@ -97,12 +97,10 @@ def build(demo):
     leftwall,rightwall = left-padding,left+camera_width+minihalf+round(-dx)
     floor,ceiling = bottom-padding,bottom+camera_height+padding
     solid = {57:g.group(arena),64:1,67:1,96:1,135:1,155:1}
-    for x in range(leftwall-60,rightwall+61,30):
-        for y in (floor-30,ceiling+30):
-            g.object(1,x,y,{**solid,128:1.1,129:2})
-    for y in range(floor-60,ceiling+61,30):
-        for x in (leftwall-30,rightwall+30):
-            g.object(1,x,y,{**solid,128:2,129:1.1})
+    for y in (floor-30,ceiling+30):
+        g.object(1,(leftwall+rightwall)/2,y,{**solid,128:(rightwall-leftwall+120)/30,129:2})
+    for x in (leftwall-30,rightwall+30):
+        g.object(1,x,(floor+ceiling)/2,{**solid,128:2,129:(ceiling-floor)/30})
 
     block = 40
     grid = "cursor/jetpack surface"
