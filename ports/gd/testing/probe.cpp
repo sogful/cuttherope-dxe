@@ -3,6 +3,7 @@
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GJEffectManager.hpp>
 #include <Geode/modify/MenuLayer.hpp>
+#include <Geode/modify/PlayLayer.hpp>
 #include <Geode/utils/Keyboard.hpp>
 #include <chrono>
 #include <cmath>
@@ -278,6 +279,13 @@ class probe : public CCObject
     }
 
   public:
+    static inline fs::path deathlog;
+
+    static bool watching(PlayLayer *play)
+    {
+        return !deathlog.empty() && fixture(play->m_level);
+    }
+
     static void poll(GJBaseGameLayer *layer)
     {
         auto session = armed;
@@ -324,6 +332,7 @@ class probe : public CCObject
             return;
         folder = path.parent_path() / "probe";
         fs::create_directories(folder);
+        deathlog = folder / "deaths.txt";
         auto dir = CCDirector::get();
         auto view = CCEGLView::sharedOpenGLView();
         view->resizeWindow(800, 450);
@@ -643,6 +652,29 @@ class probe : public CCObject
         }
         std::ofstream(folder / "result.tmp") << out.str();
         MoveFileExW((folder / "result.tmp").c_str(), (folder / "result.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
+    }
+};
+
+class $modify(probedeaths, PlayLayer)
+{
+    void destroyPlayer(PlayerObject *player, GameObject *object) override
+    {
+        if (player && !player->m_isDead && probe::watching(this))
+        {
+            auto pos = player->getRealPosition();
+            std::ofstream log(probe::deathlog, std::ios::app);
+            log << "attempt " << m_attempts << " time " << m_gameState.m_levelTime
+                << " player " << (player == m_player1 ? 1 : 2) << " at " << pos.x << "," << pos.y;
+            if (object)
+                log << " object " << object->m_objectID << " at " << object->getPositionX()
+                    << "," << object->getPositionY();
+            else
+                log << " no object";
+            PlayLayer::destroyPlayer(player, object);
+            log << " dead " << player->m_isDead << "\n";
+            return;
+        }
+        PlayLayer::destroyPlayer(player, object);
     }
 };
 
