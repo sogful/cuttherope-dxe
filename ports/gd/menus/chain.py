@@ -182,6 +182,9 @@ def level(builder,init,clear,parts,width,height,scale,speed,force):
             g.assign(init,"chain published "+name,round(coord))
     hooks=[entry for entry,_,_ in parts if entry.tag=="grab"]
     for n,capacity in enumerate(capacities()):
+        if n<6:
+            g.toggle(init,f"chain/normal passes {n}",True)
+            g.toggle(init,f"chain/loose passes {n}",False)
         g.assign(init,f"chain linger {n}",0)
         g.assign(init,f"chain fresh {n}",1)
         eq.const(f"chain tail mass {n}",50)
@@ -294,6 +297,11 @@ def build(builder):
         g.compare(node,f"chain linger {n}",0,linger,1)
         g.trigger(linger,1817,{80:g.item(f"chain linger {n}"),77:-1})
         g.compare(linger,f"chain lingering full {n}",0,aftercut)
+        if n<6:
+            loose = f"chain/loosen {n}"
+            g.compare(aftercut,"game/layout",7,loose)
+            g.toggle(loose,f"chain/normal passes {n}",False)
+            g.toggle(loose,f"chain/loose passes {n}",True)
         weakened=equations(g,aftercut)
         weakened.const(f"chain tail mass {n}",100000)
         weakened.const(f"chain tail total {n}",100001)
@@ -353,11 +361,19 @@ def build(builder):
             groups = [g.group(sweep),g.group(gate)]
             if target==tail:
                 groups.append(g.group(attach(n)))
+            elif n<6:
+                groups.append(g.group(f"chain/normal passes {n}"))
             g.trigger(sweep,1811,{57:".".join(map(str,groups)),80:g.item("game/one"),
                                   77:1,51:g.group(target),56:1})
         for iteration in range(1,32):
             bit = iteration.bit_length()-1
             g.repeat(active,sweep,n*31+iteration,gate=f"chain/passes {bit}")
+            if n<6:
+                fields = g.pending[active][-1][1]
+                fields[57] += "."+str(g.group(f"chain/normal passes {n}"))
+        if n<6:
+            for step in range(2):
+                g.repeat(active,sweep,500+2*n+step,gate=f"chain/loose passes {n}")
         draw=f"chain/material {n}"
         eq=equations(g,draw)
         # the first segment controls the braid, and the endpoint distance controls slack.
