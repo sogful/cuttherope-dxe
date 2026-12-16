@@ -9,7 +9,7 @@ def buildmusic(demo):
 
     def stop(node):
         g.trigger(node,3617,{80:clock,472:1})
-        for channel in (intro,menu,roundtrack,4,5):
+        for channel in (intro,menu,roundtrack,4,5,6):
             g.trigger(node,3605,{36:1,417:1,432:channel})
 
     def song(node,channel,track,start,end,loop=False,fade=0,alternate=None,gain=1):
@@ -49,7 +49,11 @@ def buildmusic(demo):
 
     if "intro/reveal custom screen" in g.groups:
         g.spawn("intro/reveal custom screen","music/intro")
-    g.spawn("intro/show home","music/menu",.5)
+    g.spawn("intro/show home","music/menu")
+    stop("quit/end level")
+    g.assign("quit/end level",context,0)
+    g.compare("quit/end level","music",1,"music/play quit")
+    song("music/play quit",6,1209305,57650,60000)
     stop("music/loading")
     g.assign("music/loading",context,0)
     g.compare("music/show round",context,0,"music/round")

@@ -110,7 +110,10 @@ def fling(demo):
     g.move(start,"quit/travel",0,-park)
     g.spawn(start,blank,.86)
     g.toggle(blank,"quit/travel",False)
-    g.spawn(blank,"quit/finish",.5)
+    g.compare(blank,"music",0,"quit/silent")
+    g.compare(blank,"music",1,"quit/audible")
+    g.spawn("quit/silent","quit/finish",.5)
+    g.spawn("quit/audible","quit/finish",1.144)
     g.trigger("quit/finish",3600,{71:g.group("camera/frame center"),460:1,461:1,487:1})
     transforms = [(body,None)]
     white = g.tint("ffffff")
