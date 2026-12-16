@@ -78,6 +78,48 @@ def margins(d):
                                   57:f"{d.viewgroup('box')}.{mask}",108:linked})
 
 
+def captions(g,start,travel):
+    from .fontatlas import glyphs
+    from .graph import encode
+    from base64 import urlsafe_b64decode
+
+    rows = g.objects[start:]
+    del g.objects[start:]
+    columns = {}
+    width = 5
+    for row in rows:
+        if row[1] not in (693,914) or 108 in row:
+            g.objects.append(row)
+            continue
+        if row[1]==914 and 32 in row:
+            text = urlsafe_b64decode(row[31]).decode()
+            metrics = glyphs("-uhd")
+            if len(text)>1 and all(c in metrics for c in text):
+                advances = [metrics[c]["xadvance"]*row[32]/4 for c in text]
+                x = row[2]-sum(advances)/2
+                for char,advance in zip(text,advances):
+                    if char.strip():
+                        part = {**row,2:x+advance/2,31:encode(char)}
+                        columns.setdefault(math.floor(part[2]/width),[]).append(part)
+                    x += advance
+                continue
+        columns.setdefault(math.floor(row[2]/width),[]).append(row)
+    for column,parts in columns.items():
+        mid = (column+.5)*width
+        if mid-travel<leftedge or mid>rightedge:
+            name = f"pack/column {column}"
+            group = g.group(name)
+            left = mid<=rightedge
+            at = math.ceil(leftedge-mid) if left else math.floor(rightedge-mid)
+            for show,value,mode in ((True,at-1 if left else at+1,1 if left else 2),
+                                    (False,at,2 if left else 1)):
+                g.trigger("pack/clip cards",1811,{80:g.item("pack/offset"),77:value,88:mode,
+                                                 51:group,56:int(show)})
+            for part in parts:
+                part[57] += f".{group}"
+        g.objects.extend(parts)
+
+
 def cardwindow(g,card,x):
     left = card+" starts"
     active = card+" visible"

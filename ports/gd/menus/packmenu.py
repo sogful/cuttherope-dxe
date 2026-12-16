@@ -148,6 +148,7 @@ def draw(d):
             d.label(scene,str(pack["unlockStars"]),x-6,181,9,21,False,(strip,locked,hardware))
         for row in g.objects[start:]:
             row[57] = f"{row[57]}.{g.group(card)}"
+        packclip.captions(g,start,(len(packs)-1)*pitch)
         pivot = g.group(card+" center")
         g.rect(x,cy+d.park[scene],.1,.1,g.tint("000000",0),(d.viewgroup(scene),g.group(strip),pivot))
         squash = card+" settle"
