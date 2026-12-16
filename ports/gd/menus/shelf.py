@@ -270,9 +270,7 @@ def parktranslations(demo):
                 action = "show" if movement<0 else "hide"
                 hooks.add((node,f"captions/{action} {scene}"))
     for node,event in sorted(hooks):
-        if node=="boot/start" and event=="captions/show home":
-            graph.spawn("save/restore",event,.01)
-        else:
+        if node!="boot/start" or event!="captions/show home":
             graph.spawn(node,event)
     for num in chapters.values():
         page = f"tutorial {num}"
@@ -287,6 +285,12 @@ def parktranslations(demo):
         graph.toggle("language/show "+code,gate,True)
         graph.toggle("language/hide "+code,gate,False)
     for (page,code),(group,dx,dy) in banks.items():
+        if page=="home":
+            restore = "save/restore"
+            if code is not None:
+                restore = "captions/restore home "+code
+                graph.compare("save/restore","save/language",demo.locales.index(code),restore)
+            graph.trigger(restore,901,{51:group,28:-dx,29:-dy,10:0})
         for action,sign in (("show",-1),("hide",1)):
             node = f"captions/{action} {page}"
             fields = {51:group,28:sign*dx,29:sign*dy,10:0}
