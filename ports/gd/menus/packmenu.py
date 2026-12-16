@@ -1,5 +1,5 @@
 import json
-from functools import cache
+from functools import cache, partial
 
 import cv2
 import numpy as np
@@ -88,6 +88,7 @@ def icon(d,index,x,y,group=(),mirror=False,vertical=False,z=6):
 
 
 def draw(d):
+    hintrows = partial(d.inkrows,detail=2.7,corner=4) if d.font6 else None
     g = d.g
     scene = "box"
     _,cx,cy,w,h,_ = d.matches(scene,"menu_pack_selection#0")[0]
@@ -138,7 +139,8 @@ def draw(d):
                     fallback = "zh" if code=="zh_tw" else "en"
                     hint = json.loads((images.parent/"locales"/(fallback+".json")).read_bytes())["UNLOCK_HINT"]
                 hint = hint.replace("*","").replace("%d",str(pack["unlockStars"]))
-                d.label(scene,hint,x,144,7,133,codes=(code,),literal=True,extra=(strip,locked,caption),color="000000")
+                d.label(scene,hint,x,144,7,133,codes=(code,),literal=True,
+                        extra=(strip,locked,caption),color="000000",render=hintrows)
         if n>1:
             hardware = card+" lock art"
             transforms.append((g.group(hardware),g.group(locked)))
