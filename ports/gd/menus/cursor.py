@@ -78,7 +78,11 @@ def build(demo):
     stationx = cx+4000
     g.object(2016,stationx,cy,{57:station,155:1})
     g.object(2016,cx,cy,{57:start,155:1})
-    prepare = "intro/pan to custom screen" if "intro/pan to custom screen" in g.groups else "intro/leave"
+    pan = "intro/pan to custom screen" if "intro/pan to custom screen" in g.groups else "intro/leave"
+    prepare = "cursor/prepare portals"
+    g.compare(pan,"cursor/controls ready",0,prepare)
+    g.toggle("save/resume",display,False)
+    g.trigger("save/resume",2899,{162:1,165:1})
     g.trigger(prepare,2899,{162:1,163:1,188:1})
     g.trigger(prepare,3022,{51:station,155:1,13:1,350:1,460:1})
     arrive = "cursor/position jetpack"
@@ -97,6 +101,9 @@ def build(demo):
     leftwall,rightwall = left-padding,left+camera_width+minihalf+round(-dx)
     floor,ceiling = bottom-padding,bottom+camera_height+padding
     solid = {57:g.group(arena),64:1,67:1,96:1,135:1,155:1,511:1}
+    for sign in (-1,1):
+        g.object(1,stationx,cy+sign*180,{**solid,128:14,129:2})
+        g.object(1,stationx+sign*180,cy,{**solid,128:2,129:10})
     for y in (floor-30,ceiling+30):
         g.object(1,(leftwall+rightwall)/2,y,{**solid,128:(rightwall-leftwall+120)/30,129:2})
     for x in (leftwall-30,rightwall+30):
