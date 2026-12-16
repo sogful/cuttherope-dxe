@@ -57,9 +57,6 @@ def trimart(index):
     x,y,w,h = (atlas[k] for k in ("x","y","w","h"))
     with Image.open(images/"menu_pack_ui.png") as page:
         tile = page.crop((x,y,x+w,y+h)).convert("RGBA")
-    if index==1:
-        from .packpaint import mascot
-        return w,h,mascot(tile)
     if index==2:
         return w,h,lockart(tile)
     rgb = tile.convert("RGB").quantize(12,method=Image.Quantize.MEDIANCUT)
@@ -104,9 +101,9 @@ def draw(d):
         return (center+(part["x"]+(part["w"]-source["w"])/2)*2/9,
                 middle-(part["y"]+(part["h"]-source["h"])/2)*2/9)
     packclip.margins(d)
-    mx,my = anchor(ui[1])
+    mx,my = anchor(ui[0])
     first = len(g.objects)
-    icon(d,1,mx,my,z=3)
+    d.sprite(scene,"char_animations#0",mx,my-2,40,45,z=3)
     rows = g.objects[first:]
     del g.objects[first:]
     packclip.reveal(g,rows,center+(340-ui[1]["sourceSize"]["w"]/2)*2/9,pitch)

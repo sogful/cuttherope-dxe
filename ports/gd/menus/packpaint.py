@@ -3,69 +3,6 @@ import numpy as np
 from PIL import Image
 
 
-def mascot(tile):
-    from shapely import union_all
-    from .materials import polygons
-    from .trace import objects
-
-    pixels = np.asarray(tile)
-    colors = ((35,44,31),(101,151,41),(154,206,0),(255,255,255),(0,0,0))
-    rgb = pixels[:,:,:3].astype(np.int32)
-    visible = pixels[:,:,3]>90
-    palette = np.argmin([np.square(rgb-color).sum(axis=2) for color in colors],axis=0)
-    remaining = union_all(list(polygons(visible,.6,4)))
-    art = []
-    for i in (4,3,2,1,0):
-        mask = visible & (palette==i)
-        shape = remaining.intersection(union_all(list(polygons(mask,.55,4)))) if i else remaining
-        remaining = remaining.difference(shape)
-        for top in range(0,tile.height,6):
-            for part in polygonslices(shape,top,top+6,tile.width):
-                left,low,right,high = part.bounds
-                if abs(part.area-(right-left)*(high-low))<.001:
-                    rows = [(495,(left+right)/2,(low+high)/2,(right-left)/38.4,(high-low)/38.4,0)]
-                else:
-                    rows = []
-                    for record in objects(part,1,0j,0,.003):
-                        fields = record.rstrip(";").split(",")
-                        data = dict(zip(map(int,fields[::2]),map(float,fields[1::2])))
-                        rows.append((693,data[2],-data[3],data[128],data[129],data[6]))
-                art.extend((*row,0,0,*colors[i],255,5,i,0) for row in rows)
-    return art
-
-
-def polygonslices(shape,top,bottom,width):
-    from shapely import box, get_parts
-
-    for part in get_parts(shape.intersection(box(-1,top,width+1,bottom))):
-        if part.geom_type!="Polygon" or part.area<.01:
-            continue
-        left,low,right,high = part.bounds
-        if high-low<bottom-top-.001:
-            yield part
-            continue
-        upper = part.intersection(box(left-.01,top-.01,right+.01,top+.001))
-        lower = part.intersection(box(left-.01,bottom-.001,right+.01,bottom+.01))
-        if upper.is_empty or lower.is_empty:
-            yield part
-            continue
-        coreleft = max(upper.bounds[0],lower.bounds[0])
-        coreright = min(upper.bounds[2],lower.bounds[2])
-        if coreleft>=coreright:
-            yield part
-            continue
-        core = box(coreleft,top,coreright,bottom)
-        if not part.covers(core):
-            yield part
-            continue
-        yield core
-        yield from (piece for piece in get_parts(part.difference(core))
-                    if piece.geom_type=="Polygon" and piece.area>=.01)
-
-
-#//////////////////////////////////////////////////////////////////////#
-
-
 def fabric(source,paints):
     from .paper import segment
 

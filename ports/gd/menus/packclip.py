@@ -64,17 +64,22 @@ def margins(d):
     source = str(d.viewgroup("backdrop"))
     mask = g.group("pack/margins")
     linked = g.group("object/box/margins/0")
-    shift = d.park["box"]-d.park["backdrop"]
     for row in tuple(g.objects):
         if str(row.get(57))!=source or 108 not in row:
             continue
         if row[1]!=495 or row.get(6,0):
             raise ValueError("expected axis-aligned menu backdrop")
+        y = row[3]-d.park["backdrop"]
+        bottom = max(y-19.2*row[129],139)
+        top = min(y+19.2*row[129],273)
+        if top<=bottom:
+            continue
         half = 19.2*row[128]
         left,right = row[2]-half,row[2]+half
         for a,b in ((left,min(right,leftedge)),(max(left,rightedge),right)):
             if b>a:
-                g.objects.append({**row,2:(a+b)/2,3:row[3]+shift,128:(b-a)/38.4,
+                g.objects.append({**row,2:(a+b)/2,3:(bottom+top)/2+d.park["box"],
+                                  128:(b-a)/38.4,129:(top-bottom)/38.4,
                                   57:f"{d.viewgroup('box')}.{mask}",108:linked})
 
 
