@@ -580,7 +580,7 @@ class demo:
                         checks[check] = link
                     hit = checks[check]
                 commit = f"{contact} commit"
-                held = self.heldbuttons.get((scene,action))
+                held = self.backart if label=="back" else self.heldbuttons.get((scene,action))
                 if held is None:
                     if any(page==scene for page,_ in self.heldbuttons):
                         self.g.compare(hit,"input/releasing",0,commit)
