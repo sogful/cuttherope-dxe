@@ -6,14 +6,14 @@ from functools import cache
 
 # replay-tested passes per room, with 30 as the reference fallback
 sweeps = (
-    (4, 9, 12, 4, 4, 4, 30, 7, 4, 4, 4, 28, 9, 4, 4, 5, 30, 14, 15, 4, 4, 4, 6, 26, 4),
+    (4, 9, 12, 4, 4, 4, 12, 7, 4, 4, 4, 28, 9, 4, 4, 5, 30, 14, 15, 4, 4, 4, 6, 26, 4),
     (26, 4, 4, 26, 9, 4, 9, 4, 10, 7, 9, 30, 10, 8, 15, 8, 20, 7, 4, 8, 4, 22, 8, 26, 13),
     (4, 15, 4, 4, 8, 12, 7, 24, 28, 30, 18, 16, 5, 6, 4, 24, 13, 4, 22, 4, 8, 5, 4, 5, 4),
     (4, 4, 13, 4, 26, 9, 4, 4, 16, 30, 22, 13, 4, 4, 24, 13, 14, 18, 28, 6, 7, 7, 4, 24, 12),
 )
 
 
-crowded = {2:7, 3:12, 7:9, 36:5, 39:8, 62:11, 86:22, 87:13, 99:6}
+crowded = {2:7, 3:12, 7:1, 36:5, 39:8, 62:11, 86:22, 87:13, 99:6}
 
 
 def budget(g,init,index):
@@ -27,8 +27,9 @@ def budget(g,init,index):
 def selectbudget(g,node):
     g.assign(node,"chain/count",0)
     for n in range(len(capacities())):
-        g.compare(node,f"grab{n}state",1,"chain/count attached")
-    g.trigger("chain/count attached",1817,{80:g.item("chain/count"),77:1})
+        attached = f"chain/count attached {n}"
+        g.compare(node,f"grab{n}state",1,attached)
+        g.trigger(attached,1817,{80:g.item("chain/count"),77:1})
     budgets = sorted({30,*crowded.values(),*(v for box in sweeps for v in box)})
     for mode,key in enumerate(("full","busy")):
         check = f"chain/check {key}"
