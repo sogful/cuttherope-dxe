@@ -59,63 +59,32 @@ def groupcolumns(g,rows):
     return columns
 
 
-def clipstrip(g,start,travel,full):
-    from .fontatlas import glyphs
-    from .graph import encode
-    from base64 import urlsafe_b64decode
-
-    rows = g.objects[start:]
-    del g.objects[start:]
-    columns = {}
-    for row in rows:
-        if str(full) in str(row[57]).split("."):
-            g.objects.append(row)
+def margins(d):
+    g = d.g
+    source = str(d.viewgroup("backdrop"))
+    mask = g.group("pack/margins")
+    linked = g.group("object/box/margins/0")
+    shift = d.park["box"]-d.park["backdrop"]
+    for row in tuple(g.objects):
+        if str(row.get(57))!=source or 108 not in row:
             continue
-        if row[1]==914 and 32 in row:
-            text = urlsafe_b64decode(row[31]).decode()
-            metrics = glyphs("-uhd")
-            if len(text)>1 and all(c in metrics for c in text):
-                advances = [metrics[c]["xadvance"]*row[32]/4 for c in text]
-                x = row[2]-sum(advances)/2
-                for char,advance in zip(text,advances):
-                    if char.strip():
-                        part = {**row,2:x+advance/2,31:encode(char)}
-                        columns.setdefault(math.floor(part[2]/width),[]).append(part)
-                    x += advance
-                continue
-        columns.setdefault(math.floor(row[2]/width),[]).append(row)
-    for column,parts in columns.items():
-        mid = (column+.5)*width
-        if mid-travel<leftedge or mid>rightedge:
-            name = f"pack/column {column}"
-            group = g.group(name)
-            left = mid<=rightedge
-            at = math.ceil(leftedge-mid) if left else math.floor(rightedge-mid)
-            for show,value,mode in ((True,at-1 if left else at+1,1 if left else 2),
-                                    (False,at,2 if left else 1)):
-                g.trigger("pack/clip cards",1811,{80:g.item("pack/offset"),77:value,88:mode,
-                                                 51:group,56:int(show)})
-            for part in parts:
-                part[57] += f".{group}"
-        g.objects.extend(parts)
+        if row[1]!=495 or row.get(6,0):
+            raise ValueError("expected axis-aligned menu backdrop")
+        half = 19.2*row[128]
+        left,right = row[2]-half,row[2]+half
+        for a,b in ((left,min(right,leftedge)),(max(left,rightedge),right)):
+            if b>a:
+                g.objects.append({**row,2:(a+b)/2,3:row[3]+shift,128:(b-a)/38.4,
+                                  57:f"{d.viewgroup('box')}.{mask}",108:linked})
 
 
 def cardwindow(g,card,x):
     left = card+" starts"
     active = card+" visible"
     g.toggle("pack/clip cards",card,False)
-    g.compare("pack/clip cards","pack/offset",math.floor(leftedge-60-x),left,1)
-    g.compare(left,"pack/offset",math.ceil(rightedge+60-x),active,2)
+    g.compare("pack/clip cards","pack/offset",math.floor(leftedge-74-x),left,1)
+    g.compare(left,"pack/offset",math.ceil(rightedge+74-x),active,2)
     g.toggle(active,card,True)
-    full = card+" whole"
-    clipped = card+" partial"
-    g.toggle("boot/start",clipped,False)
-    g.toggle(active,full,False)
-    g.toggle(active,clipped,True)
-    g.compare(active,"pack/offset",math.ceil(leftedge+65-x)-1,full+" left",1)
-    g.compare(full+" left","pack/offset",math.floor(rightedge-65-x)+1,full+" inside",2)
-    g.toggle(full+" inside",full,True)
-    g.toggle(full+" inside",clipped,False)
 
 
 def reveal(g,rows,cx,pitch):

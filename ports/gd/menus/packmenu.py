@@ -1,5 +1,4 @@
 import json
-import math
 from functools import cache
 
 import cv2
@@ -89,7 +88,6 @@ def icon(d,index,x,y,group=(),mirror=False,vertical=False,z=6):
 
 
 def draw(d):
-    from .packpaint import stripart
     g = d.g
     scene = "box"
     _,cx,cy,w,h,_ = d.matches(scene,"menu_pack_selection#0")[0]
@@ -104,6 +102,7 @@ def draw(d):
         source,part = tile["sourceSize"],tile["spriteSourceSize"]
         return (center+(part["x"]+(part["w"]-source["w"])/2)*2/9,
                 middle-(part["y"]+(part["h"]-source["h"])/2)*2/9)
+    packclip.margins(d)
     mx,my = anchor(ui[1])
     first = len(g.objects)
     icon(d,1,mx,my,z=3)
@@ -115,23 +114,18 @@ def draw(d):
         x = cx+offset
         card = f"pack/card {n}"
         start = len(g.objects)
-        full,partial = g.group(card+" whole"),g.group(card+" partial")
         cover = g.group(card+" cover")
         transforms = [(cover,None)]
         unlocked,locked = f"pack/open {n}",f"pack/locked {n}"
         hx,hy = anchor(ui[0])
         hw,hh = (ui[0]["frame"][axis]*2/9 for axis in ("w","h"))
         color = bytes(pack["boxHoleBgColor"]).hex()
-        for column in range(math.ceil(hw/3)):
-            span = hw/math.ceil(hw/3)
-            g.rect(hx+offset-hw/2+(column+.5)*span,hy+d.park[scene],span+.03,hh,g.tint(color),
-                   (d.viewgroup(scene),g.group(strip),g.group(unlocked),cover),1)
+        g.rect(hx+offset,hy+d.park[scene],hw,hh,g.tint(color),
+               (d.viewgroup(scene),g.group(strip),g.group(unlocked),cover),1)
         key = f"menu_pack_selection#{n-1}"
         frame = d.catalog[key]
         tx,ty = anchor(cards[n-1])
-        d.sprite(scene,key,tx+offset,ty,frame["width"]*2/9,frame["height"]*2/9,(g.group(strip),full,cover),z=5)
-        d.sprite(scene,key,tx+offset,ty,frame["width"]*2/9,frame["height"]*2/9,(g.group(strip),partial),z=5,
-                 geometry=stripart(images/"menu_pack_selection.png",n-1,12 if n in (1,3) else 18))
+        d.sprite(scene,key,tx+offset,ty,frame["width"]*2/9,frame["height"]*2/9,(g.group(strip),cover),z=5)
         for code in d.locales:
             caption = card+" caption "+code
             gate = g.group("captions/enabled "+code) if len(d.locales)>1 else None
@@ -148,16 +142,12 @@ def draw(d):
         if n>1:
             hardware = card+" lock art"
             transforms.append((g.group(hardware),g.group(locked)))
-            icon(d,2,x,189,(strip,locked,card+" whole",hardware))
-            lw,lh,_ = trimart(2)
-            d.sprite(scene,"menu_pack_ui#2",x,189,lw*2/9,lh*2/9,(g.group(strip),g.group(locked),partial),z=6,
-                     geometry=stripart(images/"menu_pack_ui.png",2))
+            icon(d,2,x,189,(strip,locked,hardware))
             d.sprite(scene,"menu_results#13",x+8,181,13.3,13.3,
                      (g.group(strip),g.group(locked),g.group(hardware)),z=7)
             d.label(scene,str(pack["unlockStars"]),x-6,181,9,21,False,(strip,locked,hardware))
         for row in g.objects[start:]:
             row[57] = f"{row[57]}.{g.group(card)}"
-        packclip.clipstrip(g,start,(len(packs)-1)*pitch,full)
         pivot = g.group(card+" center")
         g.rect(x,cy+d.park[scene],.1,.1,g.tint("000000",0),(d.viewgroup(scene),g.group(strip),pivot))
         squash = card+" settle"

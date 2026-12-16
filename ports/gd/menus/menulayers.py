@@ -10,6 +10,8 @@ def beneathplayer(g):
     flaps = g.group("art/covers")
     cover = {str(g.group(name)) for name in ("camera/matte","art/intro curtain")}
     intro = {g.group(name) for name in ("art/intro screen","art/intro ink","art/intro white fade")}
+    strip = str(g.group("pack/strip"))
+    margins = str(g.group("pack/margins"))
     pages = {states[s] for s in ("box","levels","language","about","pause","results","reset")}
     underpopup = {states["home"],states["settings"]}
     orders = defaultdict(set)
@@ -26,9 +28,13 @@ def beneathplayer(g):
         band = 1
         if primary in intro:
             target = 3
+        elif scene==states["box"] and margins in members.split("."):
+            target,band = -3,3
+        elif scene==states["box"] and (strip in members.split(".") or source==3):
+            target,band = -3,1
         elif primary==flaps:
-            target = -1
-            band = 0
+            target = -3
+            band = 2
         elif scene==states["rainbow"]:
             target = -5 if source<=-8 else -3
             band = 0

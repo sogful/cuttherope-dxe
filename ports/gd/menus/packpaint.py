@@ -2,9 +2,6 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from .materials import geometry
-from functools import cache
-
 
 def mascot(tile):
     from shapely import union_all
@@ -64,75 +61,6 @@ def polygonslices(shape,top,bottom,width):
         yield core
         yield from (piece for piece in get_parts(part.difference(core))
                     if piece.geom_type=="Polygon" and piece.area>=.01)
-
-
-#//////////////////////////////////////////////////////////////////////#
-
-
-@cache
-def stripart(sheet,index,width=18):
-    import json
-    from shapely import Polygon
-    from .trace import objects
-
-    frame = json.loads(sheet.with_suffix(".json").read_bytes())["frames"][index]["frame"]
-    x,y,w,h = (frame[k] for k in ("x","y","w","h"))
-    with Image.open(sheet) as source:
-        image = source.crop((x,y,x+w,y+h)).convert("RGBA")
-    pixels = np.asarray(image,dtype=np.float32)
-    pixels[:,:,:3] *= pixels[:,:,3:4]/255
-    pixels = cv2.GaussianBlur(pixels,(0,0),1.05)
-    rows = []
-    for left in range(0,w,width):
-        right = min(w,left+width)
-        mid = (left+right-1)//2
-        colors = pixels[:,max(left,mid-1):min(right,mid+2)].mean(1)
-        cuts = [0]
-        for i in range(1,h):
-            if np.max(np.abs(colors[i]-colors[cuts[-1]]))>17:
-                cuts.append(i)
-        cuts.append(h)
-        aligned = []
-        for edge in (left,right-1):
-            line = pixels[:,edge]
-            bounds = [0]
-            for n,cut in enumerate(cuts[1:-1],1):
-                before,after = colors[cut-1],colors[cut]
-                low = max(bounds[-1],cut-4,(cuts[n-1]+cut)//2,1)
-                high = min(h-1,cut+4,(cut+cuts[n+1])//2)
-                at = np.arange(low,high+1)
-                cost = np.abs(line[at-1]-before).sum(1)+np.abs(line[at]-after).sum(1)+np.abs(at-cut)
-                bounds.append(int(at[cost.argmin()]))
-            aligned.append([*bounds,h])
-        for n,(start,end) in enumerate(zip(cuts,cuts[1:])):
-            rgb = colors[start:end].mean(0)
-            opacity = round(float(rgb[3]))
-            if opacity<16:
-                continue
-            color = tuple(map(int,(rgb[:3]*(255/opacity)).round().clip(0,255)))
-            a,b = (column[n] for column in aligned)
-            c,d = (column[n+1] for column in aligned)
-            top,bottom = max(a,b),min(c,d)
-            if bottom>=top:
-                if bottom>top:
-                    rows.append((495,(left+right)/2,(top+bottom)/2,(right-left+.12)/38.4,
-                                 (bottom-top+.15)/38.4,0,0,0,*color,opacity,5,0,0))
-                caps = []
-                if a!=b:
-                    caps.append([(left,a),(right,b),(left if a<b else right,top)])
-                if c!=d:
-                    caps.append([(left,c),(right,d),(left if c>d else right,bottom)])
-            else:
-                caps = [[(left,a),(right,b),(right,d),(left,c)]]
-            for points in caps:
-                poly = Polygon(points)
-                if poly.area<.1:
-                    continue
-                for record in objects(poly,1,0j,0,.003):
-                    fields = record.rstrip(";").split(",")
-                    data = dict(zip(map(int,fields[::2]),map(float,fields[1::2])))
-                    rows.append((693,data[2],-data[3],data[128],data[129],data[6],0,0,*color,opacity,5,0,0))
-    return rows
 
 
 #//////////////////////////////////////////////////////////////////////#
