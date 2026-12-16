@@ -201,12 +201,12 @@ def roomnumber(builder):
     label = "hud/room number"
     fade = g.group(label)
     start = len(g.objects)
-    demo.label("rainbow","room",24,66,8,42,True,(label,))
+    demo.label("rainbow","room",20,70,9.5,38,True,(label,))
     for index in range(1,101):
         box,room = divmod(index-1,25)
         gate = f"level data/enabled {index}"
         g.roomslots.setdefault(index,0)
-        demo.label("rainbow",f"{box+1} - {room+1}",24,54,12,36,False,(label,gate))
+        demo.label("rainbow",f"{box+1} - {room+1}",20,55,14,38,False,(label,gate))
     for row in g.objects[start:]:
         row[24] = roundlayers.hud
     g.trigger("game/initialize",1007,{51:fade,35:0,10:0})

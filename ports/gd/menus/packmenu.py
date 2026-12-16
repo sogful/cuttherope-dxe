@@ -138,14 +138,14 @@ def draw(d):
                     fallback = "zh" if code=="zh_tw" else "en"
                     hint = json.loads((images.parent/"locales"/(fallback+".json")).read_bytes())["UNLOCK_HINT"]
                 hint = hint.replace("*","").replace("%d",str(pack["unlockStars"]))
-                d.label(scene,hint,x,144,7,133,codes=(code,),literal=True,extra=(strip,locked,caption))
+                d.label(scene,hint,x,144,7,133,codes=(code,),literal=True,extra=(strip,locked,caption),color="000000")
         if n>1:
             hardware = card+" lock art"
             transforms.append((g.group(hardware),g.group(locked)))
             icon(d,2,x,189,(strip,locked,hardware))
             d.sprite(scene,"menu_results#13",x+8,181,13.3,13.3,
                      (g.group(strip),g.group(locked),g.group(hardware)),z=7)
-            d.label(scene,str(pack["unlockStars"]),x-6,181,9,21,False,(strip,locked,hardware))
+            d.label(scene,str(pack["unlockStars"]),x-6,181,11,23,False,(strip,locked,hardware))
         for row in g.objects[start:]:
             row[57] = f"{row[57]}.{g.group(card)}"
         packclip.captions(g,start,(len(packs)-1)*pitch)
