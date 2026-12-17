@@ -22,8 +22,11 @@ def draw(g,name,left,top,groups,order,z=11):
         rows = artwork(name)
     for i,(kind,x,y,sx,sy,angle,color,*part) in enumerate(rows):
         if name=="inputs" and not part:
-            x += 5.15
-            y -= 25.06
+            scale = 1.8
+            x = 284.5 + (x-285)*scale
+            y = 156 + (y-184.5)*scale
+            sx *= scale
+            sy *= scale
         fields = {6:angle,21:255,41:1,43:hsv(*bytes.fromhex(color)),24:z,25:order+i,64:1,67:1,96:1,
                   121:1,128:sx,129:sy,134:1}
         membership = groups
@@ -98,16 +101,6 @@ def fling(demo):
     travel = g.group("quit/travel")
     backdrop = g.group("quit/black backdrop")
     g.rect(cx,cy,camera_width*4,camera_height*4,g.tint("000000"),(backdrop,),z=9,order=100)
-    from .panelart import atlasline, textatlas
-    resources = Path(__file__).resolve().parents[1]/"game"/"Resources"
-    message = "okay bye"
-    glyphs = textatlas(resources,"bigFont",message)
-    width = 10*glyphs.width/glyphs.height
-    for kind,x,y,sx,sy,angle,tone in atlasline(resources,"bigFont",message,0,0,10):
-        if tone!="15100b":
-            g.object(kind,cx-width/2+x,cy+5-y,{6:angle,21:g.tint("ffffff"),24:9,25:101,57:backdrop,
-                     64:1,67:1,96:1,121:1,128:sx,129:sy,134:1})
-    g.rect(cx,cy,width+3,13,g.tint("000000",.5),(backdrop,),z=9,order=102)
     g.toggle(start,"cursor/display",False)
     g.trigger(start,2899,{162:1,163:1,165:1})
     g.toggle("boot/start","quit/black backdrop",False)

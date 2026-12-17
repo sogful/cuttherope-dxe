@@ -68,6 +68,7 @@ def build(demo):
     g.trigger(enable,2899,{162:-1,163:1,165:-1,160:1,188:1})
     g.compare(enable,"cursor/mod",0,"cursor/default jetpack")
     g.assign("cursor/default jetpack","cursor/source",1)
+    g.compare("cursor/default jetpack","cursor/mobile",0,"settings/cut 1")
     g.compare(enable,"cursor/mod",1,"cursor/hide jetpack")
     g.trigger("cursor/hide jetpack",2899,{162:1})
     g.compare("cursor/hide jetpack","cursor/mobile",1,"cursor/mobile ready")

@@ -216,7 +216,7 @@ def customscreen(g,cx,cy,width,height,curtain):
     g.object(2016,cx,y,{57:anchor,155:1,371:1,506:1})
     g.rect(cx,y,width+4,height+4,g.tint("000000"),z=-5,order=-32000)
     draw(g,"inputs",cx-width/2,y+height/2,(),5000,z=9)
-    g.rect(cx+width/2-46,y-height/2+7,92,14,g.tint("000000",.5),z=9,order=8500)
+    g.rect(cx+width/2-46,y-height/2+7,92,14,g.tint("000000",.7),z=9,order=8500)
     for side in (-1,1):
         g.rect(cx,y+side*(height+2)/2,width+4,2,white,group)
         g.rect(cx+side*(width+2)/2,y,2,height,white,group)
