@@ -16,6 +16,43 @@ root = Path(__file__).resolve().parents[3]
 
 
 @cache
+def smalllogo(path):
+    import numpy as np
+    from PIL import Image
+    from .materials import geometry
+    from .underpaint import underpaint
+
+    with Image.open(path) as image:
+        pixels = np.asarray(image.convert("RGBA"))
+    red,green,blue,alpha = pixels.transpose(2,0,1).astype(int)
+    y = np.arange(len(alpha))[:,None]
+    solid = alpha>=122
+    paper = solid & (blue>=160)
+    gold = solid & (y>=506) & (red>=171) & (green>=95) & (blue<126)
+    rope = solid & ~gold & (red>blue+28)
+    rows = []
+
+    def paint(mask,color,tolerance):
+        rank = len(rows)
+        for kind,x,py,w,h,angle in geometry(mask,tolerance):
+            turn = math.radians(angle)
+            c,s = math.cos(turn),math.sin(turn)
+            rows.append((kind,x-.55*(c+s),py+.55*(c-s),w+.07,h+.07,angle,0,0,*color,255,5,rank,0))
+
+    rows.extend(underpaint(path,.089))
+    paint(solid & ~paper & ~gold,(0,0,0),1.85)
+    paint(paper,(255,255,255),1.15)
+    paint(gold,(221,155,57),1.7)
+    paint(rope,(165,108,63),1.9)
+    for region,edges in ((paper,(0,46,90,134,178)),(gold,(506,560,*range(572,681,12),710))):
+        for top,bottom in zip(edges,edges[1:]):
+            band = region & (y>=top) & (y<=bottom)
+            color = tuple(map(int,np.median(pixels[band,:3],axis=0)))
+            paint(band,color,1.65)
+    return rows
+
+
+@cache
 def musiclogo(path):
     import numpy as np
     from PIL import Image

@@ -119,7 +119,10 @@ class demo:
         scale = min(width/frame["width"],height/frame["height"])
         if geometry is None and frame.get("source"):
             source = self.data/frame["source"]
-            if key in ("menu_buttons#0","menu_buttons#1","menu_buttons#2","menu_buttons#3",
+            if scene=="about" and key=="menu_logo_new#52":
+                from .credits import smalllogo
+                geometry = smalllogo(source)
+            elif key in ("menu_buttons#0","menu_buttons#1","menu_buttons#2","menu_buttons#3",
                        "menu_options_packed#0","menu_options_packed#1"):
                 from .buttonart import button
                 geometry = button(source)
