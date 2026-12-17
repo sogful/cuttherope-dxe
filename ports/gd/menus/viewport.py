@@ -28,7 +28,31 @@ def build(builder):
     g.assign(start,"viewport/distance",0)
     g.assign(start,"viewport/speed",200)
     builder.calc(start,"viewport/offset","viewport/start offset")
-    g.spawn(start,draw)
+    camera = "viewport/camera motion"
+    objects = "viewport/object motion"
+    hud = "viewport/overlay"
+    from . import roundlayers
+    for row in g.objects:
+        if row.get(24) in (roundlayers.hud,roundlayers.cuttrail) and str(row.get(57,"")).split(".")[0]==str(builder.demo.viewgroup("rainbow")):
+            row[57] = f"{row[57]}.{g.group(hud)}"
+    g.assign(start,"viewport/camera active",1)
+    g.toggle(start,camera,True)
+    g.toggle(start,objects,False)
+    g.compare(start,"game/one",1,draw)
+    reset = "viewport/settle camera"
+    for node in ("rainbow/open pause","rainbow/restart","game/fed commit","game/lost commit",
+                 "game/popped commit","cursor/check jetpack",end):
+        g.compare(node,"viewport/camera active",1,reset)
+    g.compare("viewport/finish","cursor/mod",0,"viewport/check vanilla")
+    g.compare("viewport/check vanilla","viewport/camera active",1,reset)
+    g.assign(reset,"viewport/camera active",0)
+    builder.calc(reset,"viewport/saved offset","viewport/offset")
+    g.assign(reset,"viewport/offset",0)
+    g.compare(reset,"game/one",1,draw)
+    g.toggle(reset,camera,False)
+    g.toggle(reset,objects,True)
+    builder.calc(reset,"viewport/offset","viewport/saved offset")
+    g.spawn(reset,draw)
     g.assign(end,"viewport/follow offset",0)
     g.assign(end,"viewport/offset",0)
     g.spawn(end,draw)
@@ -69,7 +93,7 @@ def build(builder):
     builder.calc("viewport/settle","viewport/delta","viewport/gap")
     builder.calc(track,"viewport/follow offset","viewport/follow offset",1,"viewport/delta")
     builder.calc(track,"viewport/offset","viewport/follow offset",factor=256,divide=True)
-    g.spawn(track,draw)
+    g.compare("game/visual contacts","viewport/tall",1,draw)
     builder.calc(draw,"viewport/change","viewport/offset",2,"viewport/last offset")
     builder.calc(draw,"viewport/last offset","viewport/offset")
     builder.calc(draw,"viewport/remaining","viewport/change",absolute=True)
@@ -89,8 +113,14 @@ def build(builder):
             if size&(size-1)==0:
                 g.compare(large,"viewport/change",amount-sign,shift,test)
             g.trigger(shift,1817,{80:g.item("viewport/change"),77:-amount})
+            for target in ("camera/frame center","camera/matte",hud):
+                g.trigger(shift,901,{57:f"{g.group(shift)}.{g.group(camera)}",51:g.group(target),
+                                     28:0,29:-amount,10:0})
+            g.trigger(shift,1914,{57:f"{g.group(shift)}.{g.group(camera)}",71:g.group("camera/frame center"),
+                                  155:1,212:1,10:0})
             for target in groups:
-                g.move(shift,target,0,amount)
+                g.trigger(shift,901,{57:f"{g.group(shift)}.{g.group(objects)}",51:g.group(target),
+                                     28:0,29:amount,10:0})
             for box in range(1,5):
-                g.trigger(shift,901,{57:f"{g.group(shift)}.{g.group(f'viewport/scroll box {box}')}",
+                g.trigger(shift,901,{57:f"{g.group(shift)}.{g.group(objects)}.{g.group(f'viewport/scroll box {box}')}",
                                      51:g.group(f"viewport/backdrop {box}"),28:0,29:amount,10:0})
