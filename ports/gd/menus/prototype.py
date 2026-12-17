@@ -21,7 +21,7 @@ shared_art = {
     "loading dim": {"loading","results"},
     "ribbons": {"home","quit"},
     "shadow": {"home","quit","box","levels","settings","language","reset","about"},
-    "logo": {"home","quit","about"},
+    "logo": {"home","quit"},
     "navigation": navigation_screens,
 }
 originx = 915.5
@@ -292,20 +292,6 @@ class demo:
                 self.g.move(node,"art/"+target,0,-self.park[target])
         if target in ("box","levels","results","pause"):
             self.g.spawn(node,f"{target}/refresh number",.04)
-        if source=="about" or target=="about":
-            entering = target=="about"
-            axis = self.g.group("art/logo pivot")
-            scale = node if entering else "about/restore logo scale"
-            self.g.trigger(scale,2067,{51:self.g.group("art/logo ink"),71:axis,
-                                       150:.4,151:.4,153:int(not entering),154:int(not entering),10:0})
-            if entering:
-                self.g.move(node,"art/logo",-2,22)
-            else:
-                self.g.move(node,"art/logo",2,-22)
-                self.g.spawn(node,scale,.05)
-                self.g.spawn(scale,"about/park logo",.03)
-                self.g.trigger("about/park logo",901,{51:self.viewgroup("logo"),
-                                                      71:self.g.group("art/logo shelf"),100:1,10:0})
         if source=="quit" or target=="quit":
             return node
         for layer,scenes in shared_art.items():
@@ -315,22 +301,18 @@ class demo:
                 offset = -self.park[layer] if visible else self.park[layer]
                 if offset:
                     self.g.move(node,"art/"+layer,0,offset)
-                hide = source=="about" and layer=="logo" and not visible
-                self.g.toggle("about/park logo" if hide else node,"art/"+layer,visible)
+                self.g.toggle(node,"art/"+layer,visible)
         return node
 
     def drawhome(self):
         scene = "home"
         scroll = self.g.group("art/credits scroll")
-        inkgroup = self.g.group("art/logo ink")
         logo = self.matches(scene,"menu_logo_new#52")[0]
-        self.g.rect(logo[1],logo[2]+self.park["logo"],.1,.1,self.g.tint(ink,0),
-                    (self.viewgroup("logo"),scroll,self.g.group("art/logo pivot")),3)
-        self.g.objects[-1][274] = self.viewgroup("logo")
-        self.g.object(2016,originx+logo[1],originy+logo[2]+self.park["logo"],
-                      {57:self.g.group("art/logo shelf"),155:1})
-        self.placed("logo",logo,3,(inkgroup,scroll))
-        self.placed("logo",self.matches(scene,"menu_logo_new#0")[0],5,(inkgroup,scroll))
+        for row,z in ((logo,3),(self.matches(scene,"menu_logo_new#0")[0],5)):
+            self.placed("logo",row,z)
+            key,x,y,w,h,rotation = row
+            self.sprite("about",key,logo[1]-2+.4*(x-logo[1]),logo[2]+22+.4*(y-logo[2]),
+                        w*.4,h*.4,(scroll,),z,4,rotation)
         play,options,quitbutton = self.matches(scene,"menu_buttons#0")
         self.control(scene,play,"play",self.route(scene,"box"))
         action = "home/settings"
