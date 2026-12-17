@@ -1,3 +1,4 @@
+import gzip
 import json
 import math
 from pathlib import Path
@@ -299,3 +300,7 @@ def draw(g, section):
     right = max(artright,*(x+c.width for x,y,c in positions))
     label(text,right+100+textwidth(text,1.8)/2,180,1.8)
     g.objects.extend(decorations)
+    smile = Path(__file__).with_name("smile.json.gz")
+    for kind,x,y,sx,sy,angle,warp,tilt,tint,z,order in json.loads(gzip.decompress(smile.read_bytes())):
+        g.object(kind,x-150,y+135,{6:angle,21:255,22:255,24:z,25:order,41:1,42:1,43:tint,44:tint,
+                                   57:tag,64:1,67:1,96:1,121:1,128:sx,129:sy,131:warp,132:tilt,372:1})
