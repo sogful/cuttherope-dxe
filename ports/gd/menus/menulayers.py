@@ -1,9 +1,33 @@
 from collections import defaultdict
 
 from .prototype import states
+from .shelf import bounds
+
+
+def brushorders(g):
+    import math
+    import numpy as np
+
+    images = defaultdict(list)
+    for row in g.objects:
+        if row.get(20)==states["rainbow"] and row.get(24,0)<=-8 and 108 in row:
+            images[row[108]].append(row)
+    for rows in images.values():
+        x,y,right,top = bounds(rows)
+        depth = np.zeros((math.ceil(top-y)+3,math.ceil(right-x)+3),dtype=np.int32)
+        for row in sorted(rows,key=lambda r:r.get(25,0)):
+            left,bottom,right,top = bounds((row,))
+            region = depth[math.floor(bottom-y):math.ceil(top-y)+2,
+                           math.floor(left-x):math.ceil(right-x)+2]
+            row[25] = int(region.max())+1
+            region.fill(row[25])
+
+
+#//////////////////////////////////////////////////////////////////////#
 
 
 def beneathplayer(g):
+    brushorders(g)
     backdrop = g.group("art/backdrop")
     ribbons = g.group("art/ribbons")
     logo = g.group("art/logo")
@@ -38,7 +62,7 @@ def beneathplayer(g):
             target = -3
             band = 2
         elif scene==states["rainbow"]:
-            target = -5 if source<=-8 else -3
+            target = -7 if source<=-8 else -5 if source<=0 else -3
             band = 0
         elif primary==backdrop:
             target = -5
