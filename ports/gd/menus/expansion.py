@@ -18,6 +18,12 @@ def loadart(demo):
             frame = dict(frame)
             for field in ("source","geometry"):
                 frame[field] = str(directory.resolve() / frame[field])
+            selected = directory.parent/"selected"/f"{frame['station']}.json"
+            if selected.is_file():
+                choice = json.loads(selected.read_bytes())
+                if choice["id"]==frame["id"] and choice.get("layers"):
+                    frame["geometry"] = str(selected.resolve())
+                    frame["objects"] = sum(len(rows) for rows in choice["layers"].values())
             demo.catalog[frame["id"]] = frame
 
 
