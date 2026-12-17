@@ -123,6 +123,9 @@ class demo:
                        "menu_options_packed#0","menu_options_packed#1"):
                 from .buttonart import button
                 geometry = button(source)
+            elif key in ("cursor_active#image","menu_options_packed#6"):
+                from .pointerart import pointer
+                geometry = pointer(source,key=="menu_options_packed#6")
             elif key=="obj_hook#8":
                 from .railart import track
                 geometry = track(source)
