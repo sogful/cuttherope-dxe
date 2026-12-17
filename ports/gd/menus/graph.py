@@ -29,6 +29,12 @@ def export(output, name, objects, colors, font=None, description=None, song=None
     channels = [f"1_{r}_2_{g}_3_{b}_4_-1_5_0_6_{key}_7_{number(alpha)}_8_1"
                 for key,(r,g,b,alpha) in sorted(colors.items())]
     header = {"kA2":0,"kA6":13,"kA22":1,"kS38":"|".join(channels)+"|"}
+    from .shelf import bounds
+    top = bounds(objects)[3]
+    if top>90+1000*30:
+        raise ValueError(f"editor geometry reaches y={top:.1f} above the dynamic height limit")
+    if top>90+80*30:
+        header["kA37"] = 1
     if any(row[1]==3604 and row.get(525)==2 for row in objects):
         header["kA10"] = 1
     if font is not None:
