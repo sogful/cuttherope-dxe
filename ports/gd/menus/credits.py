@@ -194,7 +194,7 @@ class creditroll(roundbuilder):
                 g.assign(node,"credits limit",limit)
                 g.spawn(node,"about/tick",1/30)
             if source=="about":
-                g.spawn(node,reset)
+                g.compare(node,"game/one",1,reset)
 
         g.compare("input/ready","scene",6,grab)
         self.calc(grab,"credits pickup",scroll,2,"mouse y")
@@ -214,7 +214,7 @@ class creditroll(roundbuilder):
         g.spawn("about/release unlock","about/choose unlock",.01)
         g.assign(reset,"credits unlock held",0)
         g.compare("game/release",mode,2,"about/release")
-        g.spawn("about/release",sample)
+        g.compare("about/release","scene",6,sample)
         g.assign("about/release",mode,0)
         g.compare("about/tick","scene",6,"about/frame")
         g.spawn("about/frame","about/tick",1/30)

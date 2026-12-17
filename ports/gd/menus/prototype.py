@@ -295,9 +295,17 @@ class demo:
         if source=="about" or target=="about":
             entering = target=="about"
             axis = self.g.group("art/logo pivot")
-            self.g.trigger(node,2067,{51:self.g.group("art/logo ink"),71:axis,
-                                      150:.4,151:.4,153:int(not entering),154:int(not entering),10:0})
-            self.g.move(node,"art/logo",-2 if entering else 2,22 if entering else -22)
+            scale = node if entering else "about/restore logo scale"
+            self.g.trigger(scale,2067,{51:self.g.group("art/logo ink"),71:axis,
+                                       150:.4,151:.4,153:int(not entering),154:int(not entering),10:0})
+            if entering:
+                self.g.move(node,"art/logo",-2,22)
+            else:
+                self.g.move(node,"art/logo",2,-22)
+                self.g.spawn(node,scale,.05)
+                self.g.spawn(scale,"about/park logo",.03)
+                self.g.trigger("about/park logo",901,{51:self.viewgroup("logo"),
+                                                      71:self.g.group("art/logo shelf"),100:1,10:0})
         if source=="quit" or target=="quit":
             return node
         for layer,scenes in shared_art.items():
@@ -307,7 +315,8 @@ class demo:
                 offset = -self.park[layer] if visible else self.park[layer]
                 if offset:
                     self.g.move(node,"art/"+layer,0,offset)
-                self.g.toggle(node,"art/"+layer,visible)
+                hide = source=="about" and layer=="logo" and not visible
+                self.g.toggle("about/park logo" if hide else node,"art/"+layer,visible)
         return node
 
     def drawhome(self):
@@ -317,6 +326,9 @@ class demo:
         logo = self.matches(scene,"menu_logo_new#52")[0]
         self.g.rect(logo[1],logo[2]+self.park["logo"],.1,.1,self.g.tint(ink,0),
                     (self.viewgroup("logo"),scroll,self.g.group("art/logo pivot")),3)
+        self.g.objects[-1][274] = self.viewgroup("logo")
+        self.g.object(2016,originx+logo[1],originy+logo[2]+self.park["logo"],
+                      {57:self.g.group("art/logo shelf"),155:1})
         self.placed("logo",logo,3,(inkgroup,scroll))
         self.placed("logo",self.matches(scene,"menu_logo_new#0")[0],5,(inkgroup,scroll))
         play,options,quitbutton = self.matches(scene,"menu_buttons#0")
