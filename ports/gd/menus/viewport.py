@@ -1,6 +1,6 @@
 def build(builder):
     g = builder.g
-    group = "viewport/world"
+    rooms = []
     step = "viewport/intro tick"
     track = "viewport/track"
     draw = "viewport/draw"
@@ -10,8 +10,7 @@ def build(builder):
         height = int(mapdoc(i).find("./layer/map").get("height"))
         if height>480:
             load=f"level data/load {i}"
-            for box in range(1,5):
-                g.toggle(load,f"viewport/scroll box {box}",box==(i-1)//25+1)
+            rooms.append(i)
             sign=1 if float(mapdoc(i).find(".//candy").get("y"))>height/2 else -1
             g.assign(load,"viewport/direction",sign)
             g.assign(load,"viewport/start offset",-sign*160)
@@ -28,34 +27,11 @@ def build(builder):
     g.assign(start,"viewport/distance",0)
     g.assign(start,"viewport/speed",200)
     builder.calc(start,"viewport/offset","viewport/start offset")
-    camera = "viewport/camera motion"
-    objects = "viewport/object motion"
-    hud = "viewport/overlay"
-    from . import roundlayers
-    for row in g.objects:
-        if row.get(24) in (roundlayers.hud,roundlayers.cuttrail) and str(row.get(57,"")).split(".")[0]==str(builder.demo.viewgroup("rainbow")):
-            row[57] = f"{row[57]}.{g.group(hud)}"
-    g.assign(start,"viewport/camera active",1)
-    g.toggle(start,camera,True)
-    g.toggle(start,objects,False)
     g.compare(start,"game/one",1,draw)
-    reset = "viewport/settle camera"
-    for node in ("rainbow/open pause","rainbow/restart","game/fed commit","game/lost commit",
-                 "game/popped commit","cursor/check jetpack",end):
-        g.compare(node,"viewport/camera active",1,reset)
-    g.compare("viewport/finish","cursor/mod",0,"viewport/check vanilla")
-    g.compare("viewport/check vanilla","viewport/camera active",1,reset)
-    g.assign(reset,"viewport/camera active",0)
-    builder.calc(reset,"viewport/saved offset","viewport/offset")
-    g.assign(reset,"viewport/offset",0)
-    g.compare(reset,"game/one",1,draw)
-    g.toggle(reset,camera,False)
-    g.toggle(reset,objects,True)
-    builder.calc(reset,"viewport/offset","viewport/saved offset")
-    g.spawn(reset,draw)
     g.assign(end,"viewport/follow offset",0)
     g.assign(end,"viewport/offset",0)
-    g.spawn(end,draw)
+    g.compare(end,"game/one",1,draw)
+    g.spawn(end,"viewport/restore pose",.01)
     g.compare("game/allow pointer","viewport/intro running",1,"viewport/accelerate")
     g.assign("viewport/accelerate","viewport/fast",1)
     g.compare("game/before physics","viewport/tall",1,"viewport/update")
@@ -80,7 +56,6 @@ def build(builder):
     builder.calc(step,"viewport/offset","viewport/distance",3,"viewport/direction",factor=2812.5,divide=True)
     builder.calc(step,"viewport/offset","viewport/offset",1,"viewport/start offset")
     builder.calc(step,"viewport/follow offset","viewport/offset",factor=256)
-    g.spawn(step,draw)
     builder.calc(track,"viewport/target","y",factor=-16)
     for mode,value,endname in ((1,160,"bottom"),(2,-160,"top")):
         node = "viewport/"+endname
@@ -99,11 +74,12 @@ def build(builder):
     builder.calc(draw,"viewport/remaining","viewport/change",absolute=True)
     moving="viewport/scroll"
     g.compare(draw,"viewport/remaining",0,moving,1)
+    posemotion(builder,moving,draw)
     small="viewport/short scroll"
     large="viewport/long scroll"
     g.compare(moving,"viewport/remaining",17,small,2)
     g.compare(moving,"viewport/remaining",16,large,1)
-    groups=[group,*(f"game/rope{n}" for n in range(7)),*(f"rope/pieces {n}" for n in range(7))]
+    banks = scrollbanks(builder,rooms)
     for sign,test in ((1,1),(-1,2)):
         for size in sorted(set(range(1,17))|{32,64,128,256,512},reverse=True):
             amount=sign*size
@@ -113,14 +89,104 @@ def build(builder):
             if size&(size-1)==0:
                 g.compare(large,"viewport/change",amount-sign,shift,test)
             g.trigger(shift,1817,{80:g.item("viewport/change"),77:-amount})
-            for target in ("camera/frame center","camera/matte",hud):
-                g.trigger(shift,901,{57:f"{g.group(shift)}.{g.group(camera)}",51:g.group(target),
-                                     28:0,29:-amount,10:0})
-            g.trigger(shift,1914,{57:f"{g.group(shift)}.{g.group(camera)}",71:g.group("camera/frame center"),
-                                  155:1,212:1,10:0})
-            for target in groups:
-                g.trigger(shift,901,{57:f"{g.group(shift)}.{g.group(objects)}",51:g.group(target),
-                                     28:0,29:amount,10:0})
-            for box in range(1,5):
-                g.trigger(shift,901,{57:f"{g.group(shift)}.{g.group(objects)}.{g.group(f'viewport/scroll box {box}')}",
-                                     51:g.group(f"viewport/backdrop {box}"),28:0,29:amount,10:0})
+            for bank,gate in banks:
+                g.trigger(shift,901,{57:f"{g.group(shift)}.{gate}",51:bank,28:0,29:amount,10:0})
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def posemotion(builder,moving,draw):
+    from . import presentation,roundlayers
+
+    g = builder.g
+    art = "viewport/animated pose"
+    still = "viewport/still pose"
+    begin = "viewport/hold pose"
+    restore = "viewport/restore pose"
+    idle = "viewport/idle check"
+    timer = "viewport/pose delay"
+    target = str(g.group("game/target"))
+    world = str(g.group("viewport/world"))
+    for row in g.objects:
+        if row.get(24) not in (roundlayers.target,roundlayers.target+.5):
+            continue
+        groups = str(row.get(57,"")).split(".")
+        if target in groups and world in groups:
+            groups[groups.index(world)] = str(g.group(art))
+            row[57] = ".".join(groups)
+    presentation.quad(builder,"char_animations",0,("game/target",still),roundlayers.target)
+    x,y = presentation.center
+    y += builder.demo.park["rainbow"]
+    anchor = g.group("viewport/pose anchor")
+    for group,extra in ((anchor,world),(g.group(art),None)):
+        ids = [builder.demo.viewgroup("rainbow"),target,group]
+        if extra:
+            ids.append(extra)
+        g.object(2016,x,y,{57:".".join(map(str,ids)),274:group,155:1})
+    g.toggle("boot/start",still,False)
+    g.compare(moving,timer,0,begin)
+    g.toggle(begin,art,False)
+    g.toggle(begin,still,True)
+    g.assign(moving,timer,3)
+    g.compare(draw,timer,0,idle,1)
+    g.trigger(idle,1817,{80:g.item(timer),77:-1})
+    g.compare(idle,timer,0,restore)
+    for event in ("game/fed commit","game/lost commit","game/popped commit","rainbow/open pause"):
+        g.compare(event,timer,0,restore,1)
+    g.assign(restore,timer,0)
+    g.toggle(restore,still,False)
+    g.toggle(restore,art,True)
+    g.trigger(restore,901,{51:g.group(art),71:anchor,100:1,10:0})
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def scrollbanks(builder,rooms):
+    from .gameplay import readmap
+    from collections import Counter
+
+    g = builder.g
+    world = g.group("viewport/world")
+    names = {v:k for k,v in g.groups.items()}
+    features = {}
+    for index in rooms:
+        parts = readmap(index)[1]
+        counts = Counter(entry.tag for entry,_,_ in parts)
+        hooks = [entry for entry,_,_ in parts if entry.tag=="grab"]
+        features[index] = {"world",f"backdrop {(index-1)//25+1}"}
+        if any(float(h.get("moveLength",-1))>0 for h in hooks):
+            features[index].add("rails")
+        if any(h.get("spider")=="true" for h in hooks):
+            features[index].add("spiders")
+        if counts["sock"]:
+            features[index].add("hats")
+        if counts["pump"] or counts["electro"]:
+            features[index].add("machines")
+        if counts["bubble"]>1:
+            features[index].add("bubbles")
+
+    types = {"rail/":"rails","spider/":"spiders","hats/":"hats","pump/":"machines","electro/":"machines"}
+    for row in g.objects:
+        ids = str(row.get(57,"")).split(".")
+        if str(world) not in ids:
+            continue
+        name = names.get(int(ids[1]),"")
+        kind = next((value for key,value in types.items() if name.startswith(key)),None)
+        if name.startswith("game/bubble") and name[11:].isdigit() and int(name[11:])>0:
+            kind = "bubbles"
+        if kind:
+            ids[ids.index(str(world))] = str(g.group("viewport/"+kind))
+            row[57] = ".".join(ids)
+
+    banks = []
+    for kind in sorted(set.union(*features.values())):
+        gate = "viewport/enable "+kind
+        for index,used in features.items():
+            g.toggle(f"level data/load {index}",gate,kind in used)
+        banks.append((g.group("viewport/"+kind),g.group(gate)))
+    for kind in ("game/rope","rope/pieces "):
+        for n in range(7):
+            banks.append((g.group(kind+str(n)),g.group("viewport/enable world")))
+    return banks
