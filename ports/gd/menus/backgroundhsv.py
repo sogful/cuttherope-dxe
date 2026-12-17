@@ -1,4 +1,3 @@
-import colorsys
 import json
 from pathlib import Path
 
@@ -29,20 +28,19 @@ def read():
     return validate(json.loads(settingsfile.read_bytes()))
 
 
-def tint(row,values):
-    h,s,v = colorsys.rgb_to_hsv(*(c/255 for c in row[8:11]))
+def apply(rows,key,optimizer):
+    values = getattr(optimizer,"tints",{}).get(key)
+    if not values:
+        return
     dh,ds,dv,sa,va = values
-    rgb = colorsys.hsv_to_rgb((h+dh/360)%1,max(0,min(1,s+ds if sa else s*ds)),max(0,min(1,v+dv if va else v*dv)))
-    return (*row[:8],*(int(c*255+.5) for c in rgb),*row[11:])
+    for row in rows:
+        h,s,v,*_ = map(float,row[43].split("a"))
+        s = max(0,min(1,s+ds if sa else s*ds))
+        v = max(0,min(1,v+dv if va else v*dv))
+        row[43] = f"{(h+dh)%360:.4f}a{s:.5f}a{v:.5f}a0a0"
 
 
 class backgroundoptimizer(optimizer):
     def __init__(self,width,cachepath):
         super().__init__(width,cachepath)
         self.tints = read()
-
-    def __call__(self,key,paints,scale,rotation=0):
-        layers = super().__call__(key,paints,scale,rotation)
-        if key in self.tints:
-            return [[tint(row,self.tints[key]) for row in layer] for layer in layers]
-        return layers

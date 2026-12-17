@@ -279,8 +279,11 @@ def backdrop(builder,box=1):
     origin = 206+tileheight/2+demo.park["rainbow"]
     bridge = g.group(f"object/rainbow/box {box} seam backing")
     from .seam import feather,match
+    from .backgroundhsv import apply
+    optimizer = getattr(demo,"variantfilter",None)
     baseobjects = g.objects[first:]
     match(baseobjects,demo.data/tile["source"],206+demo.park["rainbow"],unit)
+    apply(baseobjects,base,optimizer)
     del g.objects[first:]
     for row in baseobjects:
         g.objects.append(row)
@@ -298,6 +301,7 @@ def backdrop(builder,box=1):
     builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,backdropgroup,active),-8)
     match(g.objects[start:],demo.data/seam["source"],y+demo.park["rainbow"],unit)
     feather(g,demo.data/seam["source"],g.objects[-1],y+demo.park["rainbow"],unit)
+    apply(g.objects[start:],key,optimizer)
     g.toggle("boot/start",extra,False)
     for index in range(box*25-24,box*25+1):
         if int(mapdoc(index).find("./layer/map").get("height"))<=480:
