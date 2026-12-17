@@ -278,7 +278,9 @@ def backdrop(builder,box=1):
     builder.sprite(base,284.5,206,569,320,(backdropgroup,active),-16)
     origin = 206+tileheight/2+demo.park["rainbow"]
     bridge = g.group(f"object/rainbow/box {box} seam backing")
+    from .seam import feather,match
     baseobjects = g.objects[first:]
+    match(baseobjects,demo.data/tile["source"],206+demo.park["rainbow"],unit)
     del g.objects[first:]
     for row in baseobjects:
         g.objects.append(row)
@@ -292,9 +294,10 @@ def backdrop(builder,box=1):
         if above and below:
             g.objects.append({**row,3:row[3]-tileheight/2,57:f"{groups}.{g.group(extra)}",108:bridge})
     y = 206+tileheight-seamtop-seam["height"]*unit/2
+    start = len(g.objects)
     builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,backdropgroup,active),-8)
-    from .seam import feather
-    feather(g,demo.data/seam["source"],box,g.objects[-1],y+demo.park["rainbow"],unit)
+    match(g.objects[start:],demo.data/seam["source"],y+demo.park["rainbow"],unit)
+    feather(g,demo.data/seam["source"],g.objects[-1],y+demo.park["rainbow"],unit)
     g.toggle("boot/start",extra,False)
     for index in range(box*25-24,box*25+1):
         if int(mapdoc(index).find("./layer/map").get("height"))<=480:

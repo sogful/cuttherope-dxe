@@ -90,4 +90,4 @@ def background(source,geometry,layers,scale):
         budget=(len(rows)-1)//100*100
         fitted,scores=fitrows(rows,source,1280)
         rows=prune(fitted,scores,len(fitted)-budget)
-    return [(*row[:8],min(255,row[8]+11),min(255,row[9]+10),min(255,row[10]+9),*row[11:]) for row in rows]
+    return rows

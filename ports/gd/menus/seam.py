@@ -1,7 +1,10 @@
 import colorsys
 
+import cv2
 import numpy as np
 from PIL import Image
+
+from .materialfit import pixels, shape
 
 
 def runs(pixels):
@@ -19,15 +22,13 @@ def runs(pixels):
         left = right
 
 
-def feather(g,source,box,brush,y,unit):
+def feather(g,source,brush,y,unit):
     with Image.open(source) as image:
         width,height = image.size
         for side in (1,-1):
             start = 0 if side>0 else height-6
             strip = image.crop((0,start,width,start+6)).convert("RGB")
             colors = np.array(strip.resize((width//4,1),Image.Resampling.BOX),float)[0]
-            if box==1:
-                colors = colors*(1.05,1.065,1.09) if side>0 else colors*(1.04,1.05,1.066)
             edge = 0 if side>0 else height-32
             nearby = image.crop((0,edge,width,edge+32)).convert("RGB")
             profile = np.array(nearby.resize((len(colors),4),Image.Resampling.BOX),float)
@@ -44,3 +45,41 @@ def feather(g,source,box,brush,y,unit):
                         43:f"{h*360:.4f}a{s:.5f}a{v:.5f}a0a0",57:brush[57],64:1,67:1,
                         96:1,108:brush[108],121:1,128:(span+.28)/30,129:reach/28,372:1,134:1,
                     })
+
+
+#//////////////////////////////////////////////////////////////////////#
+
+
+def match(rows,source,center,unit):
+    scale,raw = pixels(source,768)
+    height,width = raw.shape[:2]
+    goal = raw[:,:,:3]
+    visible = np.ones((height,width),np.float32)
+    canvas = np.zeros_like(goal)
+    brushes = []
+    for row in sorted(rows,key=lambda r:r[25],reverse=True):
+        x = (row[2]-284.5)/unit+width/(2*scale)
+        y = (center-row[3])/unit+height/(2*scale)
+        brush = (row[1],x,y,row[128]/unit,row[129]/unit,row.get(6,0),row.get(4,0),row.get(5,0))
+        region = shape(brush,scale,(width,height))
+        if not region:
+            continue
+        bounds,mask = region
+        weight = visible[bounds]*mask*(row[21]/65025)
+        visible[bounds] -= weight
+        h,s,v,*_ = map(float,row[43].split("a"))
+        color = np.array(colorsys.hsv_to_rgb(h/360,s,v),np.float32)*255
+        canvas[bounds] += weight[:,:,None]*color
+        if weight.sum()>=.05:
+            brushes.append((row,bounds,weight[:,:,None],color))
+    error = goal*(1-visible[:,:,None])-canvas
+    for radius in (21,9,5):
+        residual = cv2.blur(error,(radius,radius))
+        for row,bounds,weight,color in brushes:
+            change = (residual[bounds]*weight).sum((0,1))/weight.sum()
+            fitted = np.clip(color+change,0,255)
+            error[bounds] -= weight*(fitted-color)
+            color[:] = fitted
+    for row,_,_,color in brushes:
+        h,s,v = colorsys.rgb_to_hsv(*(color/255))
+        row[43] = f"{h*360:.4f}a{s:.5f}a{v:.5f}a0a0"
