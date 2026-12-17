@@ -69,7 +69,9 @@ def selectbudget(g,node):
             eq.const(f"chain tail total {n}",mass+1)
             for j in range(1,4):
                 g.assign(adjust,f"chain correction {n}.{j}",(95 if j==1 else 68) if local else 50)
+    from .ropes import strainbias
     for count in budgets:
+        g.assign(f"chain/budget {count}","rope strain bias",strainbias(count))
         for bit in range(5):
             g.toggle(f"chain/budget {count}",f"chain/passes {bit}",bool(count & (1<<bit)))
 

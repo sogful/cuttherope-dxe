@@ -4,6 +4,17 @@ from functools import cache
 
 
 steps = 256
+rest = 105
+redstart = rest+7
+shades = (0,redstart+1,136)
+
+
+def strainbias(passes):
+    gravity = 784*(.016*1.4)**2
+    mass,weight = (10,.95) if passes==2 else (50,.5)
+    excess = gravity*(mass/(weight*passes)-50/(.5*30))
+    return round((redstart+excess)**2-redstart**2)
+
 
 
 def digits(value, radix):
@@ -40,7 +51,7 @@ def materiallayouts():
     return layouts
 
 
-def fibers(length, strained=False):
+def fibers(length, segment=0):
     links = math.ceil(length/35)
     ratio = links*35/length
     starts,colors = [],[]
@@ -50,8 +61,8 @@ def fibers(length, strained=False):
         phase = 3*band/(4*links-1)
         base,shade = ((121,78,47),.4) if band%2 else ((172,112,70),.45)
         dark = [v*shade for v in base]
-        if strained:
-            dark[0] *= 2.5
+        if segment>redstart:
+            dark[0] *= 2*segment/rest
         colors.append(tuple(round(a+(b-a)*phase) for a,b in zip(dark,base)))
     return [colors[bisect_right(starts,t/steps)-1] for t in range(1,steps)]
 
@@ -88,25 +99,25 @@ def braidcolors(palettes,frequencies,count=64):
 def material(g,slot):
     lengths = {i:hooks[slot] for i,hooks in enumerate(materiallayouts(),1) if slot<len(hooks)}
     sizes = sorted(set(lengths.values()))
-    palettes = [(size,red) for size in sizes for red in (False,True)]
+    palettes = [(size,red) for size in sizes for red in range(len(shades))]
     change = {size:f"rope/material {slot}.{size:g}" for size in sizes}
     name = f"grab{slot}"
-    gates = [f"rope/material gate {slot}.{i}" for i in range(2)]
+    gates = [f"rope/material gate {i}" for i in range(len(shades))]
     for level,size in lengths.items():
         load = f"level data/load {level}"
         g.assign(load,name+"material",sizes.index(size))
         g.spawn(load,f"rope/material switch {slot}.0")
-    for red in (0,1):
+    for red in range(len(shades)):
         event = f"rope/material switch {slot}.{red}"
         g.assign(event,name+"strained",red)
-        g.toggle(event,gates[red],True)
-        g.toggle(event,gates[1-red],False)
+        for i,gate in enumerate(gates):
+            g.toggle(event,gate,i==red)
         for size in sizes:
             g.compare(event,name+"material",sizes.index(size),change[size])
     channels = {}
     samples = []
     weights = [sum(length==size for length in lengths.values()) for size,_ in palettes]
-    source = [fibers(size,red) for size,red in palettes]
+    source = [fibers(size,shades[red]) for size,red in palettes]
     for sample in braidcolors(source,weights):
         colors = tuple(map(tuple,sample))
         if colors not in channels:
@@ -116,7 +127,7 @@ def material(g,slot):
                 channel = g.colorchannel(("rope",slot,colors),(*colors[0],1))
                 for (size,strained),(red,green,blue) in zip(palettes,colors):
                     event = change[size]
-                    groups = f"{g.group(event)}.{g.group(gates[int(strained)])}"
+                    groups = f"{g.group(event)}.{g.group(gates[strained])}"
                     g.trigger(event,899,{23:channel,7:red,8:green,9:blue,10:0,35:1,57:groups})
             channels[colors] = channel
         samples.append(channels[colors])
@@ -195,10 +206,18 @@ def followcandy(builder, dest):
 def bow(builder, slot, solve):
     g = builder.g
     name = f"grab{slot}"
-    for red,threshold,mode in ((1,112**2,1),(0,112**2+1,2)):
-        check = f"rope/check strain {slot}.{red}"
-        g.compare(solve,"rope strain squared",threshold,check,mode)
-        g.compare(check,name+"strained",1-red,f"rope/material switch {slot}.{red}")
+    builder.calc(solve,"rope extension","rope strain squared",2,"rope strain bias")
+    g.assign(solve,"rope shade",0)
+    for red,threshold in enumerate((redstart,(shades[1]+shades[2])//2),1):
+        select = f"rope/shade {red}"
+        if slot==0:
+            g.assign(select,"rope shade",red)
+        g.compare(solve,"rope extension",threshold**2,select,1)
+    builder.calc(solve,"rope shade change","rope shade",2,name+"strained",absolute=True)
+    check = f"rope/check strain {slot}"
+    g.compare(solve,"rope shade change",0,check,1)
+    for red in range(len(shades)):
+        g.compare(check,"rope shade",red,f"rope/material switch {slot}.{red}")
     builder.calc(solve,"rope slack",name+"radius",2,"length",factor=1/16)
     builder.calc(solve,"bow change","rope slack",absolute=True)
     builder.calc(solve,"rope slack","rope slack",1,"bow change",.5)
