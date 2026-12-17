@@ -100,6 +100,9 @@ def allerstrokes(font,text,tolerance,tone):
         begin=len(output)
         l,t,r,b=font.getbbox(ch)
         pen=font.getlength(text[:i+1])-font.getlength(ch)
+        if ch=="/" and b==t:
+            output.append([495,pen+12-left,t-top-15,41/38.4,4/38.4,-64,tone])
+            continue
         mask=Image.new("L",(r-l,b-t))
         ImageDraw.Draw(mask).text((-l,-t),ch,font=font,fill=255)
         mask=mask.crop(mask.getbbox())
@@ -289,34 +292,36 @@ def generate(resources,aller,icon,destination):
         for kind,px,py,w,h,angle,color in shapes:
             # the opaque rectangle spans 40 native units, including its edge pixels
             geometryscale=factor*(38.4/40 if kind==495 else 1)
-            row=[kind,x+px*factor,y+py*factor,w*geometryscale,h*geometryscale,angle,color]
+            vertical=71/sh if group else 1
+            row=[kind,x+px*factor,y+py*factor*vertical,w*geometryscale,h*geometryscale*vertical,angle,color]
             rows.append(row+([group] if group else []))
         return sw*factor
 
     from .splashicon import inputicon
-    with Image.open(icon) as source:
-        rows.extend(transform(inputicon(source,resources,traced),148.5,107,75/330))
+    if icon:
+        with Image.open(icon) as source:
+            rows.extend(transform(inputicon(source,resources,traced),148.5,107,75/330))
+    else:
+        previous=json.loads(gzip.decompress(destination.read_bytes()))
+        rows.extend(r for r in previous if r[1]<225 and r[2]<190)
+        if not rows:
+            raise ValueError("missing saved icon")
     if len(rows)>800:
         raise ValueError("Infinite Inputs icon exceeds 800 objects")
-    line("This level is meant to be played with",228.5,111.8,136,7.1)
+    line("This level is best played with",228.5,111.8,136,7.1)
     line("Infinite Inputs",228.5,120,182,15.8,face="bigFont")
     line("by iandyhd3, Alphalaneous",228.5,136.6,129,7.2,"ffcb3e","goldFont")
-    line("You might have to downgrade the game to use the mod:",228.5,155.2,151,5.3)
-    linkwidth=line("https://beatacvr.github.io/downgrade/",228.5,161,96,4.8,"8ddaff")
-    rows.append([495,228.5+linkwidth/2,166,linkwidth/40,.38/40,0,"8ddaff"])
-    line("You can try using vanilla controls anyway,",228.5,167.2,111,5.2)
-    line("however it might not be a pleasant experience.",228.5,173,126,5.2)
-    line("Artificial Intelligence",228.5,202,181,12.8,face="bigFont")
-    for i,(text,w) in enumerate((
-        ("was heavily used for a level like this to be possible.",144),
-        ("Due to the sheer amount of resources needed compared",164),
-        ("to a usual game port, I highly discourage attempting",150),
-        ("something like this.",56))):
-        line(text,228.5,216+i*6.6,w,5.2)
-    line("AI being used in the creation of levels en masse would",228.5,246,151,4.7)
-    line("harm the artistic integrity of this game.",228.5,252.3,105,4.7)
-    for text,right,group in (("click to",534,"prefix"),("un",535,"un"),("pause",565,"suffix")):
-        line(text,right,310.5+(45 if group=="un" else 0),0,0,"fffffe","bigFont",group,scale=.078)
+    line("however vanilla controls are also supported.",228.5,147,174,6.8)
+    line("You might have to downgrade the game to use the mod:",228.5,162,179,6.2)
+    linkwidth=line("beatacvr.github.io/downgrade",228.5,170,142,6.2,"8ddaff")
+    rows.append([495,228.5+linkwidth/2,176.8,linkwidth/40,.38/40,0,"8ddaff"])
+    line("AI models",228.5,201,181,14.5,face="bigFont")
+    line("were heavily used for a project of such",228.5,218,180,7.5)
+    line("complexity to be possible.",228.5,227,179,7.5)
+    line("Please do not attempt this!",228.5,240,179,7.5)
+    line("The last thing GD needs is a vibeslop epidemic.",228.5,250,181,7)
+    for text,right,group in (("click to",530.52,"prefix"),("un",535.08,"un"),("pause",565,"suffix")):
+        line(text,right,310.5+(45 if group=="un" else 0),0,0,"fffffe","bigFont",group,scale=.08)
     packed=[[round(float(v),5) if isinstance(v,(float,np.floating)) else v for v in row] for row in rows]
     warning=Path(__file__).with_name("warning-panel.json.gz")
     total=len(packed)+len(json.loads(gzip.decompress(warning.read_bytes())))

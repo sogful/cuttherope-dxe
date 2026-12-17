@@ -267,7 +267,7 @@ def customscreen(g,cx,cy,width,height,curtain):
         g.assign(node,state,2 if paused else 1)
         g.trigger(node,3617,{80:clock,472:1 if paused else 0})
         g.trigger(node,899,{23:channel,7:110 if paused else 255,8:255,9:75 if paused else 254,35:1,10:0})
-        g.move(node,"art/custom prompt prefix",-sign*13,0,.12)
+        g.move(node,"art/custom prompt prefix",-sign*12.64,0,.12)
         g.move(node,"art/custom prompt un",0,sign*45,.12)
         g.trigger(node,2919,{176:1,10:0})
         g.spawn(node,"intro/clear grayscale",.01)
