@@ -270,9 +270,11 @@ def boldline(mask,budget,tone):
 def generate(resources,aller,icon,destination):
     font=ImageFont.truetype(str(aller),48)
     rows=[]
+    bodyfactor=179/font.getlength("You might have to downgrade the game to use the mod:")
     def line(text,x,y,width,height,tone="ffffff",face="aller",group=None,scale=None):
         if face=="aller":
             shapes,sw,sh=allerstrokes(font,text,3.5,tone)
+            scale=bodyfactor
         else:
             atlas=np.asarray(textatlas(resources,face,text))
             arr=(atlas[:,:,3]>120)&(atlas[:,:,:3].mean(axis=2)>90)

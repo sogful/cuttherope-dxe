@@ -22,7 +22,7 @@ def draw(g,name,left,top,groups,order,z=11):
         rows = artwork(name)
     for i,(kind,x,y,sx,sy,angle,color,*part) in enumerate(rows):
         if name=="inputs" and not part:
-            scale = 1.35
+            scale = 1.0125
             x = 284.5 + (x-285)*scale
             y = 156 + (y-184.5)*scale
             sx *= scale
