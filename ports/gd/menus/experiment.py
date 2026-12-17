@@ -17,11 +17,18 @@ def description(bytecount):
     return f"v{version} (port v0.4.122) - {bytecount/1_000_000:.1f}mb uncompressed"
 
 
+def survivesave(row):
+    if row[1] not in (693,694):
+        return True
+    return all(abs(float(row.get(axis,row.get(32,1))))>=.0005 for axis in (128,129))
+
+
 def build(output,report,data=defaultdata,width=1280,*,name="Cut the Rope DX Test",font6=True,english=False):
     game = demo(data,english,font6)
     game.halfrate = True
     game.variantfilter = backgroundoptimizer(width,report.with_suffix(".cache.json"))
     graph = game.build()
+    graph.objects[:] = [row for row in graph.objects if survivesave(row)]
     game.variantfilter.save()
     pending = output.with_suffix(".work.gdlvl")
     export(pending,name,graph.objects,graph.colors,5 if font6 else None,description=description,song=597704)
