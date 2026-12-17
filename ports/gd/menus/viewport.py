@@ -14,7 +14,6 @@ def build(builder):
             sign=1 if float(mapdoc(i).find(".//candy").get("y"))>height/2 else -1
             g.assign(load,"viewport/direction",sign)
             g.assign(load,"viewport/start offset",-sign*160)
-            g.spawn(load,start)
             g.spawn(f"level data/clear {i}",end)
     g.assign(start,"viewport/tall",1)
     g.assign(end,"viewport/tall",0)
@@ -84,6 +83,8 @@ def build(builder):
     g.compare(moving,"viewport/remaining",25,small,2)
     g.compare(moving,"viewport/remaining",24,large,1)
     banks = scrollbanks(builder,rooms)
+    for index in rooms:
+        g.spawn(f"level data/load {index}",start)
     for sign,test in ((1,1),(-1,2)):
         for size in sorted(set(range(1,25))|{32,64,128,256,512},reverse=True):
             amount=sign*size
