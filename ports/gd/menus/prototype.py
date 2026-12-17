@@ -165,7 +165,10 @@ class demo:
             paints = self.variantfilter(key,paints,scale,rotation)
         cosine = math.cos(math.radians(rotation))
         sine = math.sin(math.radians(rotation))
-        linked = self.g.group("object/"+scene+"/"+key+"/"+str(len(self.g.objects)))
+        link = "object/"+scene+"/"+key
+        if not (key.startswith("obj_star_idle#") and getattr(self,"halfrate",False)):
+            link += "/"+str(len(self.g.objects))
+        linked = self.g.group(link)
         groups = ".".join(map(str,(self.viewgroup(scene),*extra)))
         for base in paints:
             for row in base:
