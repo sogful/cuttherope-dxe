@@ -31,6 +31,7 @@ def beneathplayer(g):
     backdrop = g.group("art/backdrop")
     ribbons = g.group("art/ribbons")
     logo = g.group("art/logo")
+    navigation = g.group("art/navigation")
     flaps = g.group("art/covers")
     cover = {str(g.group(name)) for name in ("camera/matte","art/intro curtain")}
     intro = {g.group(name) for name in ("art/intro screen","art/intro ink","art/intro white fade")}
@@ -58,6 +59,8 @@ def beneathplayer(g):
             target = 3
         elif scene==states["box"] and (strip in members.split(".") or source==3):
             target,band = 1,1
+        elif primary==navigation:
+            target,band = 1,4
         elif primary==flaps:
             target = -3
             band = 2
@@ -76,6 +79,7 @@ def beneathplayer(g):
             target = 1 if source<=6 else 3
         elif scene==states["quit"]:
             target = 1 if source<=9 else 3
+            band = 5
         else:
             target = 3
         pair = (band,source,row.get(25,0))

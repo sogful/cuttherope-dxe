@@ -41,7 +41,10 @@ def rooms(d):
     d.placed(scene,d.matches(scene,"menu_pack_ui#3")[0],1)
     tiles = d.matches(scene,"menu_level_ui#0")+d.matches(scene,"menu_level_ui#1")
     tiles.sort(key=lambda r:(round((320-r[2])/57),r[1]))
-    for n,(_,x,y,w,h,_) in enumerate(tiles,1):
+    for n,(_,_,_,w,h,_) in enumerate(tiles,1):
+        row,column = divmod(n-1,5)
+        x = 284.041+(column-2)*50.664
+        y = 206+(2-row)*57.2
         openart = f"grid/tile {n}"
         lock = f"grid/lock {n}"
         check = f"grid/check {n}"

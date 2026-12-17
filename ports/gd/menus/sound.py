@@ -85,7 +85,7 @@ def buildsound(demo,bank=None):
             g.compare(event,"sound",1,"audio/"+sound)
     for amount in range(1,4):
         g.compare("audio/star","stars",amount,f"audio/star_{amount}")
-    taps = set()
+    taps = {"about/release unlock"}
     for targets in demo.hitboxes.values():
         for _,_,_,_,_,action in targets:
             if action.startswith("levels/check tile "):
