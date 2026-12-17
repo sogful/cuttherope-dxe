@@ -55,14 +55,14 @@ def quad(builder,name,index,groups,z,x=center[0],y=center[1],scale=unit,angle=0,
 #//////////////////////////////////////////////////////////////////////#
 
 
-def cycle(builder,name,frames,draw,clock="animation/advance"):
+def cycle(builder,name,frames,draw,clock="animation/advance",fullrate=False):
     g = builder.g
     step = f"animation/{name}"
     g.compare(clock,step,len(frames)-1,step+" wrap")
     g.assign(step+" wrap",step,-1)
     g.trigger(clock,1817,{80:g.item(step),77:1})
     reduced = getattr(builder.demo, "halfrate", False)
-    samples = frameblend.sampled(builder,frames,loop=True)
+    samples = list(enumerate(frames)) if fullrate else frameblend.sampled(builder,frames,loop=True)
     if reduced:
         images = frameblend.layers(g,step,[frame for _,frame in samples],
                                    lambda frame:draw(frame,step+" artwork"))
@@ -89,7 +89,7 @@ def stars(builder):
     def draw(i,group):
         for n in range(3):
             quad(builder,"obj_star_idle",frames[(i+3*n)%len(frames)],(f"game/star{n}",group),roundlayers.star)
-    cycle(builder,"stars",range(len(frames)),draw)
+    cycle(builder,"stars",range(len(frames)),draw,fullrate=True)
     for n in range(3):
         star = builder.demo.catalog["obj_star_idle#0"]
         levelart.stamp(builder,levelart.glow(builder.demo.data/star["source"]),
