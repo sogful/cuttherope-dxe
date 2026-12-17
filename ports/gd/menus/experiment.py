@@ -14,7 +14,7 @@ from .backgroundhsv import backgroundoptimizer
 def description(bytecount):
     project = Path(__file__).resolve().parents[3]/"src/CutTheRopeDX.Desktop/CutTheRopeDX.Desktop.csproj"
     version = ElementTree.parse(project).findtext(".//VersionPrefix")
-    return f"v{version} (port v2.1) - {bytecount/1_000_000:.1f}mb uncompressed"
+    return f"v{version} (port v0.4.122) - {bytecount/1_000_000:.1f}mb uncompressed"
 
 
 def build(output,report,data=defaultdata,width=1280,*,name="Cut the Rope DX Test",font6=True,english=False):
