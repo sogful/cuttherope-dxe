@@ -282,7 +282,8 @@ def backdrop(builder,box=1):
     from .backgroundhsv import apply
     optimizer = getattr(demo,"variantfilter",None)
     baseobjects = g.objects[first:]
-    match(baseobjects,demo.data/tile["source"],206+demo.park["rainbow"],unit)
+    mainlift,looplift = ((11,1),(7,4),(7,7),(5,5))[box-1]
+    match(baseobjects,demo.data/tile["source"],206+demo.park["rainbow"],unit,mainlift)
     apply(baseobjects,base,optimizer)
     del g.objects[first:]
     for row in baseobjects:
@@ -299,7 +300,7 @@ def backdrop(builder,box=1):
     y = 206+tileheight-seamtop-seam["height"]*unit/2
     start = len(g.objects)
     builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,backdropgroup,active),-8)
-    match(g.objects[start:],demo.data/seam["source"],y+demo.park["rainbow"],unit)
+    match(g.objects[start:],demo.data/seam["source"],y+demo.park["rainbow"],unit,looplift)
     feather(g,demo.data/seam["source"],g.objects[-1],y+demo.park["rainbow"],unit)
     apply(g.objects[start:],key,optimizer)
     g.toggle("boot/start",extra,False)

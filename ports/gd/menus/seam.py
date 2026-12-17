@@ -50,7 +50,7 @@ def feather(g,source,brush,y,unit):
 #//////////////////////////////////////////////////////////////////////#
 
 
-def match(rows,source,center,unit):
+def match(rows,source,center,unit,lift):
     scale,raw = pixels(source,768)
     height,width = raw.shape[:2]
     goal = raw[:,:,:3]
@@ -80,6 +80,11 @@ def match(rows,source,center,unit):
             fitted = np.clip(color+change,0,255)
             error[bounds] -= weight*(fitted-color)
             color[:] = fitted
-    for row,_,_,color in brushes:
-        h,s,v = colorsys.rgb_to_hsv(*(color/255))
+    fitted = {id(row):color for row,_,_,color in brushes}
+    for row in rows:
+        color = fitted.get(id(row))
+        if color is None:
+            h,s,v,*_ = map(float,row[43].split("a"))
+            color = np.array(colorsys.hsv_to_rgb(h/360,s,v))*255
+        h,s,v = colorsys.rgb_to_hsv(*(np.minimum(255,color+lift)/255))
         row[43] = f"{h*360:.4f}a{s:.5f}a{v:.5f}a0a0"
