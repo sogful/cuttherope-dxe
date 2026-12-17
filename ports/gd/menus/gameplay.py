@@ -106,27 +106,29 @@ class roundbuilder:
                 spikes += 1
                 roundcontacts.subpixel(g,init,slot,entry,width,height,scale,precision)
                 size = int(kind[-1])
-                from .roomfeatures import rotate
-                rank = counts.get(kind,0)
-                counts[kind] = rank+1
                 angle = int(entry.get("angle",0)) if entry.get("angle")!="-" else 0
-                group = f"game/spikes {size} {rank}"
+                rotating = bool(float(entry.get("rotateSpeed",0)))
+                variant = kind,angle%360,rotating
+                rank = counts.get(variant,0)
+                counts[variant] = rank+1
+                group = f"game/spikes {size} {angle%360} {rank}"
+                if rotating:
+                    group += " rotating"
                 if group not in g.groups:
-                    presentation.quad(self,"obj_spikes",7+size,(group,),roundlayers.spike,
-                                      scale=scale/3)
+                    marks = (group,group+" ink") if rotating else (group,)
+                    presentation.quad(self,"obj_spikes",7+size,marks,roundlayers.spike,
+                                      scale=scale/3,angle=angle)
                     g.toggle("boot/start",group,False)
                     g.move("boot/start",group,1536,0)
                 g.move(init,group,x-1536,y)
                 g.move(clear,group,1536-x,-y)
                 g.toggle(init,group,True)
                 g.toggle(clear,group,False)
-                rotate(self,init,group,angle)
-                rotate(self,clear,group,-angle)
                 g.assign(init,slot+"active",1)
                 g.assign(clear,slot+"active",0)
                 for axis,value in zip(axes,(x,y)):
                     g.assign(init,slot+axis,value)
-                if entry.get("rotateSpeed"):
+                if rotating:
                     from .roomfeatures import pose
                     pose(self,index,entry,group,slot,x,y,angle,init,clear,
                          lambda node,a:roundcontacts.spikegeometry(g,node,slot,size,a,scale,precision))

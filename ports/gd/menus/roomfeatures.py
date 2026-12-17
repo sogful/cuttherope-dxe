@@ -90,7 +90,7 @@ def pump(builder,entry,x,y,n,init,clear,width):
     group=f"pump/art {n}"
     if group not in g.groups:
         for i in range(4):
-            draw(builder,"obj_pump",i,group,(slot+f" frame {i}",))
+            draw(builder,"obj_pump",i,group,(group+" ink",slot+f" frame {i}"))
         g.toggle("boot/start",group,False)
         g.move("boot/start",group,parking,0)
     layout(g,init,clear,group,slot,x,y)
@@ -353,14 +353,14 @@ def pose(builder,index,entry,group,slot,x,y,angle,init,clear,update):
     g.compare("features/move","game/layout",index,cycle)
     g.trigger(cycle,1817,{80:g.item(cycle),77:1})
     g.assign(init,cycle+" pose",0)
-    if entry.tag=="sock":
-        for i in range(count):
-            correction = -(angle+turn*i)%360
-            if not correction:
-                continue
-            undo = cycle+f" reset {i}"
-            g.compare(clear,cycle+" pose",i,undo)
-            rotate(builder,undo,group,correction if correction<=180 else correction-360)
+    initial = angle if entry.tag=="sock" else 0
+    for i in range(count):
+        correction = -(initial+turn*i)%360
+        if not correction:
+            continue
+        undo = cycle+f" reset {i}"
+        g.compare(clear,cycle+" pose",i,undo)
+        rotate(builder,undo,group,correction if correction<=180 else correction-360)
     for i in range(1,count+1):
         step=cycle+f" {i}"
         g.compare(cycle,cycle,round(i*ticks/count),step)
@@ -368,14 +368,6 @@ def pose(builder,index,entry,group,slot,x,y,angle,init,clear,update):
         g.trigger(step,1346,{51:rotationgroup(g,group),71:center,68:turn,10:0})
         update(step,angle+turn*i)
     g.assign(step,cycle,0)
-    if entry.tag=="sock":
-        return
-    for bit in reversed(range(count.bit_length())):
-        undo=cycle+f" undo {bit}"
-        amount=1<<bit
-        g.compare(clear,cycle+" pose",amount-1,undo,1)
-        g.trigger(undo,1817,{80:g.item(cycle+" pose"),77:-amount})
-        g.trigger(undo,1346,{51:rotationgroup(g,group),71:center,68:-turn*amount,10:0})
 
 
 def hat(builder,index,entry,x,y,n,mate,rank,init,clear):
@@ -556,9 +548,9 @@ def electro(builder,index,entry,x,y,n,init,clear):
     angle=int(entry.get("angle",0))
     group=f"electro/art {n}"
     if group not in g.groups:
-        presentation.quad(builder,"obj_electrodes",0,(group,),roundlayers.electrode)
+        presentation.quad(builder,"obj_electrodes",0,(group,group+" ink"),roundlayers.electrode)
         for frame in range(1,5):
-            draw(builder,"obj_electrodes",frame,group,(slot+f" frame {frame}",),z=roundlayers.electrode+1)
+            draw(builder,"obj_electrodes",frame,group,(group+" ink",slot+f" frame {frame}"),z=roundlayers.electrode+1)
         g.toggle("boot/start",group,False)
         g.move("boot/start",group,parking,0)
     layout(g,init,clear,group,slot,x,y)
