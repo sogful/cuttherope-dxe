@@ -60,7 +60,7 @@ def buildtrail(builder):
         builder.calc("trail/sample","trail length"+axis,"trail span"+axis,absolute=True)
     builder.calc("trail/sample","trail distance","trail lengthx",1,"trail lengthy")
     g.compare("trail/sample","trail distance",1,"trail/place",1)
-    builder.calc("trail/place","trail screen y","trail previous y",1,"viewport/offset")
+    builder.calc("trail/place","trail screen y","trail previous y",1,"viewport/last offset")
     builder.calc("trail/place","trail current","trail next")
     for bank in range(3):
         stroke = f"trail/stroke {bank}"

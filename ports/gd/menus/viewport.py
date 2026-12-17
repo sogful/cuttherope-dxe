@@ -68,7 +68,11 @@ def build(builder):
     builder.calc("viewport/settle","viewport/delta","viewport/gap")
     builder.calc(track,"viewport/follow offset","viewport/follow offset",1,"viewport/delta")
     builder.calc(track,"viewport/offset","viewport/follow offset",factor=256,divide=True)
-    g.compare("game/visual contacts","viewport/tall",1,draw)
+    pulse = "viewport/sample scroll"
+    g.compare("game/visual contacts","viewport/tall",1,pulse)
+    g.trigger(pulse,1817,{80:g.item("viewport/tick"),77:1})
+    g.compare(pulse,"viewport/tick",2,draw,1)
+    g.assign(draw,"viewport/tick",0)
     builder.calc(draw,"viewport/change","viewport/offset",2,"viewport/last offset")
     builder.calc(draw,"viewport/last offset","viewport/offset")
     builder.calc(draw,"viewport/remaining","viewport/change",absolute=True)
@@ -77,14 +81,14 @@ def build(builder):
     posemotion(builder,moving,draw)
     small="viewport/short scroll"
     large="viewport/long scroll"
-    g.compare(moving,"viewport/remaining",17,small,2)
-    g.compare(moving,"viewport/remaining",16,large,1)
+    g.compare(moving,"viewport/remaining",25,small,2)
+    g.compare(moving,"viewport/remaining",24,large,1)
     banks = scrollbanks(builder,rooms)
     for sign,test in ((1,1),(-1,2)):
-        for size in sorted(set(range(1,17))|{32,64,128,256,512},reverse=True):
+        for size in sorted(set(range(1,25))|{32,64,128,256,512},reverse=True):
             amount=sign*size
             shift=f"viewport/shift {amount}"
-            if size<=16:
+            if size<=24:
                 g.compare(small,"viewport/change",amount,shift)
             if size&(size-1)==0:
                 g.compare(large,"viewport/change",amount-sign,shift,test)
@@ -128,7 +132,7 @@ def posemotion(builder,moving,draw):
     g.compare(moving,timer,0,begin)
     g.toggle(begin,art,False)
     g.toggle(begin,still,True)
-    g.assign(moving,timer,3)
+    g.assign(moving,timer,2)
     g.compare(draw,timer,0,idle,1)
     g.trigger(idle,1817,{80:g.item(timer),77:-1})
     g.compare(idle,timer,0,restore)

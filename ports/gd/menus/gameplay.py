@@ -421,7 +421,7 @@ class roundbuilder:
         for axis in axes:
             self.calc("game/queue press","press world "+axis,"mouse "+axis,2,"game/mouse origin "+axis)
             if axis=="y":
-                self.calc("game/queue press","press world y","press world y",2,"viewport/offset")
+                self.calc("game/queue press","press world y","press world y",2,"viewport/last offset")
             self.calc("game/queue press","press fixed "+axis,"press world "+axis,factor=precision)
             self.calc("game/queue press","press fixed "+axis,"press fixed "+axis,1,"cursor/residual "+axis)
         g.assign("game/initialize","game/press pending",0)
@@ -446,7 +446,7 @@ class roundbuilder:
                 self.calc(node,"sample residual "+axis,residual+axis)
                 self.calc(node,"sample screen "+axis,source+axis,2,"game/mouse origin "+axis)
                 self.calc(node,"pointer"+axis,"sample screen "+axis)
-            self.calc(node,"pointery","pointery",2,"viewport/offset")
+            self.calc(node,"pointery","pointery",2,"viewport/last offset")
         g.assign("game/sample release","game/drag",0)
         for node in ("game/sample live","game/sample release"):
             g.compare(node,"game/one",1,"game/sample")
@@ -454,7 +454,7 @@ class roundbuilder:
             self.calc("game/press","previous screen "+axis,"sample screen "+axis)
             self.calc("game/press","previous residual "+axis,"sample residual "+axis)
             self.calc("game/sample","previous"+axis,"previous screen "+axis)
-        self.calc("game/sample","previousy","previousy",2,"viewport/offset")
+        self.calc("game/sample","previousy","previousy",2,"viewport/last offset")
         g.assign("game/press","slice armed",0)
         g.assign("game/press","pointer consumed",0)
         g.assign("game/press","game/drag",1)

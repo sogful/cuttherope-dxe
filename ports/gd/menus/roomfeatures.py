@@ -287,7 +287,7 @@ def rail(builder,entry,x,y,n,rank,init,clear,width,height):
     g.compare(sample,"rail moved",0,drag,1)
     builder.calc(drag,"rail position","mouse "+axis,2,"game/mouse origin "+axis)
     if axis=="y":
-        builder.calc(drag,"rail position","rail position",2,"viewport/offset")
+        builder.calc(drag,"rail position","rail position",2,"viewport/last offset")
     builder.calc(drag,"rail position","rail position",factor=16)
     builder.calc(drag,"rail position","rail position",1,"cursor/residual "+axis)
     for tag,mode in (("min",2),("max",1)):
