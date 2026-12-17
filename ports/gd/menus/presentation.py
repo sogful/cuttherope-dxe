@@ -293,6 +293,8 @@ def backdrop(builder,box=1):
             g.objects.append({**row,3:row[3]-tileheight/2,57:f"{groups}.{g.group(extra)}",108:bridge})
     y = 206+tileheight-seamtop-seam["height"]*unit/2
     builder.sprite(key,284.5,y,seam["width"]*unit,seam["height"]*unit,(extra,backdropgroup,active),-8)
+    from .seam import feather
+    feather(g,demo.data/seam["source"],box,g.objects[-1],y+demo.park["rainbow"],unit)
     g.toggle("boot/start",extra,False)
     for index in range(box*25-24,box*25+1):
         if int(mapdoc(index).find("./layer/map").get("height"))<=480:
