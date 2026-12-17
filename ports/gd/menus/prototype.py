@@ -126,6 +126,9 @@ class demo:
             elif key in ("cursor_active#image","menu_options_packed#6"):
                 from .pointerart import pointer
                 geometry = pointer(source,key=="menu_options_packed#6")
+            elif key in ("obj_hook#6","obj_hook#7","obj_hook#9","obj_hook#10"):
+                from .railart import fitting
+                geometry = fitting(source,int(key.split("#")[1]))
             elif key=="obj_hook#8":
                 from .railart import track
                 geometry = track(source)
